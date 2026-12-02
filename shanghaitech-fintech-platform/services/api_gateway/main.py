@@ -11,11 +11,15 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 import strawberry
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Receive, Scope, Send
+from strawberry.extensions.parser_cache import ParserCache
+from strawberry.extensions.validation_cache import ValidationCache
 from strawberry.fastapi import GraphQLRouter
 
 from pipeline.database import DB_PATH, PROJECT_ROOT, get_connection, init_database, verify_password
@@ -38,6 +42,7 @@ STORAGE_MODE = os.getenv("STORAGE_MODE", "local")
 DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "")
 FEATURE_SERVICE_URL = os.getenv("FEATURE_SERVICE_URL", "")
 ALERT_SERVICE_URL = os.getenv("ALERT_SERVICE_URL", "")
+READ_REPLICA = os.getenv("API_GATEWAY_READ_REPLICA") == "1"
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -45,7 +50,8 @@ async def lifespan(_app: FastAPI):
     global _rpc_client
     _rpc_client = httpx.AsyncClient(timeout=8.0, limits=httpx.Limits(max_connections=100, max_keepalive_connections=32))
     try:
-        init_database(DB_PATH)
+        if not READ_REPLICA:
+            init_database(DB_PATH)
         for k, fn, ttl in [
             ("data:overview", data_svc.dataset_overview, 120.0),
             ("data:assets:None", lambda: data_svc.list_assets(None), 120.0),
@@ -84,28 +90,42 @@ app.add_middleware(
 )
 
 cache = LocalTTLCache(maxsize=512, default_ttl=60.0)
-json_cache = LocalTTLCache(maxsize=512, default_ttl=120.0)
+json_cache = LocalTTLCache(maxsize=512, default_ttl=120.0, use_redis=False)
 _rpc_client: Optional[httpx.AsyncClient] = None
 limiter = SlidingWindowRateLimiter(max_requests=2000, window_seconds=60)
 _metrics = {"requests_total": 0, "total_latency_ms": 0.0, "core_requests": 0, "core_latency_ms": 0.0, "search_requests": 0, "search_latency_ms": 0.0, "ws_connections": 0}
 
 
-@app.middleware("http")
-async def telemetry_middleware(request: Request, call_next):
-    t0 = time.perf_counter()
-    response = await call_next(request)
-    elapsed_ms = (time.perf_counter() - t0) * 1000.0
-    _metrics["requests_total"] += 1
-    _metrics["total_latency_ms"] += elapsed_ms
-    # Track core hot API latency separately from external internet calls & ad-hoc 900k full-text scans
-    if request.url.path == "/api/v1/data/sentiment/search":
-        _metrics["search_requests"] += 1
-        _metrics["search_latency_ms"] += elapsed_ms
-    elif request.url.path.startswith("/api/v1/") and request.url.path != "/api/v1/data/external":
-        _metrics["core_requests"] += 1
-        _metrics["core_latency_ms"] += elapsed_ms
-    response.headers["X-Response-Time-Ms"] = f"{elapsed_ms:.2f}"
-    return response
+class ResponseTimingMiddleware:
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        started = time.perf_counter()
+        path = scope["path"]
+
+        async def timed_send(message):
+            if message["type"] == "http.response.start":
+                elapsed_ms = (time.perf_counter() - started) * 1000.0
+                _metrics["requests_total"] += 1
+                _metrics["total_latency_ms"] += elapsed_ms
+                if path == "/api/v1/data/sentiment/search":
+                    _metrics["search_requests"] += 1
+                    _metrics["search_latency_ms"] += elapsed_ms
+                elif path.startswith("/api/v1/") and path != "/api/v1/data/external":
+                    _metrics["core_requests"] += 1
+                    _metrics["core_latency_ms"] += elapsed_ms
+                MutableHeaders(scope=message)["X-Response-Time-Ms"] = f"{elapsed_ms:.2f}"
+            await send(message)
+
+        await self.app(scope, receive, timed_send)
+
+
+app.add_middleware(ResponseTimingMiddleware)
 
 
 # ==================== GraphQL Schema (Strawberry) ====================
@@ -178,8 +198,15 @@ class QueryRoot:
         ]
 
 
-graphql_schema = strawberry.Schema(query=QueryRoot)
-app.include_router(GraphQLRouter(graphql_schema), prefix="/graphql")
+async def graphql_context():
+    return None
+
+
+graphql_schema = strawberry.Schema(query=QueryRoot, extensions=[ParserCache, ValidationCache])
+app.include_router(
+    GraphQLRouter(graphql_schema, context_getter=graphql_context),
+    prefix="/graphql",
+)
 
 
 # ==================== Auth & System Endpoints ====================
@@ -249,7 +276,7 @@ async def _rpc_get(service_url: str, path: str, params: Optional[Dict[str, Any]]
         raw_hit = json_cache.get(cache_key)
         if raw_hit is not None:
             return Response(content=raw_hit, media_type="application/json")
-        obj_hit = cache.get(cache_key)
+        obj_hit = await asyncio.to_thread(cache.get, cache_key) if cache.has_redis else cache.get(cache_key)
         if obj_hit is not None:
             raw = json.dumps(obj_hit, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             json_cache.set(cache_key, raw, ttl=ttl)
@@ -265,14 +292,17 @@ async def _rpc_get(service_url: str, path: str, params: Optional[Dict[str, Any]]
                 raw = r.content
                 if cache_key:
                     json_cache.set(cache_key, raw, ttl=ttl)
-                    cache.set(cache_key, r.json(), ttl=ttl)
+                    await asyncio.to_thread(cache.set, cache_key, r.json(), ttl=ttl)
                 return Response(content=raw, media_type="application/json")
         except Exception:
             pass
     val = await asyncio.to_thread(fallback_fn)
     raw = json.dumps(val, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     if cache_key:
-        cache.set(cache_key, val, ttl=ttl)
+        if cache.has_redis:
+            await asyncio.to_thread(cache.set, cache_key, val, ttl=ttl)
+        else:
+            cache.set(cache_key, val, ttl=ttl)
         json_cache.set(cache_key, raw, ttl=ttl)
     return Response(content=raw, media_type="application/json")
 
@@ -472,7 +502,7 @@ def gw_feature_series(feature_code: str, limit: int = 500):
 
 @app.get("/api/v1/features/diagnostics")
 async def gw_diagnostics():
-    return await _rpc_get(FEATURE_SERVICE_URL, "/diagnostics", None, feature_svc.get_diagnostics, cache_key="feat:diagnostics", ttl=120.0)
+    return await _rpc_get(FEATURE_SERVICE_URL, "/features/diagnostics", None, feature_svc.get_diagnostics, cache_key="feat:diagnostics", ttl=120.0)
 
 
 @app.get("/api/v1/regimes/current")
@@ -653,3 +683,32 @@ def serve_spa():
     if index_path.exists():
         return FileResponse(str(index_path))
     return HTMLResponse("<h1>Market Regime Intelligence Platform API Gateway</h1><p>Visit <a href='/docs'>/docs</a> or <a href='/graphql'>/graphql</a>.</p>")
+
+
+# Only the measured read endpoints are served by the worker pool.
+_READ_PATHS = frozenset({
+    "/health",
+    "/api/v1/regimes/current",
+    "/api/v1/data/overview",
+    "/api/v1/data/assets",
+    "/api/v1/features/diagnostics",
+})
+
+
+async def read_app(scope: Scope, receive: Receive, send: Send) -> None:
+    if scope["type"] == "lifespan":
+        await app(scope, receive, send)
+        return
+
+    if scope["type"] == "websocket":
+        await send({"type": "websocket.close", "code": 1008})
+        return
+
+    method, path = scope["method"], scope["path"]
+    if (method in {"GET", "HEAD", "OPTIONS"} and path in _READ_PATHS) or (
+        path == "/graphql" and method in {"GET", "POST", "OPTIONS"}
+    ):
+        await app(scope, receive, send)
+        return
+
+    await PlainTextResponse("Not Found", status_code=404)(scope, receive, send)

@@ -62,7 +62,7 @@ def optional_auth(creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer
 class LocalTTLCache:
     """Thread-safe Caffeine-style bounded LRU + TTL L1 cache with optional Redis L2 distributed cache."""
 
-    def __init__(self, maxsize: int = 512, default_ttl: float = 30.0):
+    def __init__(self, maxsize: int = 512, default_ttl: float = 30.0, *, use_redis: bool = True):
         self.maxsize = maxsize
         self.default_ttl = default_ttl
         self._store: OrderedDict[str, tuple[float, Any]] = OrderedDict()
@@ -70,7 +70,11 @@ class LocalTTLCache:
         self.hits = 0
         self.l2_hits = 0
         self.misses = 0
-        self._redis = self._init_redis()
+        self._redis = self._init_redis() if use_redis else None
+
+    @property
+    def has_redis(self) -> bool:
+        return self._redis is not None
 
     @staticmethod
     def _init_redis():
@@ -109,7 +113,7 @@ class LocalTTLCache:
         # L2 Redis lookup if connected
         if self._redis is not None:
             try:
-                raw = self._redis.get(f"fintech:{key}")
+                raw = self._redis.get(f"fintech:object:{key}")
                 if raw is not None:
                     val = json.loads(raw)
                     with self._lock:
@@ -136,7 +140,7 @@ class LocalTTLCache:
                 self._store.popitem(last=False)
         if self._redis is not None:
             try:
-                self._redis.set(f"fintech:{key}", json.dumps(value, ensure_ascii=False, default=str), ex=max(int(ttl_s), 5))
+                self._redis.set(f"fintech:object:{key}", json.dumps(value, ensure_ascii=False, default=str), ex=max(int(ttl_s), 5))
             except Exception:
                 pass
 
@@ -147,7 +151,7 @@ class LocalTTLCache:
                 del self._store[k]
         if self._redis is not None:
             try:
-                for rk in self._redis.scan_iter(match=f"fintech:{prefix}*"):
+                for rk in self._redis.scan_iter(match=f"fintech:object:{prefix}*"):
                     self._redis.delete(rk)
             except Exception:
                 pass

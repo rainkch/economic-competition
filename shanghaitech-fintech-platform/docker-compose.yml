@@ -300,13 +300,13 @@ services:
       - fintech-net
 
   api-gateway:
-    build:
+    build: &gateway-build
       context: .
       dockerfile: services/Dockerfile
     container_name: fintech-api-gateway
     restart: unless-stopped
     command: ["uvicorn", "services.api_gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]
-    environment:
+    environment: &gateway-environment
       STORAGE_MODE: ${STORAGE_MODE:-docker}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET required in .env}
       ADMIN_DEFAULT_PASSWORD: ${ADMIN_DEFAULT_PASSWORD:?ADMIN_DEFAULT_PASSWORD required in .env}
@@ -318,10 +318,10 @@ services:
       ALERT_SERVICE_URL: http://alert-service:8003
     ports:
       - "8000:8000"
-    volumes:
+    volumes: &gateway-volumes
       - ./data:/app/data
       - ./frontend/public:/app/frontend/public:ro
-    depends_on:
+    depends_on: &gateway-dependencies
       init-data:
         condition: service_completed_successfully
       data-service:
@@ -330,6 +330,18 @@ services:
         condition: service_started
       alert-service:
         condition: service_started
+    networks:
+      - fintech-net
+
+  api-gateway-read:
+    build: *gateway-build
+    restart: unless-stopped
+    command: ["uvicorn", "services.api_gateway.main:read_app", "--host", "0.0.0.0", "--port", "8000", "--workers", "${API_READ_WORKERS:-6}"]
+    environment:
+      <<: *gateway-environment
+      API_GATEWAY_READ_REPLICA: "1"
+    volumes: *gateway-volumes
+    depends_on: *gateway-dependencies
     networks:
       - fintech-net
 
@@ -343,6 +355,7 @@ services:
       - "3000:80"
     depends_on:
       - api-gateway
+      - api-gateway-read
     networks:
       - fintech-net
 

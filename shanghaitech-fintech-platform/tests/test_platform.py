@@ -17,7 +17,7 @@ from pipeline.cleaner_core import (
     strip_html,
 )
 from pipeline.database import hash_password, verify_password
-from services.api_gateway.main import app
+from services.api_gateway.main import app, read_app
 from services.common.security import LocalTTLCache, SlidingWindowRateLimiter, create_access_token, decode_access_token
 
 client = TestClient(app)
@@ -195,6 +195,19 @@ def test_graphql_websocket_and_cached_latency_under_50ms():
         assert client.get("/api/v1/regimes/current").status_code == 200
     avg_ms = (time.perf_counter() - t0) * 1000.0 / 20.0
     assert avg_ms < 50.0, f"Expected <50ms cached response, got {avg_ms:.2f}ms"
+
+
+def test_read_gateway_accepts_queries_and_keeps_stream_on_primary():
+    reader = TestClient(read_app)
+    response = reader.get("/api/v1/features/diagnostics")
+    assert response.status_code == 200
+    assert float(response.headers["X-Response-Time-Ms"]) >= 0
+
+    query = {"query": "{ currentRegime { tradeDate } recentAlerts(limit: 3) { ruleCode } }"}
+    assert reader.post("/graphql", json=query).json()["data"]["currentRegime"]["tradeDate"]
+    assert reader.post("/graphql", json={"query": "{ missingField }"}).json()["errors"]
+    assert reader.post("/api/v1/stream/stop").status_code == 404
+    assert reader.get("/api/v1/alerts/events").status_code == 404
 
 
 def test_what_if_simulator_and_service_registry():

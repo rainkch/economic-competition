@@ -58,7 +58,17 @@ uvicorn services.api_gateway.main:app --host 127.0.0.1 --port 8000
 
 ---
 
-## 三、运行单元测试与覆盖率报告
+## 三、验证 API 并发与运行单元测试
+
+Docker 前端的 `3000` 端口会把市场状态、数据概览、资产目录、特征诊断和 GraphQL 查询送往读进程池。用 `API_READ_WORKERS` 调整进程数，默认 6。WebSocket、实时流控制、预警写入和其余路由由单进程完整网关处理。直接访问 `8000` 可使用完整网关。
+
+```bash
+python scripts/load_test.py --url http://127.0.0.1:3000 --users 120 --rounds 66 --interval-ms 1000
+```
+
+压测按客户端收完整响应的时间报告混合与逐接口 P95，同时列出 HTTP 状态和 GraphQL 错误。超过 100 并发、全部请求成功且每个接口 P95 严格低于 50 ms 才返回通过。可用 `--output` 保存 JSON，用 `--interval-ms 0` 测持续满负荷。单机开发模式可以把目标地址改为 8000。
+
+功能回归与覆盖率
 ```bash
 pytest --cov=pipeline --cov=services --cov=flink_jobs --cov-report=term-missing
 ```
