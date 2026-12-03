@@ -1,0 +1,1 @@
+{"rows":[{"mode":"2x2","state":"滞胀","correlation":"滞胀","sim":"推演主状态：滞胀"},{"mode":"gmm","state":"Risk-On 增长扩张","correlation":"通胀/紧缩压力期","sim":"推演主状态：Risk-On 增长扩张"},{"mode":"2x2","state":"滞胀","correlation":"滞胀","sim":"推演主状态：滞胀"}],"errors":[]}
