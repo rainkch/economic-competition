@@ -60,36 +60,146 @@ def zscore(series):
     return ((series-window.mean())/window.std().replace(0,np.nan)).clip(-4,4)
 
 
+def _calendar_macro_axes(conn, days):
+    """Extract Point-in-Time (release-date aligned) US & China macro primitives and surprise factors."""
+    day_td = pd.Timedelta(days=1)
+    cal = pd.read_sql(
+        """SELECT occur_date AS release_date, indicator_name, fact_val, forecast_val
+           FROM dwd_macro_calendar WHERE fact_val IS NOT NULL
+             AND (indicator_name LIKE '中国%' OR indicator_name LIKE '美国%')
+           ORDER BY occur_date""",
+        conn,
+        parse_dates=["release_date"],
+    )
+    specs = {
+        "cn_pmi": (r"^中国\d{1,2}月官方制造业PMI$", "level"),
+        "us_ism_pmi": (r"^美国\d{1,2}月ISM制造业PMI$", "level"),
+        "cn_m2": (r"^中国\d{1,2}月M2货币供应年率\(%\)$", "accel"),
+        "cn_cpi": (r"^中国\d{1,2}月CPI年率\(%\)$", "accel"),
+        "cn_ppi": (r"^中国\d{1,2}月PPI年率\(%\)$", "accel"),
+        "us_ppi": (r"^美国\d{1,2}月PPI年率\(%\)$", "accel"),
+    }
+    out = {}
+    for key, (pat, mode) in specs.items():
+        sub = cal.loc[cal.indicator_name.str.fullmatch(pat)].drop_duplicates("release_date", keep="first").set_index("release_date")["fact_val"].sort_index()
+        if sub.empty:
+            out[key] = pd.Series(np.nan, index=days)
+            continue
+        s = sub.rolling(3, min_periods=2).mean()
+        if mode == "accel":
+            s = s - s.shift(3)
+        out[key] = s.reindex(days, method="ffill", tolerance=45 * day_td)
+
+    # Point-in-time standardized macro surprise factors (Fact - Forecast), grouped by Growth vs Inflation
+    cal_fc = cal.dropna(subset=["forecast_val"]).copy()
+    cal_fc["surprise"] = cal_fc["fact_val"] - cal_fc["forecast_val"]
+    grid = pd.date_range(days[0], days[-1])
+    surprise_groups = {
+        "growth_surprise": [
+            r"^中国\d{1,2}月官方制造业PMI$",
+            r"^美国\d{1,2}月ISM制造业PMI$",
+            r"^美国\d{1,2}月工业产出月率\(%\)$",
+        ],
+        "infl_surprise": [
+            r"^中国\d{1,2}月CPI年率\(%\)$",
+            r"^中国\d{1,2}月PPI年率\(%\)$",
+            r"^美国\d{1,2}月PPI年率\(%\)$",
+            r"^美国\d{1,2}月(?:CPI月率季调后|季调后CPI月率)(?:\(%\))?$",
+        ],
+    }
+    for gname, pats in surprise_groups.items():
+        parts = []
+        for pat in pats:
+            sub = cal_fc.loc[cal_fc.indicator_name.str.fullmatch(pat)].groupby("release_date")["surprise"].mean().sort_index()
+            if len(sub) < 15:
+                continue
+            sd = sub.shift().rolling(36, min_periods=12).std().replace(0, np.nan)
+            norm = (sub / sd).clip(-4, 4).dropna()
+            if not norm.empty:
+                parts.append(norm.reindex(grid, fill_value=0.0).rolling(20, min_periods=1).sum())
+        if parts:
+            comb = pd.concat(parts, axis=1).mean(axis=1)
+            out[gname] = comb.reindex(days)
+        else:
+            out[gname] = pd.Series(np.nan, index=days)
+    return out
+
+
 def compute(conn):
-    from pipeline.market_layers import observations, axis, REFERENCE
+    from pipeline.market_layers import observations, axis, REFERENCE, us_price
     from pipeline.feature_regime import _load_price_panel
     old=pd.read_sql("SELECT trade_date,regime_id FROM ads_market_regime WHERE model_version='v1.1' ORDER BY trade_date",conn,parse_dates=["trade_date"]).set_index("trade_date").regime_id
     if old.empty: raise ValueError("先运行原始行情和 GMM 画像流水线")
-    panel=_load_price_panel(conn).loc["2002":old.index[-1]]
-    days=panel.index
+    raw_panel=_load_price_panel(conn).loc["2002":old.index[-1]]
+
+    # Append verified external extensions (e.g. through 2026-12-02) to compute an extended live reading
+    ext_path = REFERENCE / "asset_extensions.json"
+    ext_data = json.loads(ext_path.read_text(encoding="utf-8")) if ext_path.exists() else {}
+    ext_cols = {}
+    for col in raw_panel.columns:
+        ser = ext_data.get(col, {}).get("series")
+        if ser:
+            s_ext = pd.Series({pd.Timestamp(k): float(v) for k, v in ser.items()}).sort_index()
+            s_ext = s_ext.loc[s_ext.index > raw_panel.index[-1]]
+            if not s_ext.empty:
+                ext_cols[col] = s_ext
+    if ext_cols:
+        ext_df = pd.DataFrame(ext_cols)
+        full_panel = pd.concat([raw_panel, ext_df]).sort_index()
+        full_panel = full_panel[~full_panel.index.duplicated(keep="last")].ffill(limit=5)
+    else:
+        full_panel = raw_panel
+
+    days=full_panel.index
     releases=observations(conn,REFERENCE)
     ip=axis(releases,days,"ip").ip_score
     cpi=axis(releases,days,"cpi").cpi_score
-    copper_gold=panel["COMEX铜期货"]/panel["COMEX黄金期货"]
-    curve=panel["中国10年国债收益率"]-panel["中国1年国债收益率"]
-    oil=panel["WTI原油"].where(panel["WTI原油"]>0)
-    growth=pd.concat([zscore(copper_gold.pct_change(20,fill_method=None)),zscore(curve),zscore(ip)],axis=1)
-    infl=pd.concat([zscore(oil.pct_change(20,fill_method=None)),zscore(cpi)],axis=1)
+    macro=_calendar_macro_axes(conn, days)
+    us3m=us_price(REFERENCE,"rates","observation_date","DGS3MO").reindex(days,method="ffill")
+    us_curve=full_panel["美国10年期国债收益率"]-us3m
+    copper_gold=full_panel["COMEX铜期货"]/full_panel["COMEX黄金期货"]
+    cn_curve=full_panel["中国10年国债收益率"]-full_panel["中国1年国债收益率"]
+    oil=full_panel["WTI原油"].where(full_panel["WTI原油"]>0)
+    oil_mom=oil.pct_change(20,fill_method=None).clip(-0.8, 1.5)
+
+    growth=pd.concat([
+        zscore(copper_gold.pct_change(20,fill_method=None)),
+        zscore(cn_curve),
+        zscore(us_curve),
+        zscore(ip),
+        zscore(macro["cn_pmi"]),
+        zscore(macro["us_ism_pmi"]),
+        zscore(macro["cn_m2"]),
+        macro["growth_surprise"].clip(-4, 4),
+    ],axis=1)
+    infl=pd.concat([
+        zscore(oil_mom),
+        zscore(cpi),
+        zscore(macro["cn_cpi"]),
+        zscore(macro["cn_ppi"]),
+        zscore(macro["us_ppi"]),
+        macro["infl_surprise"].clip(-4, 4),
+    ],axis=1)
     axes=pd.DataFrame({"growth":growth.mean(axis=1),"inflation":infl.mean(axis=1)})
     smooth=axes.ewm(span=63,adjust=False,min_periods=20).mean().where(axes.notna())
     signs=(None,None)
     rows=[]
+    ext_rows=[]
     for day,r in smooth.iterrows():
         if r.isna().any(): continue
         rid,signs=classify(r.growth,r.inflation,signs)
-        if rid is None or day not in old.index: continue
+        if rid is None: continue
         probs=evidence(r.growth,r.inflation)
-        rows.append([day,rid,LABELS[rid],*probs,probs[rid],r.growth,r.inflation,*signs,
-                     int(growth.loc[day].count()),int(infl.loc[day].count()),"train" if day.year<2022 else "test","2x2"])
+        rec=[day,rid,LABELS[rid],*probs,probs[rid],r.growth,r.inflation,*signs,
+             int(growth.loc[day].count()),int(infl.loc[day].count()),"train" if day.year<2022 else "test","2x2"]
+        if day in old.index:
+            rows.append(rec)
+        elif day > old.index[-1]:
+            ext_rows.append(rec)
     fields="trade_date regime_id regime_label prob_r0 prob_r1 prob_r2 prob_r3 confidence growth inflation growth_sign inflation_sign growth_inputs inflation_inputs dataset_split model".split()
     states=pd.DataFrame(rows,columns=fields).set_index("trade_date")
     if not states.index.equals(old.index): raise ValueError("存在无法识别的项目日期，检查预热、数据源与覆盖后再发布")
-    panel=panel.loc[old.index]
+    panel=raw_panel.loc[old.index]
     # Match the legacy portfolio's five-asset daily return conventions for the direct comparison.
     ret=pd.DataFrame({ASSETS[0]:panel[ASSETS[0]].pct_change(fill_method=None),ASSETS[1]:panel[ASSETS[1]].pct_change(fill_method=None),
                       ASSETS[2]:panel["COMEX黄金期货"].pct_change(fill_method=None),ASSETS[3]:-.08*panel["中国10年国债收益率"].diff(),
@@ -228,6 +338,17 @@ def compute(conn):
     weekly=nav.resample("W-FRI").last().dropna()
     diag["curves"]={**weekly.round(5).to_dict("list"),"dates":weekly.index.strftime("%Y-%m-%d").tolist()}
     diag["annualization"]="252 project dates/year; state profiles arithmetic mean daily return * 252"
+    diag["axis_primitives"]={
+        "growth":["铜金比20日变化","中国10Y-1Y期限利差","美国10Y-3M期限利差","美国工业产出月率","中国官方制造业PMI","美国ISM制造业PMI","中国M2年率加速度","中美增长宏观预期差"],
+        "inflation":["WTI原油20日动量(截断非正价)","美国CPI月率加速度","中国CPI年率加速度","中国PPI年率加速度","美国PPI年率加速度","中美通胀宏观预期差"],
+    }
+    if ext_rows:
+        ext_df_out = pd.DataFrame(ext_rows, columns=fields)
+        ext_df_out["trade_date"] = ext_df_out["trade_date"].dt.strftime("%Y-%m-%d")
+        diag["extended_as_of"] = ext_df_out.iloc[-1]["trade_date"]
+        diag["extended_days"] = len(ext_df_out)
+        diag["extended_latest"] = ext_df_out.iloc[-1].to_dict()
+        diag["extended_tail_5"] = ext_df_out.tail(5)[["trade_date","regime_id","regime_label","confidence","growth","inflation","growth_inputs","inflation_inputs"]].to_dict("records")
     return states,diag
 
 

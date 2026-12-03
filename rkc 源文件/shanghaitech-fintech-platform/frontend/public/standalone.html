@@ -931,12 +931,27 @@ async function loadCockpit() {
           data: [{ value: s.latest_value }]
         }]
       });
+      const ai = s.ai_analysis;
+      const aiHtml = ai
+        ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28)">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+              <span class="tag tag-INFO" style="font-size:11px">AI 情绪归因总结</span>
+              <b style="color:#e2e8f0;font-size:12px">${escHtml(ai.regime_tag || "")}</b>
+            </div>
+            <div style="font-size:12px;line-height:1.55;color:#cbd5e1">${escHtml(ai.summary || "")}</div>
+            ${(ai.drivers && ai.drivers.length) ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${ai.drivers.map(dr => {
+              const col = dr.tone === "pos" ? "#10b981" : dr.tone === "neg" ? "#ef4444" : "#94a3b8";
+              return `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(15,23,42,0.7);border:1px solid rgba(148,163,184,0.28);color:#cbd5e1"><span style="color:#94a3b8">${escHtml(dr.label)}：</span><b style="color:${col}">${escHtml(dr.value)}</b></span>`;
+            }).join("")}</div>` : ""}
+          </div>`
+        : "";
       const clsHtml = cls && cls.latest_items && cls.latest_items.length
         ? `<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><b>${cls.name}</b> <span class="tag tag-SUCCESS">${cls.status}</span><ul style="margin:6px 0 0 15px;padding:0;font-size:12px">${cls.latest_items.slice(0, 3).map(it => `<li style="margin-bottom:4px">${it.time ? '['+it.time+'] ' : ''}${it.title} <span style="color:${it.sentiment>0?'#10b981':it.sentiment<0?'#ef4444':'#94a3b8'}">(${it.sentiment})</span></li>`).join("")}</ul></div>`
         : "";
       document.getElementById("external-alt-box").innerHTML = `
         <div><b>${s.name}</b> <span class="tag tag-INFO">${s.status}</span></div>
         <div class="kpi-sub">近 7 日序列：[${s.history_7d.join(", ")}] · 开源接口：alternative.me</div>
+        ${aiHtml}
         ${clsHtml}
       `;
     }
