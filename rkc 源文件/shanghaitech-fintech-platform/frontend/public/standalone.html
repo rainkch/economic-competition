@@ -6,7 +6,7 @@
   <title>国元-上科大 分布式金融市场状态监控平台</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232563eb'/><text x='16' y='21' font-size='14' font-weight='bold' text-anchor='middle' fill='white'>GY</text></svg>" />
   <script src="/static/vendor/echarts.min.js"></script>
-  <script src="/static/market-layers.js"></script>
+  <script src="/static/market-layers.js?v=3"></script>
   <style>
     :root {
       --bg: #050a14; --surface: #0b1324; --card: rgba(17, 27, 46, 0.92); --card-solid: #111b2e;
@@ -203,10 +203,27 @@
     </div>
 
     <div class="grid-2" id="market-layers">
-      <div class="card"><h3>外部月频参考 · 美国增长 × 通胀 · <span id="macro-date">—</span></h3>
-      <div class="kpi-val" id="macro-current">读取宏观数据…</div><p id="macro-axes"></p>
-      <div class="kpi-sub">增长看工业产出，通胀看近三个月物价涨速相对前一季度的变化。两条轴共同划分复苏、过热、滞胀压力和衰退压力。</div></div>
-      <div class="card"><h3>期权市场风险定价</h3><strong id="macro-risk">—</strong><p id="macro-term"></p><div class="kpi-sub" id="macro-cn"></div></div>
+      <div class="card">
+        <h3>
+          <span>外部月频参考 · 美国增长 × 通胀</span>
+          <span id="macro-date" class="tag tag-INFO">—</span>
+        </h3>
+        <div style="display:flex;align-items:baseline;gap:10px;margin:2px 0 8px">
+          <div class="kpi-val" id="macro-current" style="margin:0">读取宏观数据…</div>
+          <span id="macro-boundary-tag" class="tag tag-WARNING" style="display:none">接近分界</span>
+        </div>
+        <div id="macro-axes" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;font-size:13px"></div>
+        <div class="kpi-sub">增长看工业产出 3M 平均环比，通胀看近 3 个月 CPI 涨速相对前一季度变化。</div>
+      </div>
+      <div class="card">
+        <h3>
+          <span>期权市场风险定价</span>
+          <span id="macro-risk-badge" class="tag tag-INFO">—</span>
+        </h3>
+        <div id="macro-risk" style="display:flex;flex-direction:column;gap:5px;margin:2px 0 8px;font-size:13.5px"></div>
+        <div id="macro-term" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-bottom:8px;font-size:12.5px"></div>
+        <div class="kpi-sub" id="macro-cn"></div>
+      </div>
     </div>
     <div class="grid-2">
       <div class="card">
@@ -215,10 +232,17 @@
         <div id="chart-explain-bars" class="chart-md"></div>
       </div>
       <div class="card">
-        <h3>外部开源另类数据融合 <span class="tag tag-SUCCESS">加分项 · 开源实时</span></h3>
+        <h3>
+          <span>多市场恐慌与贪婪指数 &amp; 实时快讯 <span class="tag tag-SUCCESS" style="margin-left:4px">开源实时</span></span>
+          <span id="fng-market-tabs" style="display:flex;gap:5px">
+            <button class="btn" id="fng-btn-cn" style="padding:3px 9px;font-size:11.5px" onclick="switchFngMarket('cn')">A 股情绪</button>
+            <button class="btn btn-ghost" id="fng-btn-us" style="padding:3px 9px;font-size:11.5px" onclick="switchFngMarket('us')">美股情绪</button>
+            <button class="btn btn-ghost" id="fng-btn-crypto" style="padding:3px 9px;font-size:11.5px" onclick="switchFngMarket('crypto')">加密另类</button>
+          </span>
+        </h3>
         <div style="display:grid;grid-template-columns:200px 1fr;gap:12px;align-items:center">
           <div id="chart-fng-gauge" style="width:100%;height:200px"></div>
-          <div id="external-alt-box" style="font-size:12.5px;line-height:1.65;color:#cbd5e1">正在获取开源风险偏好与财联社实时电报...</div>
+          <div id="external-alt-box" style="font-size:12.5px;line-height:1.65;color:#cbd5e1">正在计算 A 股 / 美股恐慌与贪婪指数并获取财联社实时电报...</div>
         </div>
       </div>
     </div>
@@ -301,9 +325,10 @@
     <div id="sub-sentiment" class="card" style="display:none">
       <div class="toolbar">
         <label>数据源：<select id="sent-source" onchange="loadSentiment(1)">
-          <option value="news">财经快讯 (90万条全量落库 · 分页检索)</option>
-          <option value="tech_x">海外 X/Twitter (4.1万条全量落库 · 分页检索)</option>
-          <option value="wechat">宏观公众号 (7,218篇全量明细)</option>
+          <option value="news">财经快讯 (90万条官方历史 · 分页检索)</option>
+          <option value="cls_live">财联社 7×24 实时电报 (今日在线实时)</option>
+          <option value="tech_x">海外 X/Twitter (4.1万条官方历史 · 分页检索)</option>
+          <option value="wechat">宏观公众号 (7,218篇官方历史明细)</option>
         </select></label>
         <input id="sent-keyword" placeholder="输入≥3字触发FTS5毫秒正文检索，如 英伟达 / 会上董秘 / 美联储..." style="width:340px" onkeydown="if(event.key==='Enter')loadSentiment(1)" />
         <button class="btn" onclick="loadSentiment(1)">全量检索</button>
@@ -366,18 +391,31 @@
     </div>
 
     <div class="card" style="margin-bottom:16px">
-      <h3>交互式宏观压力测试 (What-If 状态推演与动态资产配置模拟器) <span class="tag tag-INFO">拖动滑块实时重算</span></h3>
+      <h3>
+        <span>交互式宏观压力测试 (What-If 状态推演与黑天鹅情景模拟)</span>
+        <span class="tag tag-INFO">拖动滑块或一键加载黑天鹅模板</span>
+      </h3>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 12px">
+        <span style="font-size:12px;color:#94a3b8">黑天鹅历史压力模板：</span>
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px;border-color:rgba(239,68,68,0.45);color:#fca5a5" onclick="applyBlackSwan('gfc2008')">2008 雷曼危机</button>
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px;border-color:rgba(245,158,11,0.45);color:#fcd34d" onclick="applyBlackSwan('cn2015')">2015 A股股灾</button>
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px;border-color:rgba(239,68,68,0.45);color:#fca5a5" onclick="applyBlackSwan('covid2020')">2020 疫情熔断</button>
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px;border-color:rgba(245,158,11,0.45);color:#fcd34d" onclick="applyBlackSwan('hike2022')">2022 加息滞胀</button>
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="applyBlackSwan('reset')">↺ 恢复基准</button>
+      </div>
       <div class="grid-2" style="margin-bottom:0;align-items:center">
         <div>
-          <div id="quad-controls" hidden><label>增长轴 <input id="growth-axis" type="number" min="-8" max="8" step=".05" oninput="runWhatIf()"></label>
-          <label>通胀轴 <input id="inflation-axis" type="number" min="-8" max="8" step=".05" oninput="runWhatIf()"></label></div>
-          <div id="gmm-controls" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;font-size:12.5px">
-            <div class="slider-card">标普500 20日波动率: <b id="lbl-spxvol" style="color:var(--accent)">0.18</b><input id="sl-spxvol" type="range" min="0.05" max="0.65" step="0.01" value="0.18" oninput="runWhatIf()" /></div>
-            <div class="slider-card">沪深300 20日动量: <b id="lbl-hsret" style="color:var(--accent)">0.02</b><input id="sl-hsret" type="range" min="-0.25" max="0.25" step="0.01" value="0.02" oninput="runWhatIf()" /></div>
-            <div class="slider-card">美债10Y 20日变化(%): <b id="lbl-us10y" style="color:var(--accent)">0.05</b><input id="sl-us10y" type="range" min="-0.80" max="0.80" step="0.05" value="0.05" oninput="runWhatIf()" /></div>
-            <div class="slider-card">黄金 20日动量: <b id="lbl-gold" style="color:var(--accent)">0.03</b><input id="sl-gold" type="range" min="-0.15" max="0.20" step="0.01" value="0.03" oninput="runWhatIf()" /></div>
+          <div id="quad-controls" hidden style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;align-items:center">
+            <label style="font-size:13px">增长轴 <input id="growth-axis" type="number" min="-8" max="8" step=".05" style="width:94px" oninput="activeBlackSwan=null;runWhatIf()"></label>
+            <label style="font-size:13px">通胀轴 <input id="inflation-axis" type="number" min="-8" max="8" step=".05" style="width:94px" oninput="activeBlackSwan=null;runWhatIf()"></label>
           </div>
-          <div id="whatif-result" style="background:rgba(7,13,25,.75);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:13px;line-height:1.7">拖动滑块实时推演不同宏观冲击下的市场状态与推荐配置权重...</div>
+          <div id="gmm-controls" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;font-size:12.5px">
+            <div class="slider-card">标普500 20日波动率: <b id="lbl-spxvol" style="color:var(--accent)">0.18</b><input id="sl-spxvol" type="range" min="0.05" max="0.65" step="0.01" value="0.18" oninput="activeBlackSwan=null;runWhatIf()" /></div>
+            <div class="slider-card">沪深300 20日动量: <b id="lbl-hsret" style="color:var(--accent)">0.02</b><input id="sl-hsret" type="range" min="-0.25" max="0.25" step="0.01" value="0.02" oninput="activeBlackSwan=null;runWhatIf()" /></div>
+            <div class="slider-card">美债10Y 20日变化(%): <b id="lbl-us10y" style="color:var(--accent)">0.05</b><input id="sl-us10y" type="range" min="-0.80" max="0.80" step="0.05" value="0.05" oninput="activeBlackSwan=null;runWhatIf()" /></div>
+            <div class="slider-card">黄金 20日动量: <b id="lbl-gold" style="color:var(--accent)">0.03</b><input id="sl-gold" type="range" min="-0.15" max="0.20" step="0.01" value="0.03" oninput="activeBlackSwan=null;runWhatIf()" /></div>
+          </div>
+          <div id="whatif-result" style="background:rgba(7,13,25,.75);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:13px;line-height:1.7">拖动滑块或点击上方黑天鹅情景模板，实时推演极端宏观冲击下的市场状态与组合抗压效果...</div>
         </div>
         <div id="chart-whatif-alloc" class="chart-md"></div>
       </div>
@@ -532,6 +570,48 @@
           <button class="btn" onclick="simulateTick()">推送 Tick 至实时引擎</button>
         </div>
         <pre id="sim-out" class="md-view" style="min-height:190px">点击“推送 Tick”模拟外部行情网关实时推送单条数据，观察毫秒级特征计算、River 异常打分与在线 Regime 更新。</pre>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:16px">
+      <div class="card">
+        <h3>
+          <span>预警通知接收人管理 (邮件 + 飞书触达闭环) <span id="smtp-mode-badge" class="tag tag-INFO" style="margin-left:6px">SMTP 检测中</span> <span id="feishu-mode-badge" class="tag tag-INFO" style="margin-left:4px">飞书检测中</span></span>
+          <span style="display:flex;gap:6px">
+            <button class="btn" style="padding:4px 10px;font-size:11.5px" onclick="sendTestAlertEmail(null, 'email')">✉ 测发邮件</button>
+            <button class="btn" style="padding:4px 10px;font-size:11.5px;background:linear-gradient(135deg,#0284c7,#2563eb)" onclick="sendTestAlertEmail(null, 'feishu')">🚀 测发飞书</button>
+          </span>
+        </h3>
+        <div class="toolbar" style="margin-top:8px">
+          <input id="rec-name" placeholder="姓名（如 张三）" style="width:110px" />
+          <input id="rec-email" placeholder="接收邮箱（如 name@example.com）" style="width:185px" />
+          <input id="rec-feishu" placeholder="飞书机器人 Webhook（选填）" style="width:205px" />
+          <select id="rec-sev" style="width:105px">
+            <option value="INFO">INFO+</option>
+            <option value="WARNING" selected>WARNING+</option>
+            <option value="CRITICAL">仅 CRITICAL</option>
+          </select>
+          <button class="btn" style="padding:5px 12px;font-size:12px" onclick="addEmailRecipient()">＋ 添加</button>
+        </div>
+        <div id="smtp-hint" class="kpi-sub" style="margin-bottom:8px"></div>
+        <div class="table-wrap" style="max-height:210px">
+          <table>
+            <thead><tr><th>姓名</th><th>邮箱 / 飞书</th><th>最低级别</th><th>操作</th></tr></thead>
+            <tbody id="recipients-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h3>
+          <span>多渠道预警触达回执与审计日志 (5分钟冷却去重)</span>
+          <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="loadEmailNotifyPanel()">刷新回执</button>
+        </h3>
+        <div class="table-wrap" style="max-height:260px">
+          <table>
+            <thead><tr><th>时间</th><th>渠道</th><th>级别</th><th>接收人</th><th>状态</th><th>详情</th></tr></thead>
+            <tbody id="dispatches-body"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
@@ -909,52 +989,78 @@ function connectWS() {
 }
 
 // ==================== TAB 1 LOADER ====================
+let externalAltCache = null;
+let activeFngMarket = "cn";
+
+function switchFngMarket(mkt) {
+  activeFngMarket = mkt;
+  ["cn", "us", "crypto"].forEach(k => {
+    const btn = document.getElementById("fng-btn-" + k);
+    if (btn) btn.className = k === mkt ? "btn" : "btn btn-ghost";
+  });
+  renderExternalFngCard();
+}
+
+function renderExternalFngCard() {
+  const ext = externalAltCache;
+  if (!ext) return;
+  const markets = ext.fng_markets || {};
+  const s = markets[activeFngMarket] || markets.cn || markets.us || (ext.sources || []).find(item => item.name.includes("Alternative.me"));
+  const cls = (ext.sources || []).find(item => item.name.includes("财联社")) || (ext.sources || [])[1];
+  if (!s || s.latest_value == null) {
+    document.getElementById("external-alt-box").textContent = "该市场情绪数据暂不可用";
+    return;
+  }
+  getChart("chart-fng-gauge").setOption({
+    backgroundColor: "transparent",
+    series: [{
+      type: "gauge", startAngle: 200, endAngle: -20, min: 0, max: 100, radius: "92%",
+      axisLine: { lineStyle: { width: 12, color: [[0.25,"#ef4444"],[0.5,"#f59e0b"],[0.75,"#38bdf8"],[1,"#10b981"]] } },
+      pointer: { length: "60%", width: 4, itemStyle: { color: "#fff" } },
+      axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false },
+      detail: {
+        valueAnimation: true, offsetCenter: [0, "34%"],
+        formatter: `{val|{value}}\n{lbl|${s.classification}}`,
+        rich: {
+          val: { fontSize: 32, fontWeight: 800, color: "#fff", lineHeight: 34 },
+          lbl: { fontSize: 17, fontWeight: 700, color: "#e2e8f0", lineHeight: 22 }
+        }
+      },
+      data: [{ value: s.latest_value }]
+    }]
+  }, true);
+  const ai = s.ai_analysis;
+  const aiHtml = ai
+    ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28)">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+          <span class="tag tag-INFO" style="font-size:11px">AI 情绪归因总结</span>
+          <b style="color:#e2e8f0;font-size:12px">${escHtml(ai.regime_tag || "")}</b>
+        </div>
+        <div style="font-size:12px;line-height:1.55;color:#cbd5e1">${escHtml(ai.summary || "")}</div>
+        ${(ai.drivers && ai.drivers.length) ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${ai.drivers.map(dr => {
+          const col = dr.tone === "pos" ? "#10b981" : dr.tone === "neg" ? "#ef4444" : "#94a3b8";
+          return `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(15,23,42,0.7);border:1px solid rgba(148,163,184,0.28);color:#cbd5e1"><span style="color:#94a3b8">${escHtml(dr.label)}：</span><b style="color:${col}">${escHtml(dr.value)}</b></span>`;
+        }).join("")}</div>` : ""}
+      </div>`
+    : "";
+  const clsHtml = cls && cls.latest_items && cls.latest_items.length
+    ? `<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><b>${cls.name}</b> <span class="tag tag-SUCCESS">${cls.status}</span><ul style="margin:6px 0 0 15px;padding:0;font-size:12px">${cls.latest_items.slice(0, 3).map(it => `<li style="margin-bottom:4px">${it.time ? '['+it.time+'] ' : ''}${it.title} <span style="color:${it.sentiment>0?'#10b981':it.sentiment<0?'#ef4444':'#94a3b8'}">(${it.sentiment})</span></li>`).join("")}</ul></div>`
+    : "";
+  const metaLine = s.as_of ? `截至 ${s.as_of} · 近 7 日序列：[${(s.history_7d || []).join(", ")}]` : `近 7 日序列：[${(s.history_7d || []).join(", ")}] · 开源接口：alternative.me`;
+  document.getElementById("external-alt-box").innerHTML = `
+    <div><b>${escHtml(s.name)}</b> <span class="tag tag-INFO">${escHtml(s.status || "LIVE")}</span></div>
+    <div class="kpi-sub">${escHtml(metaLine)}</div>
+    ${aiHtml}
+    ${clsHtml}
+  `;
+}
+
 async function loadCockpit() {
   loadMarketLayers();
   // Fire external alt-data asynchronously so slow third-party APIs never block first-paint (< 300ms)
   fetch("/api/v1/data/external").then(r => r.json()).catch(() => ({ sources: [] })).then(ext => {
-    if (ext && ext.sources && ext.sources.length) {
-      const s = ext.sources.find(item => item.name.includes("Alternative.me"));
-      if (!s || s.latest_value == null) {
-        document.getElementById("external-alt-box").textContent = "比特币情绪数据暂不可用";
-        return;
-      }
-      const cls = ext.sources[1];
-      getChart("chart-fng-gauge").setOption({
-        backgroundColor: "transparent",
-        series: [{
-          type: "gauge", startAngle: 200, endAngle: -20, min: 0, max: 100, radius: "92%",
-          axisLine: { lineStyle: { width: 12, color: [[0.25,"#ef4444"],[0.5,"#f59e0b"],[0.75,"#38bdf8"],[1,"#10b981"]] } },
-          pointer: { length: "60%", width: 4, itemStyle: { color: "#fff" } },
-          axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false },
-          detail: { valueAnimation: true, fontSize: 22, fontWeight: 800, color: "#fff", offsetCenter: [0, "32%"], formatter: "{value}\n" + s.classification, lineHeight: 18 },
-          data: [{ value: s.latest_value }]
-        }]
-      });
-      const ai = s.ai_analysis;
-      const aiHtml = ai
-        ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28)">
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-              <span class="tag tag-INFO" style="font-size:11px">AI 情绪归因总结</span>
-              <b style="color:#e2e8f0;font-size:12px">${escHtml(ai.regime_tag || "")}</b>
-            </div>
-            <div style="font-size:12px;line-height:1.55;color:#cbd5e1">${escHtml(ai.summary || "")}</div>
-            ${(ai.drivers && ai.drivers.length) ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${ai.drivers.map(dr => {
-              const col = dr.tone === "pos" ? "#10b981" : dr.tone === "neg" ? "#ef4444" : "#94a3b8";
-              return `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(15,23,42,0.7);border:1px solid rgba(148,163,184,0.28);color:#cbd5e1"><span style="color:#94a3b8">${escHtml(dr.label)}：</span><b style="color:${col}">${escHtml(dr.value)}</b></span>`;
-            }).join("")}</div>` : ""}
-          </div>`
-        : "";
-      const clsHtml = cls && cls.latest_items && cls.latest_items.length
-        ? `<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><b>${cls.name}</b> <span class="tag tag-SUCCESS">${cls.status}</span><ul style="margin:6px 0 0 15px;padding:0;font-size:12px">${cls.latest_items.slice(0, 3).map(it => `<li style="margin-bottom:4px">${it.time ? '['+it.time+'] ' : ''}${it.title} <span style="color:${it.sentiment>0?'#10b981':it.sentiment<0?'#ef4444':'#94a3b8'}">(${it.sentiment})</span></li>`).join("")}</ul></div>`
-        : "";
-      document.getElementById("external-alt-box").innerHTML = `
-        <div><b>${s.name}</b> <span class="tag tag-INFO">${s.status}</span></div>
-        <div class="kpi-sub">近 7 日序列：[${s.history_7d.join(", ")}] · 开源接口：alternative.me</div>
-        ${aiHtml}
-        ${clsHtml}
-      `;
-    }
+    externalAltCache = ext;
+    renderExternalFngCard();
   });
 
   const [ov, reg, diag, alerts, met, dq] = await Promise.all([
@@ -986,8 +1092,48 @@ async function loadCockpit() {
     document.getElementById("kpi-sharpe").textContent=bt.strategy.excess_sharpe;
     document.getElementById("kpi-bench-sharpe").textContent="样本外 "+bt.oos_strategy.excess_sharpe+" · 同期基准 "+bt.oos_benchmark.excess_sharpe+" · 成本 10bps";
   }
-  // Explainability Diverging Bar Chart
-  if (diag.explainability) {
+  // Explainability Diverging Bar Chart (follows selected model: 2x2 vs GMM)
+  if (engine === "2x2" && diag.quadrant && diag.quadrant.latest) {
+    const q = diag.quadrant;
+    const ql = q.latest;
+    const gScore = Number(ql.growth || 0);
+    const iScore = Number(ql.inflation || 0);
+    const gDir = ql.growth_sign > 0 ? "强增长 (+1)" : "弱增长 (-1)";
+    const iDir = ql.inflation_sign > 0 ? "高通胀 (+1)" : "低通胀 (-1)";
+    const maxP = Math.max(ql.prob_r0 || 0, ql.prob_r1 || 0, ql.prob_r2 || 0, ql.prob_r3 || 0);
+    const boundaryNote = maxP < 0.6 ? "（最大证据权重低于 60%，处于过渡带，沿用轴级滞回方向）" : "";
+    const pills = [
+      { n: "复苏", p: +(ql.prob_r0 * 100).toFixed(1), c: "#10b981" },
+      { n: "过热", p: +(ql.prob_r1 * 100).toFixed(1), c: "#f59e0b" },
+      { n: "滞胀", p: +(ql.prob_r2 * 100).toFixed(1), c: "#ef4444" },
+      { n: "衰退", p: +(ql.prob_r3 * 100).toFixed(1), c: "#3b82f6" },
+    ].map(x => `<span style="font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(15,23,42,0.7);border:1px solid ${x.c}55;color:#e2e8f0"><span style="color:${x.c};font-weight:700">${x.n}</span> ${x.p}%</span>`).join(" ");
+    const extNote = q.extended_latest
+      ? `<span style="color:#38bdf8;font-size:11.5px;margin-left:8px">延伸最新 (${q.extended_as_of})：<b>${q.extended_latest.regime_label}</b> (增长 ${Number(q.extended_latest.growth).toFixed(2)} / 通胀 ${Number(q.extended_latest.inflation).toFixed(2)})</span>`
+      : "";
+    document.getElementById("explain-card-title").textContent = `2×2 增长×通胀单因子原因拆解（为什么 ${q.end} 判为「${ql.regime_label}」？）`;
+    document.getElementById("explain-summary").innerHTML =
+      `增长轴平滑得分 <b style="color:#10b981">${gScore >= 0 ? "+" : ""}${gScore.toFixed(3)}</b>（${gDir}），通胀轴平滑得分 <b style="color:#f59e0b">${iScore >= 0 ? "+" : ""}${iScore.toFixed(3)}</b>（${iDir}）→ 判定【<b>${ql.regime_label}</b>】${boundaryNote}。` +
+      `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px">${pills}${extNote}</div>`;
+    const factors = (q.latest_factor_breakdown || []).slice(0, 10).reverse();
+    getChart("chart-explain-bars").setOption({
+      backgroundColor: "transparent", tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+      grid: { left: 10, right: 56, top: 10, bottom: 26, containLabel: true },
+      xAxis: { type: "value", name: "平滑Z分", nameGap: 8, axisLabel: { color: "#94a3b8", fontSize: 11, formatter: "{value}σ" }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } },
+      yAxis: { type: "category", data: factors.map(f => `[${f.axis}] ${f.name}`), axisLabel: { color: "#e2e8f0", fontSize: 11 } },
+      series: [{
+        type: "bar", barWidth: 15,
+        data: factors.map(f => ({
+          value: f.zscore,
+          itemStyle: {
+            color: f.axis === "增长" ? (f.zscore >= 0 ? "#10b981" : "#38bdf8") : (f.zscore >= 0 ? "#f59e0b" : "#a78bfa"),
+            borderRadius: f.zscore >= 0 ? [0, 5, 5, 0] : [5, 0, 0, 5],
+          }
+        })),
+        label: { show: true, position: "right", color: "#cbd5e1", fontSize: 10.5, formatter: p => (p.value >= 0 ? "+" : "") + p.value + "σ" }
+      }]
+    }, true);
+  } else if (diag.explainability) {
     const ex = diag.explainability;
     document.getElementById("explain-card-title").textContent = `GMM 跨资产画像归因（为什么 ${ex.trade_date} 判为「${ex.regime_label}」？）`;
     document.getElementById("explain-summary").innerHTML = `${ex.summary_cn}<br><span style="color:var(--muted);font-size:11.5px">口径：${ex.confidence_methodology}</span>`;
@@ -1002,7 +1148,7 @@ async function loadCockpit() {
         data: drivers.map(d => ({ value: d.contribution, itemStyle: { color: d.contribution >= 0 ? "#f59e0b" : "#38bdf8", borderRadius: d.contribution >= 0 ? [0,6,6,0] : [6,0,0,6] } })),
         label: { show: true, position: "right", color: "#cbd5e1", fontSize: 10.5 }
       }]
-    });
+    }, true);
   }
 
   if (diag.transition_cases) {
@@ -1168,13 +1314,21 @@ async function loadSentiment(page = 1) {
   sentPage = Math.max(1, page);
   const src = document.getElementById("sent-source").value;
   const kw = document.getElementById("sent-keyword").value.trim();
-  const [daily, res] = await Promise.all([
-    fetch(`/api/v1/data/sentiment/daily?source_type=${src}&limit=300`).then(r => r.json()),
-    fetch(`/api/v1/data/sentiment/search?source_type=${src}&page=${sentPage}&page_size=25${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`).then(r => r.json()),
-  ]);
+  let daily, res;
+  if (src === "cls_live") {
+    res = await fetch(`/api/v1/data/sentiment/live?limit=50${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`).then(r => r.json());
+    daily = res.daily || [];
+  } else {
+    [daily, res] = await Promise.all([
+      fetch(`/api/v1/data/sentiment/daily?source_type=${src}&limit=300`).then(r => r.json()),
+      fetch(`/api/v1/data/sentiment/search?source_type=${src}&page=${sentPage}&page_size=25${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`).then(r => r.json()),
+    ]);
+  }
   const totalPages = Math.max(1, Math.ceil((res.total || 0) / (res.page_size || 25)));
   if (sentPage > totalPages) sentPage = totalPages;
-  document.getElementById("sent-total").textContent = `全量匹配：${(res.total || 0).toLocaleString()} 条`;
+  document.getElementById("sent-total").textContent = src === "cls_live"
+    ? `实时电报匹配：${(res.total || 0)} 条（更新于 ${res.fetched_at || "--"}）`
+    : `全量匹配：${(res.total || 0).toLocaleString()} 条`;
   document.getElementById("sent-page-info").textContent = `第 ${sentPage} / ${totalPages.toLocaleString()} 页`;
   document.getElementById("sent-prev").disabled = sentPage <= 1;
   document.getElementById("sent-next").disabled = sentPage >= totalPages;
@@ -1320,6 +1474,65 @@ async function loadRegimeStudio() {
   runWhatIf();
 }
 
+const BLACK_SWAN_PRESETS = {
+  gfc2008: {
+    title: "2008 雷曼金融危机 (2008-09 ~ 2008-12)",
+    desc: "全球信贷冻结 + 通缩式衰退冲击，权益暴跌而黄金与国债大涨避险。",
+    quad: { growth: -2.2, inflation: -1.8 },
+    gmm: { spxVol: 0.58, hsRet: -0.18, us10y: -0.65, gold: 0.12 },
+    shocks: { "沪深300": -9.1, "标普500": -24.3, "COMEX黄金": 12.4, "中债10Y": 8.4, "美债10Y": 9.8 },
+  },
+  cn2015: {
+    title: "2015 A股杠杆股灾 (2015-06 ~ 2015-09)",
+    desc: "去杠杆引发权益流动性踩踏，沪深300 单季重挫 -38.7%，利率债稳健防御。",
+    quad: { growth: -1.8, inflation: -0.8 },
+    gmm: { spxVol: 0.28, hsRet: -0.24, us10y: -0.25, gold: -0.06 },
+    shocks: { "沪深300": -38.7, "标普500": -7.9, "COMEX黄金": -6.0, "中债10Y": 3.5, "美债10Y": 2.4 },
+  },
+  covid2020: {
+    title: "2020 全球疫情熔断 (2020-02 ~ 2020-04)",
+    desc: "全球经济骤停、美股四次熔断，避险国债与黄金对冲权益急跌。",
+    quad: { growth: -2.5, inflation: -1.2 },
+    gmm: { spxVol: 0.62, hsRet: -0.14, us10y: -0.75, gold: 0.05 },
+    shocks: { "沪深300": -5.6, "标普500": -13.7, "COMEX黄金": 4.4, "中债10Y": 2.8, "美债10Y": 7.0 },
+  },
+  hike2022: {
+    title: "2022 美联储激进加息滞胀 (2022-03 ~ 2022-10)",
+    desc: "高通胀锁死货币宽松导致股债双杀，需大幅压缩权益与长久期美债敞口。",
+    quad: { growth: -1.4, inflation: 2.2 },
+    gmm: { spxVol: 0.34, hsRet: -0.15, us10y: 0.75, gold: -0.04 },
+    shocks: { "沪深300": -24.0, "标普500": -10.1, "COMEX黄金": -16.0, "中债10Y": 1.3, "美债10Y": -19.0 },
+  },
+};
+let activeBlackSwan = null;
+
+function applyBlackSwan(key) {
+  if (key === "reset") {
+    activeBlackSwan = null;
+    const anchor = diagCache?.quadrant?.simulator?.anchor;
+    if (anchor) {
+      document.getElementById("growth-axis").value = Number(anchor.growth).toFixed(2);
+      document.getElementById("inflation-axis").value = Number(anchor.inflation).toFixed(2);
+    }
+    document.getElementById("sl-spxvol").value = 0.18;
+    document.getElementById("sl-hsret").value = 0.02;
+    document.getElementById("sl-us10y").value = 0.05;
+    document.getElementById("sl-gold").value = 0.03;
+    runWhatIf();
+    return;
+  }
+  const preset = BLACK_SWAN_PRESETS[key];
+  if (!preset) return;
+  activeBlackSwan = preset;
+  document.getElementById("growth-axis").value = preset.quad.growth;
+  document.getElementById("inflation-axis").value = preset.quad.inflation;
+  document.getElementById("sl-spxvol").value = preset.gmm.spxVol;
+  document.getElementById("sl-hsret").value = preset.gmm.hsRet;
+  document.getElementById("sl-us10y").value = preset.gmm.us10y;
+  document.getElementById("sl-gold").value = preset.gmm.gold;
+  runWhatIf();
+}
+
 async function runWhatIf() {
   const serial=++whatIfSerial;
   const spxVol = parseFloat(document.getElementById("sl-spxvol").value);
@@ -1330,17 +1543,42 @@ async function runWhatIf() {
   document.getElementById("lbl-hsret").textContent = hsRet.toFixed(2);
   document.getElementById("lbl-us10y").textContent = us10y.toFixed(2);
   document.getElementById("lbl-gold").textContent = gold.toFixed(2);
+  const gVal = Number(document.getElementById("growth-axis").value);
+  const iVal = Number(document.getElementById("inflation-axis").value);
   const d = await fetch("/api/v1/regimes/simulate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model:engine, overrides: engine==="2x2"?{growth:Number(document.getElementById("growth-axis").value),inflation:Number(document.getElementById("inflation-axis").value)}:{ spx_vol20: spxVol, hs300_ret20: hsRet, us10y_chg20: us10y, gold_mom20: gold } })
+    body: JSON.stringify({ model:engine, overrides: engine==="2x2"?{growth:gVal,inflation:iVal}:{ spx_vol20: spxVol, hs300_ret20: hsRet, us10y_chg20: us10y, gold_mom20: gold } })
   }).then(r => r.json());
   if(serial!==whatIfSerial)return;
   if(!d.probabilities){document.getElementById("whatif-result").textContent="输入超出模型范围";return;}
   const probsStr = Object.entries(d.probabilities).map(([k, v]) => `${k}: <b>${v}%</b>`).join(" · ");
+  const hystNote = (engine === "2x2" && (Math.abs(gVal) < 0.5 || Math.abs(iVal) < 0.5))
+    ? `<div style="margin-top:6px;font-size:11.5px;color:#fbbf24">⚡ 轴级滞回防抖生效：输入落在 (-0.5, +0.5) 缓冲带内时沿用基准方向，需突破 ±0.5 才触发象限切换。</div>`
+    : "";
+  let stressHtml = "";
+  if (activeBlackSwan) {
+    const sh = activeBlackSwan.shocks;
+    const bmWeights = { "沪深300": 30, "标普500": 30, "COMEX黄金": 0, "中债10Y": 20, "美债10Y": 20 };
+    const alloc = d.recommended_allocation_pct || {};
+    const bmPnl = Object.entries(bmWeights).reduce((acc, [k, w]) => acc + (w / 100) * (sh[k] || 0), 0);
+    const dynPnl = Object.entries(alloc).reduce((acc, [k, w]) => acc + (w / 100) * (sh[k] || 0), 0);
+    const diff = dynPnl - bmPnl;
+    stressHtml = `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);font-size:12px;line-height:1.6">
+      <div style="color:#fca5a5;font-weight:700">黑天鹅压力测算 · ${escHtml(activeBlackSwan.title)}</div>
+      <div style="color:#cbd5e1">${escHtml(activeBlackSwan.desc)}</div>
+      <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:12px">
+        <span>60/40 静态基准损益：<b style="color:${bmPnl>=0?'#10b981':'#ef4444'}">${bmPnl>=0?'+':''}${bmPnl.toFixed(2)}%</b></span>
+        <span>推演避险配置损益：<b style="color:${dynPnl>=0?'#10b981':'#ef4444'}">${dynPnl>=0?'+':''}${dynPnl.toFixed(2)}%</b></span>
+        <span>相对基准减损/增厚：<b style="color:${diff>=0?'#10b981':'#f59e0b'}">${diff>=0?'+':''}${diff.toFixed(2)}%</b></span>
+      </div>
+    </div>`;
+  }
   document.getElementById("whatif-result").innerHTML = `
     <div>推演主状态：<span style="color:var(--accent);font-weight:800;font-size:16px">${d.predicted_regime_label}</span></div>
     <div style="margin-top:6px;font-size:12.5px">${engine==="2x2"?"四象限证据权重":"四状态后验概率"}：${probsStr}</div>
+    ${hystNote}
+    ${stressHtml}
   `;
   getChart("chart-whatif-alloc").setOption({
     backgroundColor: "transparent", tooltip: { trigger: "item", formatter: "{b}: {c}%" },
@@ -1444,6 +1682,83 @@ async function loadAlertsTab() {
   document.getElementById("rules-body").innerHTML = rules.map(r =>
     `<tr><td><code>${r.rule_code}</code></td><td>${r.rule_name}</td><td><span class="tag tag-${r.severity}">${r.severity}</span></td><td><code>${JSON.stringify(r.condition_json)}</code></td><td><button class="btn btn-ghost" style="padding:2px 7px;font-size:11px;color:#fca5a5" onclick="deleteRule('${r.rule_code}')">软删</button></td></tr>`
   ).join("");
+  loadEmailNotifyPanel();
+}
+
+async function loadEmailNotifyPanel() {
+  try {
+    const [recRes, logs] = await Promise.all([
+      fetch("/api/v1/alerts/recipients").then(r => r.json()),
+      fetch("/api/v1/alerts/dispatches?limit=25").then(r => r.json()),
+    ]);
+    const smtp = recRes.smtp || {};
+    const feishu = recRes.feishu || {};
+    const badge = document.getElementById("smtp-mode-badge");
+    if (badge) {
+      badge.textContent = smtp.configured ? `SMTP 已就绪` : "SMTP 演练";
+      badge.className = "tag " + (smtp.configured ? "tag-SUCCESS" : "tag-WARNING");
+    }
+    const fBadge = document.getElementById("feishu-mode-badge");
+    if (fBadge) {
+      fBadge.textContent = feishu.configured ? "飞书全局已就绪" : "飞书按人/演练";
+      fBadge.className = "tag " + (feishu.configured ? "tag-SUCCESS" : "tag-INFO");
+    }
+    const hint = document.getElementById("smtp-hint");
+    if (hint) {
+      hint.textContent = `邮件：${smtp.configured ? smtp.user_masked + " (" + smtp.host + ")" : "未配 .env SMTP(演练)"} ｜ 飞书：支持在输入框填单个机器人 Webhook 或在 .env 配 FEISHU_WEBHOOK_URL。`;
+    }
+    const items = recRes.items || [];
+    document.getElementById("recipients-body").innerHTML = items.length
+      ? items.map(r => `<tr><td>${escHtml(r.name)}</td><td><div>${escHtml(r.email)}</div>${r.has_feishu ? `<div style="font-size:10.5px;color:#38bdf8">飞书：${escHtml(r.feishu_webhook_masked)}</div>` : ""}</td><td><span class="tag tag-${r.min_severity}">${r.min_severity}</span></td><td style="display:flex;gap:5px"><button class="btn btn-ghost" style="padding:2px 7px;font-size:11px" onclick="sendTestAlertEmail('${escHtml(r.email)}', 'all')">测发</button><button class="btn btn-ghost" style="padding:2px 7px;font-size:11px;color:#fca5a5" onclick="deleteEmailRecipient(${r.id})">删除</button></td></tr>`).join("")
+      : `<tr><td colspan="4" style="color:var(--muted);text-align:center">暂无接收人，请在上方添加姓名、邮箱与可选飞书 Webhook</td></tr>`;
+    document.getElementById("dispatches-body").innerHTML = (logs && logs.length)
+      ? logs.map(l => {
+          const cls = l.status === "SENT" ? "tag-SUCCESS" : l.status === "FAILED" ? "tag-CRITICAL" : "tag-WARNING";
+          const chTag = l.channel === "feishu" ? `<span class="tag tag-INFO">飞书</span>` : `<span class="tag" style="background:rgba(148,163,184,0.2);color:#cbd5e1">邮件</span>`;
+          return `<tr><td style="white-space:nowrap">${escHtml((l.created_at || "").slice(5, 19))}</td><td>${chTag}</td><td><span class="tag tag-${l.severity}">${l.severity}</span></td><td>${escHtml(l.recipient_name)}<div style="font-size:10.5px;color:#94a3b8">${escHtml(l.recipient_email)}</div></td><td><span class="tag ${cls}">${l.status}</span></td><td style="font-size:11.5px">${escHtml(l.detail)}</td></tr>`;
+        }).join("")
+      : `<tr><td colspan="6" style="color:var(--muted);text-align:center">暂无发送记录，添加接收人后可点击“测发邮件/飞书”或触发实时流预警</td></tr>`;
+  } catch (e) {}
+}
+
+async function addEmailRecipient() {
+  const name = document.getElementById("rec-name").value.trim();
+  const email = document.getElementById("rec-email").value.trim();
+  const feishu_webhook = (document.getElementById("rec-feishu").value || "").trim();
+  const min_severity = document.getElementById("rec-sev").value;
+  if (!name || !email) { alert("请填写姓名和邮箱"); return; }
+  const r = await fetch("/api/v1/alerts/recipients", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, email, feishu_webhook, min_severity }),
+  });
+  const d = await r.json();
+  if (!r.ok) { alert(d.detail || "添加失败"); return; }
+  document.getElementById("rec-name").value = "";
+  document.getElementById("rec-email").value = "";
+  document.getElementById("rec-feishu").value = "";
+  loadEmailNotifyPanel();
+}
+
+async function deleteEmailRecipient(id) {
+  await fetch(`/api/v1/alerts/recipients/${id}`, { method: "DELETE" });
+  loadEmailNotifyPanel();
+}
+
+async function sendTestAlertEmail(email, channel = "all") {
+  const r = await fetch("/api/v1/alerts/notify/test", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, channel }),
+  });
+  const d = await r.json();
+  loadEmailNotifyPanel();
+  if (!d.dispatched) {
+    alert("请先在左侧添加至少一位接收人（或在 .env 配置 FEISHU_WEBHOOK_URL）");
+  } else {
+    const summary = d.results.map(x => `[${x.channel}] ${x.recipient_email} → ${x.status} (${x.detail})`).join("\n");
+    alert(`已处理 ${d.dispatched} 条通知：\n${summary}`);
+  }
 }
 
 let latestBriefMd = "";

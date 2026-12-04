@@ -24,7 +24,7 @@ from strawberry.extensions.validation_cache import ValidationCache
 from strawberry.fastapi import GraphQLRouter
 
 from pipeline.database import DB_PATH, PROJECT_ROOT, get_connection, init_database, verify_password
-from pipeline.external_opensource import fetch_external_alt_data
+from pipeline.external_opensource import fetch_external_alt_data, fetch_live_cls_corpus
 from services.alert_service import main as alert_svc
 from services.common.realtime_engine import stream_engine
 from services.common.storage_adapters import probe_middleware_status
@@ -370,6 +370,11 @@ async def gw_sentiment_feed(source_type: str = "news", keyword: Optional[str] = 
     )
 
 
+@app.get("/api/v1/data/sentiment/live")
+async def gw_sentiment_live(keyword: Optional[str] = None, limit: int = Query(default=50, ge=1, le=100)):
+    return await asyncio.to_thread(fetch_live_cls_corpus, keyword, limit)
+
+
 @app.get("/api/v1/data/sentiment/search")
 async def gw_sentiment_search(
     source_type: str = "news",
@@ -634,6 +639,31 @@ def gw_evaluate_alerts(user: Dict[str, Any] = Depends(require_admin)):
     cache.invalidate_prefix("alert:")
     json_cache.invalidate_prefix("alert:")
     return res
+
+
+@app.get("/api/v1/alerts/recipients")
+def gw_list_recipients():
+    return alert_svc.list_recipients()
+
+
+@app.post("/api/v1/alerts/recipients")
+def gw_create_recipient(req: alert_svc.RecipientCreateRequest):
+    return alert_svc.create_recipient(req)
+
+
+@app.delete("/api/v1/alerts/recipients/{recipient_id}")
+def gw_delete_recipient(recipient_id: int):
+    return alert_svc.delete_recipient(recipient_id)
+
+
+@app.get("/api/v1/alerts/dispatches")
+def gw_list_dispatches(limit: int = 30):
+    return alert_svc.list_dispatches(limit=limit)
+
+
+@app.post("/api/v1/alerts/notify/test")
+def gw_test_email(req: alert_svc.TestEmailRequest):
+    return alert_svc.send_test_email(req)
 
 
 @app.post("/api/v1/alerts/stream/simulate")

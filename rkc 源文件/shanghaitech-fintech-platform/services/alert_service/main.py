@@ -11,6 +11,7 @@ from flink_jobs.realtime_feature_job import StreamingWindowFeatureEngine
 from pipeline import quadrant_state as q
 from pipeline.database import DB_PATH, db_cursor, get_connection
 from pipeline.feature_regime import evaluate_alert_rules
+from services.common import notifier
 
 app = FastAPI(title="Market Regime Alert & CEP Service", version="1.0.0")
 _stream_engine = StreamingWindowFeatureEngine()
@@ -22,6 +23,21 @@ class RuleCreateRequest(BaseModel):
     severity: str = "WARNING"
     condition_json: Dict[str, Any]
     enabled: bool = True
+
+
+class RecipientCreateRequest(BaseModel):
+    name: str
+    email: str
+    feishu_webhook: str = ""
+    min_severity: str = "WARNING"
+    enabled: bool = True
+
+
+class TestEmailRequest(BaseModel):
+    email: str | None = None
+    channel: str = "all"  # all | email | feishu
+    severity: str = "WARNING"
+    title: str = "测试预警：市场波动率突破阈值"
 
 
 class StreamTickRequest(BaseModel):
@@ -115,3 +131,44 @@ def trigger_evaluation() -> Dict[str, Any]:
 def simulate_stream_tick(req: StreamTickRequest) -> Dict[str, Any]:
     """Simulate real-time Flink CEP feature & anomaly evaluation on an incoming market tick."""
     return _stream_engine.process_event(req.model_dump())
+
+
+@app.get("/recipients")
+def list_recipients() -> Dict[str, Any]:
+    return notifier.list_recipients(DB_PATH)
+
+
+@app.post("/recipients")
+def create_recipient(req: RecipientCreateRequest) -> Dict[str, Any]:
+    try:
+        return notifier.upsert_recipient(req.name, req.email, req.min_severity, req.enabled, req.feishu_webhook, DB_PATH)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.delete("/recipients/{recipient_id}")
+def delete_recipient(recipient_id: int) -> Dict[str, Any]:
+    try:
+        return notifier.soft_delete_recipient(recipient_id, DB_PATH)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get("/dispatches")
+def list_dispatches(limit: int = 30) -> List[Dict[str, Any]]:
+    return notifier.list_dispatch_logs(limit=limit, db_path=DB_PATH)
+
+
+@app.post("/notify/test")
+def send_test_email(req: TestEmailRequest) -> Dict[str, Any]:
+    results = notifier.dispatch_alert_sync(
+        alert_code="TEST_NOTIFY_ALERT",
+        severity=req.severity,
+        title=req.title,
+        detail={"触发方式": "人工一键测试", "渠道": req.channel, "来源": "Market Regime Platform"},
+        bypass_cooldown=True,
+        target_email=req.email,
+        channel=req.channel,
+        db_path=DB_PATH,
+    )
+    return {"smtp": notifier.smtp_status(), "feishu": notifier.feishu_status(), "dispatched": len(results), "results": results}

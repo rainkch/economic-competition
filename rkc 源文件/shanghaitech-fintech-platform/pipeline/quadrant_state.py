@@ -162,6 +162,8 @@ def compute(conn):
     oil=full_panel["WTI原油"].where(full_panel["WTI原油"]>0)
     oil_mom=oil.pct_change(20,fill_method=None).clip(-0.8, 1.5)
 
+    growth_names = ["铜金比20日变化","中国10Y-1Y期限利差","美国10Y-3M期限利差","美国工业产出月率","中国官方制造业PMI","美国ISM制造业PMI","中国M2年率加速度","中美增长宏观预期差"]
+    infl_names = ["WTI原油20日动量","美国CPI月率加速度","中国CPI年率加速度","中国PPI年率加速度","美国PPI年率加速度","中美通胀宏观预期差"]
     growth=pd.concat([
         zscore(copper_gold.pct_change(20,fill_method=None)),
         zscore(cn_curve),
@@ -172,6 +174,7 @@ def compute(conn):
         zscore(macro["cn_m2"]),
         macro["growth_surprise"].clip(-4, 4),
     ],axis=1)
+    growth.columns = growth_names
     infl=pd.concat([
         zscore(oil_mom),
         zscore(cpi),
@@ -180,6 +183,7 @@ def compute(conn):
         zscore(macro["us_ppi"]),
         macro["infl_surprise"].clip(-4, 4),
     ],axis=1)
+    infl.columns = infl_names
     axes=pd.DataFrame({"growth":growth.mean(axis=1),"inflation":infl.mean(axis=1)})
     smooth=axes.ewm(span=63,adjust=False,min_periods=20).mean().where(axes.notna())
     signs=(None,None)
@@ -338,10 +342,21 @@ def compute(conn):
     weekly=nav.resample("W-FRI").last().dropna()
     diag["curves"]={**weekly.round(5).to_dict("list"),"dates":weekly.index.strftime("%Y-%m-%d").tolist()}
     diag["annualization"]="252 project dates/year; state profiles arithmetic mean daily return * 252"
-    diag["axis_primitives"]={
-        "growth":["铜金比20日变化","中国10Y-1Y期限利差","美国10Y-3M期限利差","美国工业产出月率","中国官方制造业PMI","美国ISM制造业PMI","中国M2年率加速度","中美增长宏观预期差"],
-        "inflation":["WTI原油20日动量(截断非正价)","美国CPI月率加速度","中国CPI年率加速度","中国PPI年率加速度","美国PPI年率加速度","中美通胀宏观预期差"],
-    }
+    diag["axis_primitives"]={"growth":growth_names,"inflation":infl_names}
+    # Per-primitive 63-day smoothed Z-score breakdown at official end date (explains why Growth/Inflation got their scores)
+    g_sm = growth.ewm(span=63, adjust=False, min_periods=10).mean().loc[old.index[-1]]
+    i_sm = infl.ewm(span=63, adjust=False, min_periods=10).mean().loc[old.index[-1]]
+    breakdown = []
+    for name in growth_names:
+        v = g_sm.get(name)
+        if pd.notna(v):
+            breakdown.append({"axis": "增长", "name": name, "zscore": round(float(v), 3)})
+    for name in infl_names:
+        v = i_sm.get(name)
+        if pd.notna(v):
+            breakdown.append({"axis": "通胀", "name": name, "zscore": round(float(v), 3)})
+    breakdown.sort(key=lambda x: abs(x["zscore"]), reverse=True)
+    diag["latest_factor_breakdown"] = breakdown
     if ext_rows:
         ext_df_out = pd.DataFrame(ext_rows, columns=fields)
         ext_df_out["trade_date"] = ext_df_out["trade_date"].dt.strftime("%Y-%m-%d")

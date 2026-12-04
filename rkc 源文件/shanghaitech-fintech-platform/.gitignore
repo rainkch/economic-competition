@@ -9,6 +9,7 @@ data/warehouse/*.db*
 data/minio/
 
 # Python / Node / IDE caches
+.venv/
 __pycache__/
 *.pyc
 .pytest_cache/

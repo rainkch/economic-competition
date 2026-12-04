@@ -252,8 +252,22 @@ class RealtimeStreamEngine:
             )
             if len(self._pending_db_alerts) >= 5:
                 self.flush_alerts_to_db()
+            from services.common.notifier import dispatch_alert_async
             from services.common.storage_adapters import publish_kafka_event
 
+            dispatch_alert_async(
+                alert_code=cep_alert["rule_code"],
+                severity=cep_alert["severity"],
+                title=cep_alert["message"],
+                detail={
+                    "标的": asset_code,
+                    "日期": trade_date,
+                    "当前市场状态": regime["regime_label"],
+                    "20日年化波动率": f"{round((ann_vol or 0)*100, 2)}%",
+                    "River异常分": river_anomaly,
+                },
+                db_path=self.db_path,
+            )
             publish_kafka_event("regime.alert.ads", cep_alert)
 
         from services.common.storage_adapters import publish_kafka_event
