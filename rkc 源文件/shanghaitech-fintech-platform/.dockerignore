@@ -1,0 +1,10 @@
+**
+!services/
+!pipeline/
+!flink_jobs/
+!openspec/
+!flink/
+!infra/
+**/__pycache__/
+**/*.pyc
+**/.env
