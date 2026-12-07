@@ -1,0 +1,106 @@
+/* Non-invasive ECharts Apple Light-Mode Palette Adapter (preserves 100% of all 20+ charts) */
+(function () {
+  if (!window.echarts) return;
+  const _origInit = window.echarts.init.bind(window.echarts);
+  const _instances = new Set();
+
+  const LIGHT_COLOR_MAP = {
+    "#cbd5e1": "#1d1d1f",
+    "#e2e8f0": "#1d1d1f",
+    "#ffffff": "#1d1d1f",
+    "#fff": "#1d1d1f",
+    "#94a3b8": "#6e6e73",
+    "#38bdf8": "#0071e3",
+    "#22d3ee": "#0071e3",
+    "#10b981": "#248a3d",
+    "#f59e0b": "#ff9500",
+    "#ef4444": "#ff3b30",
+    "#a78bfa": "#5856d6",
+    "rgba(51,65,85,0.4)": "rgba(0,0,0,0.06)",
+    "rgba(51, 65, 85, 0.4)": "rgba(0,0,0,0.06)",
+    "rgba(148,163,184,0.2)": "rgba(0,0,0,0.06)",
+  };
+
+  function adaptLight(obj, parentKey) {
+    if (!obj || typeof obj !== "object") return obj;
+    if (Array.isArray(obj)) return obj.map((item) => adaptLight(item, parentKey));
+    const out = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === "string") {
+        const low = v.trim().toLowerCase();
+        // Keep white label text on colored graph/bar pills (only map axis/legend/title/splitLine)
+        if (k === "color" && (low === "#fff" || low === "#ffffff") && parentKey === "label") {
+          out[k] = v;
+        } else {
+          out[k] = LIGHT_COLOR_MAP[low] || v;
+        }
+      } else if (v && typeof v === "object") {
+        out[k] = adaptLight(v, k);
+      } else {
+        out[k] = v;
+      }
+    }
+    return out;
+  }
+
+  window.echarts.init = function (...args) {
+    const inst = _origInit(...args);
+    const _origSetOption = inst.setOption.bind(inst);
+    inst._lastRawOption = null;
+    inst.setOption = function (opt, ...rest) {
+      inst._lastRawOption = opt;
+      const isDark = document.body.classList.contains("apple-dark");
+      const finalOpt = isDark ? opt : adaptLight(opt, "");
+      return _origSetOption(finalOpt, ...rest);
+    };
+    _instances.add(inst);
+    return inst;
+  };
+
+  function preserveDataZoom(inst, rawOpt) {
+    if (!rawOpt || !rawOpt.dataZoom) return rawOpt;
+    try {
+      const cur = inst.getOption();
+      if (!cur || !Array.isArray(cur.dataZoom) || !cur.dataZoom.length) return rawOpt;
+      const cloned = Object.assign({}, rawOpt);
+      const srcDz = Array.isArray(rawOpt.dataZoom) ? rawOpt.dataZoom : [rawOpt.dataZoom];
+      cloned.dataZoom = srcDz.map((dz, idx) => {
+        const live = cur.dataZoom[idx];
+        if (!live) return dz;
+        const merged = Object.assign({}, dz);
+        if (typeof live.start === "number") merged.start = live.start;
+        if (typeof live.end === "number") merged.end = live.end;
+        if (live.startValue !== undefined) merged.startValue = live.startValue;
+        if (live.endValue !== undefined) merged.endValue = live.endValue;
+        return merged;
+      });
+      return cloned;
+    } catch (_) {
+      return rawOpt;
+    }
+  }
+
+  window.toggleAppleTheme = function () {
+    document.body.classList.toggle("apple-dark");
+    const isDark = document.body.classList.contains("apple-dark");
+    try { localStorage.setItem("platform_theme", isDark ? "dark" : "light"); } catch (_) {}
+    const btn = document.getElementById("apple-theme-toggle");
+    if (btn) btn.textContent = isDark ? "☀️ Apple 浅色" : "🌙 原版深色";
+    _instances.forEach((inst) => {
+      if (inst._lastRawOption && !inst.isDisposed()) {
+        const optWithZoom = preserveDataZoom(inst, inst._lastRawOption);
+        inst.setOption(optWithZoom, true);
+      }
+    });
+  };
+
+  window.addEventListener("DOMContentLoaded", () => {
+    try {
+      if (localStorage.getItem("platform_theme") === "dark") {
+        document.body.classList.add("apple-dark");
+        const btn = document.getElementById("apple-theme-toggle");
+        if (btn) btn.textContent = "☀️ Apple 浅色";
+      }
+    } catch (_) {}
+  });
+})();

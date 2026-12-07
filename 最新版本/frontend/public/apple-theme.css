@@ -1,0 +1,297 @@
+/* ===== Apple.com Light Theme (active when body does NOT have .apple-dark; .apple-dark restores 100% original dark terminal) ===== */
+body:not(.apple-dark) {
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --card-solid: #ffffff;
+  --border: rgba(0, 0, 0, 0.075);
+  --border-strong: rgba(0, 0, 0, 0.14);
+  --text: #1d1d1f;
+  --muted: #6e6e73;
+  --accent: #0071e3;
+  --cyan: #0071e3;
+  --green: #248a3d;
+  --amber: #c96a00;
+  --red: #d70015;
+  --purple: #5856d6;
+  background: #f5f5f7 !important;
+  color: #1d1d1f !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.011em;
+}
+
+body:not(.apple-dark)::-webkit-scrollbar-track { background: #f5f5f7 !important; }
+body:not(.apple-dark)::-webkit-scrollbar-thumb { background: #d2d2d7 !important; border-radius: 999px !important; }
+body:not(.apple-dark)::-webkit-scrollbar-thumb:hover { background: #86868b !important; }
+
+/* Frosted Glass Sticky Header */
+body:not(.apple-dark) header {
+  background: rgba(251, 251, 253, 0.84) !important;
+  backdrop-filter: saturate(180%) blur(20px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  padding: 12px 32px !important;
+}
+body:not(.apple-dark) .brand-badge {
+  background: linear-gradient(135deg, #1d1d1f 0%, #424245 100%) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14) !important;
+  border-radius: 11px !important;
+}
+body:not(.apple-dark) .brand h1 { color: #1d1d1f !important; font-weight: 700 !important; letter-spacing: -0.02em !important; }
+body:not(.apple-dark) .brand small { color: #6e6e73 !important; }
+
+/* Apple Pill Navigation */
+body:not(.apple-dark) nav {
+  background: rgba(245, 245, 247, 0.90) !important;
+  backdrop-filter: saturate(180%) blur(14px) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
+  padding: 10px 32px !important;
+  gap: 6px !important;
+}
+body:not(.apple-dark) nav button {
+  color: #6e6e73 !important;
+  border-radius: 980px !important;
+  padding: 7px 16px !important;
+  font-weight: 500 !important;
+  border: 1px solid transparent !important;
+}
+body:not(.apple-dark) nav button:hover {
+  color: #1d1d1f !important;
+  background: rgba(0, 0, 0, 0.05) !important;
+}
+body:not(.apple-dark) nav button.active {
+  background: #ffffff !important;
+  color: #1d1d1f !important;
+  font-weight: 600 !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07) !important;
+}
+
+/* Apple Buttons & Pills */
+body:not(.apple-dark) .btn {
+  background: #0071e3 !important;
+  color: #ffffff !important;
+  border-radius: 980px !important;
+  padding: 7px 16px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+body:not(.apple-dark) .btn:hover {
+  background: #0077ed !important;
+  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.28) !important;
+}
+body:not(.apple-dark) .btn-ghost {
+  background: #ffffff !important;
+  color: #1d1d1f !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+}
+body:not(.apple-dark) .btn-ghost:hover {
+  background: #f2f2f7 !important;
+  border-color: rgba(0, 0, 0, 0.20) !important;
+  color: #0071e3 !important;
+}
+body:not(.apple-dark) .pill {
+  background: rgba(52, 199, 89, 0.12) !important;
+  border: 1px solid rgba(52, 199, 89, 0.30) !important;
+  color: #1e7e34 !important;
+}
+
+/* Apple Bento Cards */
+body:not(.apple-dark) main { max-width: 1440px !important; padding: 24px 32px 64px !important; }
+body:not(.apple-dark) .card {
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  border-radius: 22px !important;
+  padding: 20px 24px !important;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.045), 0 1px 2px rgba(0, 0, 0, 0.025) !important;
+  transition: transform 0.22s ease, box-shadow 0.22s ease !important;
+}
+body:not(.apple-dark) .card:hover {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.075), 0 2px 6px rgba(0, 0, 0, 0.03) !important;
+}
+body:not(.apple-dark) .card::before,
+body:not(.apple-dark) .card.kpi-card::before { display: none !important; }
+body:not(.apple-dark) .card h3 {
+  color: #1d1d1f !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.02em !important;
+  margin-bottom: 14px !important;
+}
+body:not(.apple-dark) .kpi-val {
+  color: #1d1d1f !important;
+  font-size: 30px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+}
+body:not(.apple-dark) .kpi-sub { color: #6e6e73 !important; }
+
+/* Sub-cards, Sliders, Inputs, Tables */
+body:not(.apple-dark) .slider-card {
+  background: #f5f5f7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+  color: #1d1d1f !important;
+}
+body:not(.apple-dark) .slider-card input[type=range] { accent-color: #0071e3 !important; }
+
+body:not(.apple-dark) select,
+body:not(.apple-dark) input,
+body:not(.apple-dark) textarea {
+  background: #ffffff !important;
+  color: #1d1d1f !important;
+  border: 1px solid rgba(0, 0, 0, 0.14) !important;
+  border-radius: 10px !important;
+}
+body:not(.apple-dark) select:focus,
+body:not(.apple-dark) input:focus,
+body:not(.apple-dark) textarea:focus {
+  border-color: #0071e3 !important;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14) !important;
+}
+
+body:not(.apple-dark) .table-wrap {
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  border-radius: 14px !important;
+}
+body:not(.apple-dark) th {
+  background: #f5f5f7 !important;
+  color: #6e6e73 !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  font-weight: 600 !important;
+}
+body:not(.apple-dark) td {
+  color: #1d1d1f !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05) !important;
+}
+body:not(.apple-dark) tbody tr:hover { background: #fbfbfd !important; }
+
+/* Subtabs */
+body:not(.apple-dark) .subtabs button {
+  background: #f2f2f7 !important;
+  color: #6e6e73 !important;
+  border: 1px solid transparent !important;
+  border-radius: 980px !important;
+  padding: 7px 16px !important;
+}
+body:not(.apple-dark) .subtabs button.active {
+  background: #1d1d1f !important;
+  color: #ffffff !important;
+  border-color: #1d1d1f !important;
+}
+
+/* Apple Semantic Tags */
+body:not(.apple-dark) .tag-CRITICAL { background: rgba(255, 59, 48, 0.13) !important; color: #d70015 !important; border: none !important; }
+body:not(.apple-dark) .tag-WARNING { background: rgba(255, 149, 0, 0.15) !important; color: #b25000 !important; border: none !important; }
+body:not(.apple-dark) .tag-INFO { background: rgba(0, 113, 227, 0.11) !important; color: #0071e3 !important; border: none !important; }
+body:not(.apple-dark) .tag-SUCCESS { background: rgba(52, 199, 89, 0.14) !important; color: #1e7e34 !important; border: none !important; }
+
+/* Modals & Previews */
+body:not(.apple-dark) .modal-bg { background: rgba(0, 0, 0, 0.35) !important; backdrop-filter: blur(8px) !important; }
+body:not(.apple-dark) .modal {
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18) !important;
+  color: #1d1d1f !important;
+}
+body:not(.apple-dark) pre.md-view {
+  background: #f5f5f7 !important;
+  color: #1d1d1f !important;
+  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  border-radius: 14px !important;
+}
+
+/* Override hardcoded dark inline text/background colors ONLY in Apple Light Mode */
+body:not(.apple-dark) [style*="color:#cbd5e1"],
+body:not(.apple-dark) [style*="color: #cbd5e1"],
+body:not(.apple-dark) [style*="color:#e2e8f0"],
+body:not(.apple-dark) [style*="color: #e2e8f0"],
+body:not(.apple-dark) [style*="color:#f8fafc"],
+body:not(.apple-dark) [style*="color: #f8fafc"],
+body:not(.apple-dark) [style*="color:#f1f5f9"],
+body:not(.apple-dark) .card strong[style*="color:#fff"],
+body:not(.apple-dark) .card b[style*="color:#fff"],
+body:not(.apple-dark) .card span[style*="color:#fff"] { color: #1d1d1f !important; }
+body:not(.apple-dark) [style*="color:#94a3b8"],
+body:not(.apple-dark) [style*="color: #94a3b8"] { color: #6e6e73 !important; }
+body:not(.apple-dark) [style*="color:#7dd3fc"],
+body:not(.apple-dark) [style*="color:#38bdf8"] { color: #0071e3 !important; }
+body:not(.apple-dark) [style*="background:rgba(15,23,42"],
+body:not(.apple-dark) [style*="background: rgba(15, 23, 42"],
+body:not(.apple-dark) [style*="background:rgba(11,19,36"],
+body:not(.apple-dark) [style*="background:rgba(17,27,46"],
+body:not(.apple-dark) [style*="background:rgba(7,13,25"],
+body:not(.apple-dark) [style*="background:#070d19"],
+body:not(.apple-dark) [style*="background: #070d19"],
+body:not(.apple-dark) [style*="background:#0b1324"] {
+  background: #f5f5f7 !important;
+  color: #1d1d1f !important;
+  border-color: rgba(0, 0, 0, 0.07) !important;
+}
+
+/* Live A-Share Cockpit Tiles (Apple Light) */
+body:not(.apple-dark) .ashare-tile {
+  background: #f5f5f7 !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  color: #1d1d1f !important;
+}
+body:not(.apple-dark) .ashare-tile:hover {
+  background: #ffffff !important;
+  border-color: #0071e3 !important;
+}
+body:not(.apple-dark) .ashare-tile.active {
+  background: rgba(0, 113, 227, 0.08) !important;
+  border-color: #0071e3 !important;
+  box-shadow: 0 0 0 1px rgba(0, 113, 227, 0.25) !important;
+}
+body:not(.apple-dark) .ashare-up { color: #d92d20 !important; }
+body:not(.apple-dark) .ashare-down { color: #059669 !important; }
+body:not(.apple-dark) .ashare-tile.flash-up { background: rgba(217, 45, 32, 0.14) !important; border-color: rgba(217, 45, 32, 0.5) !important; }
+body:not(.apple-dark) .ashare-tile.flash-down { background: rgba(5, 150, 105, 0.14) !important; border-color: rgba(5, 150, 105, 0.5) !important; }
+
+/* Regime Alert Evidence Cards (Apple Light) */
+body:not(.apple-dark) .state-ev-card {
+  background: #f5f5f7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  color: #1d1d1f !important;
+}
+body:not(.apple-dark) .state-ev-card:hover {
+  background: #ffffff !important;
+  border-color: rgba(0, 113, 227, 0.35) !important;
+}
+body:not(.apple-dark) .state-ev-card.ev-strong {
+  background: #fff5f5 !important;
+  border-color: rgba(220, 38, 38, 0.30) !important;
+}
+body:not(.apple-dark) .state-ev-name { color: #1d1d1f !important; }
+body:not(.apple-dark) .state-ev-card .kpi-sub { color: #6e6e73 !important; }
+body:not(.apple-dark) .state-ev-rows { color: #6e6e73 !important; }
+body:not(.apple-dark) .state-ev-row b { color: #1d1d1f !important; }
+body:not(.apple-dark) .state-ev-bar { background: rgba(0, 0, 0, 0.08) !important; }
+
+/* Custom Rounded Engine Dropdown (Apple Light) */
+body:not(.apple-dark) .engine-dd-btn {
+  background: rgba(245, 245, 247, 0.92) !important;
+  color: #1d1d1f !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  border-radius: 999px !important;
+  padding: 6px 13px !important;
+}
+body:not(.apple-dark) .engine-dd-btn:hover,
+body:not(.apple-dark) .engine-dd.open .engine-dd-btn {
+  background: #ffffff !important;
+  border-color: #0071e3 !important;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14) !important;
+}
+body:not(.apple-dark) .engine-dd-menu {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid rgba(0, 0, 0, 0.10) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12) !important;
+}
+body:not(.apple-dark) .engine-dd-opt { color: #1d1d1f !important; }
+body:not(.apple-dark) .engine-dd-opt:hover { background: rgba(0, 113, 227, 0.09) !important; }
+body:not(.apple-dark) .engine-dd-opt.active { background: #0071e3 !important; color: #ffffff !important; }

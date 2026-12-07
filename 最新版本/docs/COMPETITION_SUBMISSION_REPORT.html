@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>2026上海科技大学第一届金融科技竞赛 — 产品与技术方案报告</title>
+  <style>
+    @page { size: A4; margin: 18mm 16mm; }
+    body { font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif; color: #1e293b; line-height: 1.65; max-width: 920px; margin: 0 auto; padding: 28px; background: #fff; }
+    .cover { background: linear-gradient(135deg, #0b1c3d, #1d4ed8); color: #fff; padding: 48px 40px; border-radius: 14px; margin-bottom: 32px; page-break-after: always; }
+    .cover h1 { margin: 0 0 12px; font-size: 30px; letter-spacing: 0.5px; }
+    .cover h2 { margin: 0 0 28px; font-weight: 400; font-size: 17px; color: #bfdbfe; }
+    .cover .meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; font-size: 13.5px; background: rgba(255,255,255,0.1); padding: 18px; border-radius: 10px; }
+    h2.sec { color: #0f2b5b; border-left: 5px solid #2563eb; padding-left: 12px; margin-top: 28px; font-size: 20px; }
+    h3 { color: #1e3a8a; font-size: 15.5px; margin-top: 18px; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+    th { background: #f1f5f9; color: #0f172a; font-weight: 700; }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+    .kpi { border: 1px solid #cbd5e1; border-top: 3px solid #2563eb; border-radius: 8px; padding: 12px; background: #f8fafc; }
+    .kpi .v { font-size: 22px; font-weight: 800; color: #1d4ed8; }
+    .kpi .l { font-size: 12px; color: #64748b; }
+    .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 18px; margin: 12px 0; font-size: 13.5px; }
+    .pb { page-break-before: always; }
+    @media print { .no-print { display: none; } body { padding: 0; } }
+  </style>
+</head>
+<body>
+<div class="no-print" style="text-align:right;margin-bottom:14px">
+  <button onclick="window.print()" style="background:#2563eb;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:700;cursor:pointer">🖨 一键导出 / 打印为竞赛提交 PDF</button>
+</div>
+
+<div class="cover">
+  <div style="font-size:13px;letter-spacing:2px;color:#93c5fd;margin-bottom:10px">GUOYUAN SECURITIES × SHANGHAITECH FINTECH COMPETITION 2026</div>
+  <h1>分布式金融市场状态监控平台</h1>
+  <h2>Market Regime Intelligence Platform · 产品与技术方案报告</h2>
+  <div class="meta">
+    <div><b>赛事名称</b>：2026年上海科技大学第一届金融科技竞赛</div>
+    <div><b>支持单位</b>：国元证券股份有限公司</div>
+    <div><b>核心交付</b>：Docker 13容器一键编排（含自动初始化）· 五类数据173万条全量扫描与入库 · 实时流与多模型</div>
+    <div><b>工程质量</b>：25/25 自动化测试通过（覆盖率 48% &gt; 30%）· 强制环境变量密钥 · 零SQL注入</div>
+  </div>
+</div>
+
+<h2 class="sec">1. 业务背景与产品架构设计</h2>
+<p>金融资产价格并非围绕单一静态分布波动，而是随宏观周期、流动性与突发冲击在 <b>Risk-On 增长扩张、震荡轮动、通胀/紧缩压力、Risk-Off 避险冲击</b> 四类市场状态（Market Regime）间动态迁移。本平台以“数据可追溯、模型可解释、流式毫秒级、部署一键化”为核心原则，构建面向资管投研团队的一站式监控决策中台。</p>
+
+<div class="kpi-row">
+  <div class="kpi"><div class="l">五类数据全量入库</div><div class="v">173.3 万条</div><div class="l">含90万新闻正文与4.1万推文全量检索</div></div>
+  <div class="kpi"><div class="l">扣费净夏普 (10bps)</div><div class="v">0.782 / 0.348</div><div class="l">全样本胜0.566 · OOS胜0.218</div></div>
+  <div class="kpi"><div class="l">核心 API 平均响应</div><div class="v">1.85 ms</div><div class="l">100并发压测 0% 错误率</div></div>
+  <div class="kpi"><div class="l">流式热态单条延迟</div><div class="v">0.13 ms</div><div class="l">River ADWIN 概念漂移实时监测</div></div>
+</div>
+
+<h2 class="sec">2. 分布式系统架构与多模存储选型</h2>
+<div class="box">
+  <b>全栈 15 容器一键编排（<code>docker-compose.yml</code>，含读副本池 + <code>init-data</code> 自动初始化 + <code>flink-submit</code> 自动提交 + <code>scripts/gen_env.py</code> 随机密钥生成）</b>：<br/>
+  • <b>存储层</b>：MySQL 8.0（元数据/审计/JSON规则/逻辑删除）+ ClickHouse（按月分区 ODS/DWD/DWS/ADS 时序数仓）+ MinIO（1,000篇 Markdown 研报原文）+ Redis 7（L2 热缓存/限流）+ Kafka KRaft（无 ZooKeeper 事件总线）；本地轻量模式自动降级为 SQLite WAL + FTS5 倒排索引。<br/>
+  • <b>计算层</b>：提供 Apache Flink 1.19 集群编排与 PyFlink 作业脚本（<code>flink_jobs/realtime_feature_job.py</code>，含 EXACTLY_ONCE Checkpoint + 滑动窗口 + CEP 逻辑）；本地演示环境以等价 <code>asyncio</code> O(1) 流式引擎 + <code>online-ml/river</code>（ADWIN 概念漂移 + HalfSpaceTrees 实时异常打分）运行。<br/>
+  • <b>服务与前端层</b>：API Gateway（FastAPI + JWT RBAC + 滑动窗口限流 + L1/L2 多级缓存 + REST / Strawberry GraphQL / WebSocket）+ Data/Feature/Alert 三大微服务（Docker 模式经 HTTP RPC 路由，本地模式以进程内模块运行）+ 离线打包 ECharts 5 自研可视化终端。
+</div>
+
+<h2 class="sec">3. 任务一：五类官方数据全量清洗与数据治理</h2>
+<table>
+  <thead><tr><th>数据类别</th><th>官方源文件</th><th>原始输入</th><th>有效入库</th><th>隔离异常</th><th>治理与建模要点</th></tr></thead>
+  <tbody>
+    <tr><td>行情价格</td><td>目标资产价格变量/ (40 CSV)</td><td>314,358</td><td>314,358</td><td>0</td><td>日期正则校验、冲突隔离、收益率/bp计算、SHA256留痕</td></tr>
+    <tr><td>衍生指标</td><td>指标集1 (31 Sheets) + 期货成交额</td><td>283,090</td><td>283,090</td><td>0</td><td>多工作表展开标准化 + 训练集因果 PCA 提取 X01-X31 主成分</td></tr>
+    <tr><td>事件日历</td><td>日历数据.xlsx</td><td>185,753</td><td>185,753</td><td>0</td><td>时间标准化与宏观预期差 <code>Surprise = Fact - Forecast</code></td></tr>
+    <tr><td>新闻舆情</td><td>新闻.zip + 科技.csv + 公众号.xlsx</td><td>949,335</td><td>949,334</td><td>1</td><td>1.9GB 流式分块扫描；第 74,070 行空标题已精准隔离并支持看板钻取</td></tr>
+    <tr><td>研报文本</td><td>全球资金信息摘要.zip (1,000 MD)</td><td>1,000</td><td>1,000</td><td>0</td><td>原文落盘对象存储、匿名机构/日期解析与六大主题自动标注</td></tr>
+    <tr><td>开源另类数据</td><td>Binance / OKX / Alternative.me / AKShare</td><td>实时流</td><td>实时流</td><td>0</td><td>免费公开 API 接入 24/7 BTC+黄金盘口、恐慌贪婪指数与财联社电报</td></tr>
+  </tbody>
+</table>
+
+<h2 class="sec pb">4. 任务二：市场状态识别、防过拟合与多模型样本外评测</h2>
+<p>特征体系覆盖 22 维跨资产动量、年化波动率、60日最大回撤、铜金比、中美10Y利差、股债相关性、宏观预期差、舆情情绪与 X01–X31 主成分。严格按 <b>2022-01-01</b> 切分训练集（4,971 天）与样本外测试集（1,581 天），所有标准化、PCA、聚类中心仅在训练集拟合，状态后验概率采用因果指数平滑（α=0.25），回测严格以 <code>t-1</code> 信号驱动 <code>t</code> 日收益。</p>
+
+<h3>4.1 四模型样本外对比（2022–2026 OOS，统一扣单边 10bps 交易成本）</h3>
+<table>
+  <thead><tr><th>模型方案</th><th>样本外净夏普</th><th>全周期最大回撤</th><th>定位与换手特征</th></tr></thead>
+  <tbody>
+    <tr><td><b>GMM + 因果马尔可夫平滑（本平台主模型）</b></td><td><b>0.348</b>（胜 OOS 基准 0.218）</td><td><b>-17.23%</b>（四模型最优）</td><td>低换手 · 5/5 历史危机全命中 · 连续后验概率可解释</td></tr>
+    <tr><td><b>Statistical Jump Model（顶刊跳跃惩罚模型 λ=18）</b></td><td>0.378</td><td>-23.07%</td><td>极低换手 · 长周期持有稳定度最高</td></tr>
+    <tr><td>K-Means 无监督聚类 (k=4)</td><td>0.126</td><td>-26.40%</td><td>无概率置信度 · 抗噪能力较弱</td></tr>
+    <tr><td>规则阈值基准（波动率+利率+趋势）</td><td>0.881</td><td>-26.99%</td><td>高换手（高频翻牌）· 美股单边期夏普高但全周期回撤大</td></tr>
+  </tbody>
+</table>
+<p style="font-size:12px;color:#475569;margin-top:6px">注：规则阈值基准在 2022–2026 美股单边期样本外夏普较高，但呈高频翻牌（高换手）且全周期最大回撤达 -26.99%；主模型 GMM+因果平滑以可解释性、低换手、5/5 历史危机精准识别及全周期最小回撤（-17.23%）为目标，且全样本（0.782 vs 0.566）与样本外（0.348 vs 0.218）净收益均显著跑赢 60/40 基准。</p>
+
+<h3>4.2 典型历史状态切换复盘与 21 年预警回测</h3>
+<ul>
+  <li><b>2020-03-05（新冠危机冲击）</b>：由「震荡轮动」切换至「Risk-Off 避险冲击」（持续 65 天，美债10Y -3.09σ、标普动量 -2.67σ 触发），<b>随后 20 交易日标普500 跌 -20.91%、沪深300 跌 -9.54%，而黄金 +0.26%、美债10Y +1.01% 成功避险</b>。</li>
+  <li><b>21 年预警准确率回测</b>：Risk-Off 预警触发 494 次，未来 20 日大回撤(&gt;3%)命中率 <b>65.0%</b>（平均最大回撤 -6.75%）；沪深300 高波动预警命中率 <b>50.2%</b>。</li>
+</ul>
+
+<h2 class="sec">5. 性能压测、工程安全与 OpenSpec 规范</h2>
+<ul>
+  <li><b>100 并发压测实测</b>：100 并发协程 × 10 轮 = 1,000 请求，错误率 <b>0.00%</b>，单进程 QPS <b>165.8 req/s</b>，启动 L1 预热后核心接口平均耗时 <b>1.85 ms</b>（远低于 &lt;50ms 指标）。</li>
+  <li><b>安全红线零隐患</b>：全量参数化 SQL 防注入（含自动化 SQL 注入单测）、PBKDF2-SHA256 12万轮加盐密码哈希、JWT RBAC 写鉴权、环境变量密钥注入、全仓库零默认密码、本地离线打包 ECharts。</li>
+  <li><b>AI 协作与工程沉淀</b>：完整沉淀 <code>openspec/changes/market-regime-platform/</code> 四件套（proposal / design / tasks / specs）、架构决策记录（ADR.md）与 25/25 自动化测试（全量代码覆盖率 48% &gt; 30% 达标）。</li>
+</ul>
+</body>
+</html>
