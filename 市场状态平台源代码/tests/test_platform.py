@@ -376,3 +376,49 @@ def test_flink_wrapper_state_save_restore_and_notify_payload(monkeypatch):
     assert "20日年化波动率" in d1_alerts[0] and d1_alerts[0]["20日年化波动率"].endswith("%")
     assert "20-Tick 滚动波动率" in tk_alerts[0] and tk_alerts[0]["20-Tick 滚动波动率"].endswith("bps")
     assert "20日年化波动率" not in tk_alerts[0]
+
+
+def test_multimodal_text_dimensions_and_allocation_advice_endpoints():
+    from pipeline.cleaner_core import extract_structured_text_dimensions
+
+    zh_dims = extract_structured_text_dimensions(
+        pd.Series(
+            [
+                "央行宣布降准释放流动性，A股强劲反弹大涨，多家龙头公司公告大额回购增持",
+                "市场恐慌抛售引发暴跌，某房企债券违约并遭大股东减持预亏",
+                "某医疗器械子公司获批一项普通外观设计证书",
+            ]
+        ),
+        lang="zh",
+    )
+    assert zh_dims.loc[0, "is_domain_macro"] == 1.0 and zh_dims.loc[0, "policy_net"] > 0 and zh_dims.loc[0, "corp_breadth"] > 0
+    assert zh_dims.loc[1, "panic_hits"] >= 2.0 and zh_dims.loc[1, "polarity_score"] < 0 and zh_dims.loc[1, "corp_breadth"] < 0
+    assert zh_dims.loc[2, "is_domain_macro"] == 0.0
+
+    en_dims = extract_structured_text_dimensions(
+        pd.Series(["My Gladiator 2 movie review was strong", "Nvidia GPU AI capex demand surge and market rally"]),
+        lang="en",
+    )
+    assert en_dims.loc[0, "is_domain_macro"] == 0.0 and en_dims.loc[0, "polarity_score"] == 0.0
+    assert en_dims.loc[1, "is_domain_macro"] == 1.0 and en_dims.loc[1, "polarity_score"] > 0.0
+
+    read_client = TestClient(read_app)
+    for m in ("2x2", "gmm"):
+        r_adv = read_client.get(f"/api/v1/regimes/allocation-advice?model={m}")
+        assert r_adv.status_code == 200
+        adv = r_adv.json()
+        items = adv["allocation_reference"]["items"]
+        assert len(items) == 5
+        assert abs(sum(it["target_pct"] for it in items) - 100.0) <= 0.2
+        assert adv["macro_compass"]["regime_id"] in (0, 1, 2, 3)
+
+    r_csv = read_client.get("/api/v1/regimes/allocation-advice.csv?model=2x2")
+    assert r_csv.status_code == 200 and "target_weight_pct" in r_csv.text
+
+    r_abl = read_client.get("/api/v1/features/multimodal-ablation")
+    assert r_abl.status_code == 200
+    abl = r_abl.json()
+    assert len(abl["dataset_utility"]) == 5 and len(abl["text_dimensions"]) == 6
+    codes = {row["code"]: row for row in abl["ablation_full_oos"]}
+    assert codes["M4_NEW_6D"]["oos_auc"] > codes["EARLY_LR"]["oos_auc"]
+

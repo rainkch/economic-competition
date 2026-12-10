@@ -3,19 +3,19 @@ import TopControlBar from "./components/TopControlBar";
 import GovernanceInspector from "./components/GovernanceInspector";
 
 const STATIC_COMMANDS = [
-  { id: "tab-cockpit", kind: "模块导航", title: "1. 全景驾驶舱 (Executive Cockpit)", sub: "拖拽 KPI、A股分时、双模型归因、另类情绪", action: { type: "NAV_TAB", tab: "cockpit" } },
-  { id: "tab-datahub", kind: "模块导航", title: "2. 五类全量数据看板 (5-Source Data Hub)", sub: "跨资产比价、32衍生表、18.5万宏观日历、95万舆情检索、1000篇研报", action: { type: "NAV_TAB", tab: "datahub" } },
-  { id: "tab-regime", kind: "模块导航", title: "3. 市场状态工作室 (Market Regime Studio)", sub: "双模型热力图、What-If黑天鹅推演、自定义权重回测沙盒", action: { type: "NAV_TAB", tab: "regime" } },
-  { id: "tab-features", kind: "模块导航", title: "4. 特征工程与防过拟合 (Feature Lab)", sub: "22维特征表、单因子双轴Z分走势图、PCA与条件相关性矩阵", action: { type: "NAV_TAB", tab: "features" } },
-  { id: "tab-alerts", kind: "模块导航", title: "5. 实时流与智能预警 (Real-Time Stream & CEP)", sub: "危机回放、10万条压测、告警一键确认(Ack)、飞书机器人通知", action: { type: "NAV_TAB", tab: "alerts" } },
-  { id: "tab-governance", kind: "模块导航", title: "6. 数据治理与血缘 (Governance & Lineage)", sub: "六层血缘拓扑、77文件SHA256审计、RBAC隔离样本解敏", action: { type: "NAV_TAB", tab: "governance" } },
+  { id: "tab-cockpit", kind: "模块导航", title: "1. 宏观与配置总览", sub: "市场脉搏条、宏观坐标与组合权重表、因子归因与净值对比", action: { type: "NAV_TAB", tab: "cockpit" } },
+  { id: "tab-datahub", kind: "模块导航", title: "2. 全球资产与多源数据", sub: "跨资产比价、32衍生表、18.5万宏观日历、95万舆情检索、1000篇研报", action: { type: "NAV_TAB", tab: "datahub" } },
+  { id: "tab-regime", kind: "模块导航", title: "3. 状态推演与组合沙盒", sub: "组合权重回测沙盒、黑天鹅压力推演、马尔可夫展望与 20 年周期复盘", action: { type: "NAV_TAB", tab: "regime" } },
+  { id: "tab-features", kind: "模块导航", title: "4. 跨资产因子与相关性", sub: "情绪与资金流脉搏、条件相关性迁移、22维因子走势与归因", action: { type: "NAV_TAB", tab: "features" } },
+  { id: "tab-alerts", kind: "模块导航", title: "5. 实时盘口与风险预警", sub: "A股实时盘口、危机回放、10万条压测、告警确认与飞书通知", action: { type: "NAV_TAB", tab: "alerts" } },
+  { id: "tab-governance", kind: "模块导航", title: "6. 数据质量与血缘审计", sub: "六层血缘拓扑、77文件SHA256审计、RBAC隔离样本解敏", action: { type: "NAV_TAB", tab: "governance" } },
   { id: "view-inspector", kind: "架构与接口", title: "架构与接口中心 (System · RBAC · OpenAPI · GraphQL)", sub: "微服务探针、五类数据时效性、RBAC权限矩阵、OpenAPI / GraphQL 在线调试", action: { type: "VIEW_INSPECTOR" } },
   { id: "cmd-brief", kind: "投研工具", title: "📄 生成今日市场状态投研晨报 (支持打印 / 导出 PDF)", sub: "自动汇总当前双模型判定、核心归因与跨资产配置建议", action: { type: "DAILY_BRIEF" } },
-  { id: "tm-2008", kind: "时光机锚点", title: "🕰 时光机：2008-10-15 雷曼破产全球金融危机", sub: "回溯 2008 GFC 当日双模型判定、极端因子 Z 分、宏观日历与新闻", action: { type: "TIME_MACHINE", date: "2008-10-15" } },
-  { id: "tm-2015", kind: "时光机锚点", title: "🕰 时光机：2015-07-08 A股高杠杆流动性冲击", sub: "回溯 2015 异常波动期间波动率因子与避险资产表现", action: { type: "TIME_MACHINE", date: "2015-07-08" } },
-  { id: "tm-2020", kind: "时光机锚点", title: "🕰 时光机：2020-03-16 新冠疫情全球熔断冲击", sub: "回溯美股熔断当日股债金相关性、宏观预期差与舆情", action: { type: "TIME_MACHINE", date: "2020-03-16" } },
-  { id: "tm-2022", kind: "时光机锚点", title: "🕰 时光机：2022-06-15 美联储激进加息 75bp (样本外)", sub: "回溯 2022 高通胀滞胀/紧缩周期股债双杀切面", action: { type: "TIME_MACHINE", date: "2022-06-15" } },
-  { id: "tm-2024", kind: "时光机锚点", title: "🕰 时光机：2024-09-26 全球降息周期与政策转向 (样本外)", sub: "回溯 2024 秋季跨资产反弹与情绪修复切面", action: { type: "TIME_MACHINE", date: "2024-09-26" } },
+  { id: "tm-2008", kind: "历史截面", title: "历史截面还原：2008-10-15 雷曼破产全球金融危机", sub: "还原 2008 GFC 当日双模型判定、极端因子 Z 分、宏观日历与新闻", action: { type: "TIME_MACHINE", date: "2008-10-15" } },
+  { id: "tm-2015", kind: "历史截面", title: "历史截面还原：2015-07-08 A股高杠杆流动性冲击", sub: "还原 2015 异常波动期间波动率因子与避险资产表现", action: { type: "TIME_MACHINE", date: "2015-07-08" } },
+  { id: "tm-2020", kind: "历史截面", title: "历史截面还原：2020-03-16 新冠疫情全球熔断冲击", sub: "还原美股熔断当日股债金相关性、宏观预期差与舆情", action: { type: "TIME_MACHINE", date: "2020-03-16" } },
+  { id: "tm-2022", kind: "历史截面", title: "历史截面还原：2022-06-15 美联储激进加息 75bp (样本外)", sub: "还原 2022 高通胀滞胀/紧缩周期股债双杀切面", action: { type: "TIME_MACHINE", date: "2022-06-15" } },
+  { id: "tm-2024", kind: "历史截面", title: "历史截面还原：2024-09-26 全球降息周期与政策转向 (样本外)", sub: "还原 2024 秋季跨资产反弹与情绪修复切面", action: { type: "TIME_MACHINE", date: "2024-09-26" } },
 ];
 
 export default function App() {
@@ -332,7 +332,7 @@ export default function App() {
     <div
       className="app-shell"
       style={{
-        background: isLight ? "#f5f5f7" : "#020617",
+        background: isLight ? "#f5f6f8" : "#020617",
       }}
     >
       <TopControlBar
@@ -363,7 +363,7 @@ export default function App() {
           ref={iframeRef}
           className="app-workspace-frame"
           title="Market Regime Full Research Workspace"
-          src={`/static/standalone.html?embed=1&v=20261210f&model=${encodeURIComponent(initialIframeModelRef.current)}`}
+          src={`/static/standalone.html?embed=1&v=20261210v&model=${encodeURIComponent(initialIframeModelRef.current)}`}
         />
       ) : (
         <GovernanceInspector model={model} token={token} permInfo={permInfo} theme={theme} />

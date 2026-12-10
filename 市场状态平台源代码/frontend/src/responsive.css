@@ -25,6 +25,8 @@
 
 /* Top Control Bar */
 .top-bar {
+  position: relative;
+  z-index: 60;
   min-height: 48px;
   display: flex;
   align-items: center;
@@ -35,6 +37,85 @@
   flex-shrink: 0;
   backdrop-filter: saturate(180%) blur(16px);
   -webkit-backdrop-filter: saturate(180%) blur(16px);
+}
+
+/* Custom Apple-style Frosted Popover Dropdown for Model Switcher */
+.model-dd-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.model-dd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+  background: transparent;
+}
+
+.model-dd-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  width: 276px;
+  max-width: calc(100vw - 24px);
+  border-radius: 16px;
+  padding: 6px;
+  z-index: 90;
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  animation: modelMenuPop 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: top left;
+}
+
+@keyframes modelMenuPop {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.model-dd-opt {
+  width: 100%;
+  border: none;
+  border-radius: 11px;
+  padding: 9px 11px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.model-dd-opt + .model-dd-opt {
+  margin-top: 3px;
+}
+
+.model-dd-opt--light {
+  background: transparent;
+  color: #1d1d1f;
+}
+.model-dd-opt--light:hover {
+  background: rgba(0, 0, 0, 0.045);
+}
+.model-dd-opt--light.is-active {
+  background: rgba(0, 113, 227, 0.09);
+}
+
+.model-dd-opt--dark {
+  background: transparent;
+  color: #f1f5f9;
+}
+.model-dd-opt--dark:hover {
+  background: rgba(56, 189, 248, 0.10);
+}
+.model-dd-opt--dark.is-active {
+  background: rgba(37, 99, 235, 0.26);
 }
 
 .top-bar-left {

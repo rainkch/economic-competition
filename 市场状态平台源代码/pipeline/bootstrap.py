@@ -69,8 +69,12 @@ def initialize(db):
         evaluate_alert_rules(db, only_rule="R_QUADRANT_STAGFLATION")
         mirrors = mirror_warehouse(db)
     elif (RAW_DIR / "目标资产价格变量").is_dir():
+        from pipeline.multimodal_ablation import run_multimodal_ablation_pipeline
+
         mirrors = run_full_ingestion(db_path=db)
         run_feature_and_regime_pipeline(db_path=db)
+        rebuild(db)
+        run_multimodal_ablation_pipeline(db_path=db)
     else:
         raise RuntimeError("Provide data/warehouse/fintech_platform.db or the five datasets in data/raw.")
     for key in ("mysql_mirror", "clickhouse_mirror"):

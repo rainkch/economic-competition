@@ -6,8 +6,8 @@
   <title>国元-上科大 分布式金融市场状态监控平台</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232563eb'/><text x='16' y='21' font-size='14' font-weight='bold' text-anchor='middle' fill='white'>GY</text></svg>" />
   <script src="/static/vendor/echarts.min.js"></script>
-  <script src="/static/apple-echarts.js"></script>
-  <script src="/static/market-layers.js?v=4"></script>
+  <script src="/static/apple-echarts.js?v=20261210t"></script>
+  <script src="/static/market-layers.js?v=20261210n"></script>
   <style>
     :root {
       --bg: #050a14; --surface: #0b1324; --card: rgba(17, 27, 46, 0.92); --card-solid: #111b2e;
@@ -64,23 +64,25 @@
     .btn-ghost:hover { border-color: var(--accent); color: var(--accent); box-shadow: none; }
 
     nav, #main-nav {
-      display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 4px;
-      padding: 4px 5px; border-radius: 999px;
-      background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.22);
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
-      max-width: 100%; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
+      display: flex; align-items: center; flex-wrap: nowrap; gap: 2px;
+      width: 100%; max-width: 1440px; margin: 0 auto; padding: 0;
+      background: transparent; border: none; border-radius: 0; box-shadow: none;
+      overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
       -webkit-overflow-scrolling: touch;
     }
     nav::-webkit-scrollbar, #main-nav::-webkit-scrollbar { display: none; }
     nav button {
-      background: transparent; border: 1px solid transparent; color: var(--muted);
-      padding: 7px 15px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600;
-      transition: all .16s ease; flex-shrink: 0; white-space: nowrap;
+      background: transparent; border: none; border-bottom: 2px solid transparent;
+      color: var(--muted); padding: 11px 14px 10px; border-radius: 0;
+      cursor: pointer; font-size: 13px; font-weight: 500;
+      transition: color .15s ease, border-color .15s ease;
+      flex-shrink: 0; white-space: nowrap; margin-bottom: -1px;
     }
-    nav button:hover { color: #fff; background: rgba(56, 189, 248, 0.10); }
+    nav button:first-child { padding-left: 2px; }
+    nav button:hover { color: #f8fafc; background: transparent; }
     nav button.active {
-      background: linear-gradient(135deg, rgba(37, 99, 235, 0.36), rgba(6, 182, 212, 0.25));
-      border-color: var(--border-strong); color: #fff; box-shadow: 0 2px 10px rgba(37, 99, 235, 0.22);
+      background: transparent; color: #38bdf8; font-weight: 700;
+      border-bottom-color: #38bdf8; box-shadow: none;
     }
 
     main { max-width: 1500px; margin: 0 auto; padding: 20px 26px 56px; }
@@ -232,8 +234,8 @@
     /* Embedded single-header mode & enhanced interactive widgets */
     body.embedded-shell > header { display: none !important; }
     .nav-bar-wrap {
-      display: flex; align-items: center; justify-content: center; flex-wrap: nowrap;
-      padding: 8px 20px; background: rgba(11, 19, 36, 0.90); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: flex-start; flex-wrap: nowrap;
+      padding: 0 28px; background: rgba(11, 19, 36, 0.94); border-bottom: 1px solid var(--border);
       position: sticky; top: 0; z-index: 28; backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px);
     }
     .kw-hl { background: rgba(250, 204, 21, 0.32); color: #fde047; padding: 0 3px; border-radius: 3px; font-weight: 700; }
@@ -266,7 +268,7 @@
       .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
       .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
       main { padding: 16px 18px 48px; }
-      .nav-bar-wrap { padding: 8px 18px; }
+      .nav-bar-wrap { padding: 0 18px; }
       header { padding: 10px 18px; }
     }
     @media (max-width: 1000px) {
@@ -291,14 +293,14 @@
     @media (max-width: 560px) {
       .grid-4 { grid-template-columns: minmax(0, 1fr); gap: 10px; }
       main { padding: 12px 10px 40px; }
-      .nav-bar-wrap { padding: 6px 10px; gap: 6px; }
-      nav button { padding: 6px 12px; font-size: 12px; }
+      .nav-bar-wrap { padding: 0 10px; }
+      nav button { padding: 9px 11px 8px; font-size: 12px; }
       .card { padding: 14px 13px; border-radius: 14px; }
       .kpi-val { font-size: 23px; }
       .card h3 { font-size: 13.5px; }
       .toolbar { gap: 8px; }
       .toolbar > label { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-      .toolbar > label select { flex: 1; min-width: 0; }
+      .toolbar > label select, .toolbar > label .rsel-btn { flex: 1; min-width: 0; }
       .toolbar > input { width: 100% !important; flex: 1 1 100%; }
       .fng-split-grid { grid-template-columns: minmax(0, 1fr) !important; }
       #gmm-controls { grid-template-columns: minmax(0, 1fr) !important; }
@@ -306,8 +308,393 @@
       .tm-feat-row { grid-template-columns: 116px minmax(0, 1fr) 54px !important; font-size: 11.5px !important; }
       th, td { padding: 6px 8px; font-size: 12px; }
     }
+
+    /* Global Custom Rounded Select Pills & Frosted Popover Menu (eliminates square OS dropdowns) */
+    .rsel-native-hidden { display: none !important; }
+    .rsel-btn {
+      display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(15, 23, 42, 0.85); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 500;
+      cursor: pointer; max-width: 100%; min-width: 0; text-align: left;
+      transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .rsel-btn:hover, .rsel-btn.is-open {
+      border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+    }
+    .rsel-btn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+    .rsel-caret { opacity: 0.7; flex-shrink: 0; transition: transform .18s ease; }
+    .rsel-btn.is-open .rsel-caret { transform: rotate(180deg); }
+    .rsel-floating-menu {
+      position: fixed; z-index: 9999; min-width: 160px; max-width: min(380px, calc(100vw - 20px));
+      max-height: 280px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; border-radius: 16px;
+      background: rgba(11, 19, 36, 0.96); border: 1px solid var(--border-strong);
+      backdrop-filter: saturate(180%) blur(22px); -webkit-backdrop-filter: saturate(180%) blur(22px);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.50);
+      display: none;
+    }
+    .rsel-floating-menu::-webkit-scrollbar { width: 5px; }
+    .rsel-floating-menu::-webkit-scrollbar-track { background: transparent; margin: 8px 0; }
+    .rsel-floating-menu::-webkit-scrollbar-thumb { border-radius: 999px; }
+    .rsel-floating-menu.is-open {
+      display: block; animation: rselPop .15s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes rselPop {
+      from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .rsel-opt {
+      width: 100%; border: none; background: transparent; color: var(--text);
+      padding: 8px 11px; border-radius: 10px; font-size: 12.5px; font-weight: 500;
+      text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      transition: background .13s ease, color .13s ease;
+    }
+    .rsel-opt + .rsel-opt { margin-top: 2px; }
+    .rsel-opt:hover { background: rgba(56, 189, 248, 0.12); }
+    .rsel-opt.is-active { background: rgba(37, 99, 235, 0.26); color: #7dd3fc; font-weight: 600; }
+    .rsel-opt-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rsel-opt-chk { font-size: 12px; font-weight: 700; flex-shrink: 0; opacity: 0; }
+    .rsel-opt.is-active .rsel-opt-chk { opacity: 1; }
+
+    /* ==================== Institutional Financial Layout System ==================== */
+    .num-cell, .tape-val, .alloc-num { font-variant-numeric: tabular-nums; }
+    table td, table th { font-variant-numeric: tabular-nums; }
+
+    /* Top 44px Market Tape Strip (replaces 4 redundant giant KPI boxes) */
+    .market-tape {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+    .tape-item {
+      padding: 10px 14px;
+      display: flex; flex-direction: column; gap: 2px; min-width: 0;
+      position: relative;
+    }
+    .tape-item + .tape-item::before {
+      content: ""; position: absolute; left: 0; top: 20%; bottom: 20%;
+      width: 1px; background: var(--border);
+    }
+    .tape-k {
+      font-size: 11px; font-weight: 600; color: var(--muted);
+      letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tape-v-row {
+      display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; min-width: 0;
+    }
+    .tape-val {
+      font-size: 16px; font-weight: 750; color: var(--text); letter-spacing: -0.015em; line-height: 1.25;
+    }
+    .tape-sub {
+      font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Guided Financial Section Kicker (01 / 02 / 03 reading flow) */
+    .section-kicker {
+      display: flex; align-items: baseline; justify-content: space-between;
+      flex-wrap: wrap; gap: 6px 14px;
+      margin: 18px 2px 10px;
+    }
+    .section-kicker:first-of-type { margin-top: 2px; }
+    .section-kicker-left {
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .kicker-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 6px; padding: 1px 6px;
+    }
+    .kicker-title {
+      font-size: 14px; font-weight: 750; color: var(--text); letter-spacing: -0.01em;
+    }
+    .kicker-desc {
+      font-size: 12px; color: var(--muted);
+    }
+
+    /* STEP 01 Hero Desk: Clean 45% / 55% Split on One Unified Surface (Zero Card-in-Card Nesting) */
+    .hero-desk {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      display: grid;
+      grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.16fr);
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .hero-pane {
+      padding: 18px 20px;
+      display: flex; flex-direction: column; min-width: 0;
+    }
+    .hero-pane--right {
+      border-left: 1px solid var(--border);
+    }
+    .pane-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .pane-hd-title {
+      font-size: 13.5px; font-weight: 700; color: var(--text);
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .pane-hd-meta {
+      font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
+    }
+    .hero-verdict {
+      margin-top: 8px; padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px; line-height: 1.62; color: var(--text);
+    }
+    .hero-verdict strong { font-weight: 700; }
+    .synergy-strip {
+      margin-top: 12px; padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+    }
+    .syn-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .syn-k { font-size: 11px; color: var(--muted); }
+    .syn-v { font-size: 12.5px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+
+    /* Institutional Asset Allocation Reference Sheet Table */
+    .alloc-sheet-table {
+      width: 100%; border-collapse: collapse; margin-top: 2px;
+    }
+    .alloc-sheet-table th {
+      font-size: 11px; font-weight: 600; color: var(--muted);
+      text-align: left; padding: 6px 6px 8px;
+      border-bottom: 1px solid var(--border);
+      background: transparent !important;
+    }
+    .alloc-sheet-table th.num, .alloc-sheet-table td.num { text-align: right; }
+    .alloc-sheet-table td {
+      padding: 11px 6px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle; font-size: 12.5px;
+    }
+    .alloc-sheet-table tr:last-child td { border-bottom: none; }
+    .alloc-asset-name { font-weight: 700; color: var(--text); font-size: 13px; }
+    .alloc-asset-role { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .alloc-weight-wrap {
+      display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; width: 100%;
+    }
+    .alloc-mini-bar {
+      width: 68px; height: 5px; border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22); overflow: hidden; flex-shrink: 0;
+    }
+    .alloc-mini-bar > i { display: block; height: 100%; border-radius: 999px; }
+    .alloc-weight-num { font-size: 13.5px; font-weight: 750; color: var(--text); min-width: 44px; text-align: right; }
+    .delta-txt { font-size: 12px; font-weight: 650; white-space: nowrap; }
+    .delta-over { color: #10b981; }
+    .delta-under { color: #f59e0b; }
+    .delta-flat { color: var(--muted); }
+    .alloc-foot {
+      margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      font-size: 11.5px; color: var(--muted);
+    }
+
+    /* Compact Segmented Switcher (used in Risk/Sentiment card & Tab 4 Ablation) */
+    .exec-mode-track {
+      display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+      border-radius: 999px; background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+    }
+    .exec-mode-btn {
+      border: none; background: transparent; color: var(--muted);
+      padding: 4px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; transition: all .15s ease;
+    }
+    .exec-mode-btn.active {
+      background: #2563eb; color: #ffffff;
+    }
+
+    /* Market Layers Clean Rows (adapts seamlessly to Light & Dark) */
+    .ml-row {
+      display: flex; align-items: baseline; justify-content: space-between;
+      flex-wrap: wrap; gap: 4px 8px;
+      padding: 7px 10px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.48); border: 1px solid var(--border);
+    }
+    .ml-cell {
+      padding: 6px 9px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.36); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 2px; min-width: 0;
+    }
+    .ml-lbl { font-size: 11.5px; color: var(--muted); margin-right: 6px; }
+    .ml-val { font-size: 12.5px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+    .ml-val-lg { font-size: 15px; font-weight: 750; color: var(--text); font-variant-numeric: tabular-nums; }
+    .ml-meta { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    /* STEP 03 Asymmetric 7:3 Performance + Alerts Grid */
+    .grid-7-3 {
+      display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+      gap: 16px; margin-bottom: 16px;
+    }
+    .exec-synergy-banner {
+      background: rgba(37, 99, 235, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    .text-dim-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px;
+    }
+    .text-dim-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 13px 15px; min-width: 0;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .dim-val-row {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    }
+    .dim-num {
+      font-size: 18px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+    }
+    .model-audit-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      margin-top: 18px; overflow: hidden;
+    }
+    .model-audit-summary {
+      list-style: none; cursor: pointer; padding: 13px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      font-size: 13px; font-weight: 650; color: var(--muted); user-select: none;
+      transition: color .15s ease, background .15s ease;
+    }
+    .model-audit-summary::-webkit-details-marker { display: none; }
+    .model-audit-summary:hover { color: var(--text); }
+    .model-audit-caret { transition: transform .2s ease; display: inline-block; }
+    .model-audit-box[open] .model-audit-caret { transform: rotate(90deg); }
+    .model-audit-body {
+      padding: 16px 18px 18px; border-top: 1px solid var(--border);
+    }
+
+    /* Tab 3 Regime Studio Clean Workspace Components */
+    .preset-strip {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+      margin-bottom: 12px;
+    }
+    .preset-label {
+      font-size: 12px; font-weight: 600; color: var(--muted); margin-right: 2px;
+    }
+    .preset-chip {
+      border: 1px solid var(--border); background: transparent; color: var(--muted);
+      padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all .15s ease; white-space: nowrap;
+    }
+    .preset-chip:hover { color: var(--text); border-color: var(--border-strong); }
+    .preset-chip.is-selected {
+      background: rgba(37, 99, 235, 0.18); border-color: #38bdf8; color: #e0f2fe;
+    }
+    .bt-kpi-strip {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px; margin-top: 10px;
+    }
+    .bt-kpi-cell {
+      padding: 8px 10px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.45); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 2px; min-width: 0;
+    }
+    .bt-kpi-k { font-size: 11px; color: var(--muted); }
+    .bt-kpi-v { font-size: 15px; font-weight: 750; color: var(--text); font-variant-numeric: tabular-nums; }
+    .bt-kpi-sub { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .bt-foot-note {
+      margin-top: 8px; font-size: 11.5px; color: var(--muted);
+    }
+    .whatif-grid {
+      display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: 18px; align-items: center;
+    }
+    .whatif-output {
+      background: rgba(7, 13, 25, 0.72); border: 1px solid var(--border);
+      border-radius: 12px; padding: 13px 15px; font-size: 13px; line-height: 1.65;
+    }
+    .whatif-stress-box {
+      margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+      background: rgba(239, 68, 68, 0.09); border: 1px solid rgba(239, 68, 68, 0.28);
+      font-size: 12px; line-height: 1.6;
+    }
+    .whatif-stress-title { color: #fca5a5; font-weight: 700; }
+    .whatif-stress-desc { color: #cbd5e1; margin-top: 2px; }
+    .whatif-stress-metrics {
+      margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    .regime-audit-grid {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px; margin-bottom: 16px;
+    }
+    .regime-profile-table td:not(:first-child),
+    .regime-profile-table th:not(:first-child) {
+      text-align: right; font-variant-numeric: tabular-nums;
+    }
+    td.ret-pos { color: #34d399; font-weight: 600; }
+    td.ret-neg { color: #f87171; font-weight: 600; }
+    td.ret-flat { color: var(--muted); }
+    .danger-ghost-btn {
+      padding: 2px 8px; font-size: 11px; border-radius: 7px; cursor: pointer; font-weight: 600;
+      border: 1px solid rgba(239, 68, 68, 0.42); background: rgba(239, 68, 68, 0.08); color: #fca5a5;
+      white-space: nowrap; display: inline-flex; align-items: center; gap: 3px;
+      transition: all .15s ease;
+    }
+    .danger-ghost-btn:hover { background: rgba(239, 68, 68, 0.18); border-color: #ef4444; }
+
+    /* Tab 2 Compact 5-Source Interactive Strip */
+    .datahub-strip {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
+    .datahub-tile {
+      text-align: left; cursor: pointer;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 11px 13px; min-width: 0;
+      display: flex; flex-direction: column; gap: 3px;
+      transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+    }
+    .datahub-tile:hover { border-color: var(--border-strong); }
+    .datahub-tile.active {
+      border-color: #38bdf8; background: rgba(37, 99, 235, 0.14);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.28);
+    }
+    .dh-title {
+      font-size: 12.5px; font-weight: 700; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .dh-metric {
+      font-size: 15px; font-weight: 750; color: var(--accent);
+      font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+    }
+    .dh-sub {
+      font-size: 11px; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    @media (max-width: 1120px) {
+      .market-tape { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .market-tape .tape-item:nth-child(4)::before { display: none; }
+      .hero-desk { grid-template-columns: 1fr; }
+      .hero-pane--right { border-left: none; border-top: 1px solid var(--border); }
+      .grid-7-3 { grid-template-columns: 1fr; }
+      .text-dim-grid { grid-template-columns: 1fr 1fr; }
+      .whatif-grid { grid-template-columns: 1fr; }
+      .regime-audit-grid { grid-template-columns: 1fr; }
+      .datahub-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 768px) {
+      .market-tape { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .market-tape .tape-item::before { display: none; }
+      .tape-item { border-bottom: 1px solid var(--border); padding: 8px 11px; }
+      .hero-pane { padding: 14px; }
+      .synergy-strip { grid-template-columns: 1fr; gap: 6px; }
+      .alloc-mini-bar { display: none; }
+      .text-dim-grid { grid-template-columns: 1fr; }
+      .bt-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .datahub-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
   </style>
-  <link rel="stylesheet" href="/static/apple-theme.css?v=20261210b" />
+  <link rel="stylesheet" href="/static/apple-theme.css?v=20261210u" />
 </head>
 <body>
 <header>
@@ -342,201 +729,313 @@
 
 <div class="nav-bar-wrap">
   <nav id="main-nav">
-    <button class="active" data-tab="cockpit">1. 全景驾驶舱</button>
-    <button data-tab="datahub">2. 五类全量数据看板</button>
-    <button data-tab="regime">3. 市场状态工作室</button>
-    <button data-tab="features">4. 特征工程与防过拟合</button>
-    <button data-tab="alerts">5. 实时流与智能预警</button>
-    <button data-tab="governance">6. 数据治理与血缘</button>
+    <button class="active" data-tab="cockpit">1. 宏观与配置总览</button>
+    <button data-tab="datahub">2. 全球资产与多源数据</button>
+    <button data-tab="regime">3. 状态推演与组合沙盒</button>
+    <button data-tab="features">4. 跨资产因子与相关性</button>
+    <button data-tab="alerts">5. 实时盘口与风险预警</button>
+    <button data-tab="governance">6. 数据质量与血缘审计</button>
   </nav>
 </div>
 
 <main>
-  <!-- ==================== TAB 1: COCKPIT ==================== -->
+  <!-- ==================== TAB 1: INSTITUTIONAL MACRO & ALLOCATION OVERVIEW ==================== -->
   <section id="tab-cockpit" class="tab-panel active">
-    <div id="kpi-layout-bar" style="display:none;justify-content:flex-end;align-items:center;margin:-4px 0 8px;">
-      <button class="btn btn-ghost" style="padding:2px 10px;font-size:11px;opacity:0.85" onclick="resetKpiOrder()">↺ 恢复默认卡片顺序</button>
-    </div>
-    <div class="grid-4" id="kpi-grid">
-      <div class="card kpi-card draggable" draggable="true" data-kpi="regime">
-        <h3 id="kpi-regime-title">竞赛样本末日 · <span id="kpi-regime-date">--</span></h3>
-        <div class="kpi-val" id="kpi-regime-label" style="color:var(--amber)">--</div>
-        <div class="kpi-sub" id="kpi-regime-conf">平滑后验概率 --（非实时判断）</div>
+    <!-- Compact Market Tape Strip (Replaces 4 redundant giant KPI boxes) -->
+    <div class="market-tape" id="kpi-grid">
+      <div class="tape-item" data-kpi="regime">
+        <span class="tape-k" id="kpi-regime-title">当前模型主状态 · <span id="kpi-regime-date">--</span></span>
+        <div class="tape-v-row">
+          <span class="tape-val" id="kpi-regime-label" style="color:var(--amber)">--</span>
+          <span class="tape-sub" id="kpi-regime-conf">加载中...</span>
+        </div>
       </div>
-      <div class="card kpi-card draggable" draggable="true" data-kpi="rows">
-        <h3>五类数据扫描与入库规模</h3>
-        <div class="kpi-val" id="kpi-total-rows" style="color:var(--accent)">--</div>
-        <div class="kpi-sub">39资产·32指标·18万日历·1000研报全量入库 · 95万舆情全量正文检索 (FTS5)</div>
+      <div class="tape-item">
+        <span class="tape-k">跨资产风控画像 (GMM)</span>
+        <div class="tape-v-row">
+          <span class="tape-val" id="tape-gmm-label">--</span>
+          <span class="tape-sub" id="tape-gmm-conf">--</span>
+        </div>
       </div>
-      <div class="card kpi-card draggable" draggable="true" data-kpi="sharpe">
-        <h3>旧配置回测 · 年化收益 / 波动</h3>
-        <div class="kpi-val" id="kpi-sharpe" style="color:var(--green)">--</div>
-        <div class="kpi-sub" id="kpi-bench-sharpe">对比 60/40 基准 --</div>
+      <div class="tape-item">
+        <span class="tape-k">期权波动率 · 美股 VIX</span>
+        <div class="tape-v-row">
+          <span class="tape-val" id="tape-vix-val">--</span>
+          <span class="tape-sub" id="tape-vix-sub">--</span>
+        </div>
       </div>
-      <div class="card kpi-card draggable" draggable="true" data-kpi="dq">
-        <h3>数据接收完整率 & 网关性能</h3>
-        <div class="kpi-val" id="kpi-dq" style="color:var(--purple)">--</div>
-        <div class="kpi-sub" id="kpi-latency">加载质量明细中...</div>
+      <div class="tape-item" data-kpi="sharpe">
+        <span class="tape-k" id="tape-sharpe-title">动态配置 · 超额夏普</span>
+        <div class="tape-v-row">
+          <span class="tape-val" id="kpi-sharpe" style="color:var(--green)">--</span>
+          <span class="tape-sub" id="kpi-bench-sharpe">--</span>
+        </div>
+      </div>
+      <div class="tape-item" data-kpi="dq">
+        <span class="tape-k">五类数据治理与完整率</span>
+        <div class="tape-v-row">
+          <span class="tape-val" id="kpi-dq">--</span>
+          <span class="tape-sub"><span id="kpi-total-rows">--</span> · <span id="kpi-latency">--</span></span>
+        </div>
       </div>
     </div>
 
-    <div class="grid-2" id="market-layers">
-      <div class="card">
-        <h3>
-          <span>外部月频参考 · 美国增长 × 通胀</span>
-          <span id="macro-date" class="tag tag-INFO">—</span>
-        </h3>
-        <div style="display:flex;align-items:baseline;gap:10px;margin:2px 0 8px">
-          <div class="kpi-val" id="macro-current" style="margin:0">读取宏观数据…</div>
-          <span id="macro-boundary-tag" class="tag tag-WARNING" style="display:none">接近分界</span>
-        </div>
-        <div id="macro-axes" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;font-size:13px"></div>
-        <div class="kpi-sub">增长看工业产出 3M 平均环比，通胀看近 3 个月 CPI 涨速相对前一季度变化。</div>
+    <!-- STEP 01: Macro Positioning & Asset Allocation Reference -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">01</span>
+        <span class="kicker-title">宏观定位与大类资产配置</span>
       </div>
-      <div class="card">
-        <h3>
-          <span>期权市场风险定价</span>
-          <span id="macro-risk-badge" class="tag tag-INFO">—</span>
-        </h3>
-        <div id="macro-risk" style="display:flex;flex-direction:column;gap:5px;margin:2px 0 8px;font-size:13.5px"></div>
-        <div id="macro-term" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-bottom:8px;font-size:12.5px"></div>
-        <div class="kpi-sub" id="macro-cn"></div>
-      </div>
+      <span class="kicker-desc" id="exec-asof-badge">基于发布日对齐宏观数据与五类多模态风险信号 · 因果 t-1 收盘定权</span>
     </div>
 
-    <div class="card" id="ashare-live-card" style="margin-bottom:18px">
-      <h3 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
-        <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <span class="pulse-dot" id="ashare-pulse-dot"></span>
-          <span>A 股实时行情监控</span>
-          <span id="ashare-session-badge" class="tag tag-INFO">连接中...</span>
-          <span id="ashare-source-badge" class="tag tag-SUCCESS">双源直连</span>
-          <span id="ashare-updated-at" class="kpi-sub" style="font-weight:500;margin-left:4px">--</span>
-        </span>
-        <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-          <button class="btn" id="ashare-replay-btn" style="padding:4px 10px;font-size:11.5px" onclick="toggleAshareReplay()">▶ 播放今日真实分时流</button>
-          <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="refreshAshareQuotes(true)">立即刷新</button>
-        </span>
-      </h3>
-      <div class="ashare-layout">
-        <div class="ashare-grid" id="ashare-ticker-grid">
-          <div class="ashare-tile"><div class="kpi-sub">正在连接腾讯 / 东方财富 A 股实时行情...</div></div>
+    <div class="hero-desk" id="exec-allocation-deck">
+      <!-- Left Pane (45%): Macro Cycle Trajectory & Synergy Verdict -->
+      <div class="hero-pane">
+        <div class="pane-hd">
+          <span class="pane-hd-title">增长 × 通胀宏观周期轨迹</span>
+          <span class="pane-hd-meta" id="exec-quad-pill">--</span>
         </div>
-        <div style="display:flex;flex-direction:column;min-width:0">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px">
-            <span id="ashare-chart-title" style="font-weight:700">上证指数 · 今日实时分时</span>
-            <span id="ashare-chart-sub" class="kpi-sub">昨收 --</span>
+        <div id="chart-exec-compass" style="width:100%;height:202px"></div>
+        <div class="hero-verdict">
+          <div style="margin-bottom:4px">
+            <strong id="exec-synergy-headline">正在合成宏观与跨资产配置信号...</strong>
           </div>
-          <div id="chart-ashare-intraday" style="width:100%;height:192px"></div>
+          <div id="exec-macro-summary" style="color:var(--muted);font-size:12px">正在读取增长轴、通胀轴与近三月周期轨迹...</div>
+        </div>
+        <div class="synergy-strip">
+          <div class="syn-cell">
+            <span class="syn-k">策略协同行动</span>
+            <span class="syn-v" id="exec-synergy-action" style="font-size:11.5px;font-weight:600;line-height:1.4">--</span>
+          </div>
+          <div class="syn-cell" id="exec-mm-tooltip-wrap" title="五类子模型 20日尾部回撤风险分">
+            <span class="syn-k">五类数据 20日尾部风险分</span>
+            <span class="syn-v" id="exec-sig-mm">--</span>
+          </div>
+          <div class="syn-cell">
+            <span class="syn-k">未来 20 交易日转移展望</span>
+            <span class="syn-v" id="exec-forward-note" style="font-size:11.5px;font-weight:600;line-height:1.4">--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Pane (55%): Institutional Asset Allocation Sheet -->
+      <div class="hero-pane hero-pane--right">
+        <div class="pane-hd">
+          <span class="pane-hd-title">当期大类资产配置参考</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button type="button" class="btn btn-ghost" style="padding:4px 11px;font-size:11.5px;border-radius:999px" onclick="jumpToSandboxWithAdvice()">带入沙盒回测</button>
+            <a class="btn" id="exec-export-csv-btn" style="padding:4px 12px;font-size:11.5px;border-radius:999px;text-decoration:none" href="/api/v1/regimes/allocation-advice.csv" download>导出配置单</a>
+          </div>
+        </div>
+        <div class="table-wrap" style="border:none;max-height:none;overflow-x:auto">
+          <table class="alloc-sheet-table">
+            <thead>
+              <tr>
+                <th style="width:34%">资产标的</th>
+                <th class="num" style="width:28%">目标权重</th>
+                <th class="num" style="width:20%">较 60/40 基准</th>
+                <th class="num" style="width:18%">同态历史年化</th>
+              </tr>
+            </thead>
+            <tbody id="exec-alloc-list">
+              <tr><td colspan="4" class="kpi-sub">加载五大类资产配置建议...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="alloc-foot">
+          <span>合计 <b>100.0%</b> · 基准：全球 60/40 股债组合</span>
+          <span id="exec-alloc-method">扣 10 bps 单边换手成本验证</span>
         </div>
       </div>
     </div>
+
+    <!-- STEP 02: Factor Attribution & Consolidated Cross-Market Risk/Sentiment -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">02</span>
+        <span class="kicker-title">驱动归因与跨市场风险</span>
+      </div>
+      <span class="kicker-desc">拆解当期状态判定背后的核心因子贡献，交叉验证期权波动率定价与市场情绪温度</span>
+    </div>
+
     <div class="grid-2">
       <div class="card">
-        <h3 id="explain-card-title">GMM 跨资产画像归因</h3>
-        <div id="explain-summary" class="kpi-sub" style="margin-bottom:8px;color:#cbd5e1;font-size:13px">加载归因分析中...</div>
+        <h3 id="explain-card-title">当前模型核心驱动因子拆解</h3>
+        <div id="explain-summary" class="kpi-sub" style="margin-bottom:8px;font-size:12.5px;line-height:1.55">加载归因分析中...</div>
         <div id="chart-explain-bars" class="chart-md"></div>
       </div>
-      <div class="card">
-        <h3>
-          <span>多市场恐慌与贪婪指数 &amp; 实时快讯 <span class="tag tag-SUCCESS" style="margin-left:4px">开源实时</span></span>
-          <span id="fng-market-tabs" style="display:flex;gap:5px">
-            <button class="btn" id="fng-btn-cn" style="padding:3px 9px;font-size:11.5px" onclick="switchFngMarket('cn')">A 股情绪</button>
-            <button class="btn btn-ghost" id="fng-btn-us" style="padding:3px 9px;font-size:11.5px" onclick="switchFngMarket('us')">美股情绪</button>
-            <button class="btn btn-ghost" id="fng-btn-crypto" style="padding:3px 9px;font-size:11.5px" onclick="switchFngMarket('crypto')">加密另类</button>
+
+      <div class="card" id="risk-sentiment-card">
+        <h3 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <span>跨市场风险定价与情绪监控</span>
+          <span class="exec-mode-track">
+            <button type="button" class="exec-mode-btn active" id="rs-tab-options" onclick="switchRiskSentTab('options')">期权波动率与海外宏观</button>
+            <button type="button" class="exec-mode-btn" id="rs-tab-sentiment" onclick="switchRiskSentTab('sentiment')">市场情绪与电报</button>
           </span>
         </h3>
-        <div class="fng-split-grid" style="display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;align-items:center">
-          <div id="chart-fng-gauge" style="width:100%;height:200px"></div>
-          <div id="external-alt-box" style="font-size:12.5px;line-height:1.65;color:#cbd5e1;min-width:0">正在计算 A 股 / 美股恐慌与贪婪指数并获取财联社实时电报...</div>
+
+        <!-- Sub-panel A: Option Volatility + U.S. Monthly Macro Reference (Merged cleanly) -->
+        <div id="rs-pane-options">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <span style="font-size:12px;color:var(--muted)">外部月频美国增长×通胀：<b id="macro-current" style="font-size:13.5px;margin-left:3px">读取中…</b> <span id="macro-boundary-tag" class="tag tag-WARNING" style="display:none;margin-left:4px">接近分界</span></span>
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              <span id="macro-date" class="ml-meta">—</span>
+              <span id="macro-risk-badge" class="tag tag-INFO">—</span>
+            </span>
+          </div>
+          <div id="macro-risk" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px"></div>
+          <div id="macro-term" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-bottom:8px"></div>
+          <div id="macro-axes" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px"></div>
+          <div class="kpi-sub" id="macro-cn" style="font-size:11px"></div>
+        </div>
+
+        <!-- Sub-panel B: Multi-Market Fear & Greed + Live Flash Wire -->
+        <div id="rs-pane-sentiment" style="display:none">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+            <span class="kpi-sub">跨市场恐慌贪婪指数与实时电报</span>
+            <span id="fng-market-tabs" style="display:flex;gap:5px">
+              <button class="btn" id="fng-btn-cn" style="padding:3px 10px;font-size:11.5px;border-radius:999px" onclick="switchFngMarket('cn')">A 股情绪</button>
+              <button class="btn btn-ghost" id="fng-btn-us" style="padding:3px 10px;font-size:11.5px;border-radius:999px" onclick="switchFngMarket('us')">美股情绪</button>
+              <button class="btn btn-ghost" id="fng-btn-crypto" style="padding:3px 10px;font-size:11.5px;border-radius:999px" onclick="switchFngMarket('crypto')">加密另类</button>
+            </span>
+          </div>
+          <div class="fng-split-grid" style="display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;align-items:center">
+            <div id="chart-fng-gauge" style="width:100%;height:195px"></div>
+            <div id="external-alt-box" style="font-size:12px;line-height:1.6;color:var(--muted);min-width:0">正在计算跨市场恐慌与贪婪指数并获取实时电报...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 03: Strategy Performance & Historical Regime Transitions -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">03</span>
+        <span class="kicker-title">策略业绩验证与历史拐点复盘</span>
+      </div>
+      <span class="kicker-desc">点击净值曲线或下方历史拐点任意一行，右侧直接展开「历史截面还原」跨五类数据复盘当日切面</span>
+    </div>
+
+    <div class="grid-7-3" id="cockpit-bottom-grid">
+      <div class="card">
+        <h3>动态市场状态配置净值 vs 60/40 基准 (2005–2026)</h3>
+        <div id="chart-backtest" class="chart-box"></div>
+      </div>
+      <div class="card">
+        <h3>最新风控预警动态</h3>
+        <div class="table-wrap" style="max-height:310px">
+          <table>
+            <thead><tr><th>日期</th><th>级别</th><th>预警事件</th></tr></thead>
+            <tbody id="cockpit-alerts-body"></tbody>
+          </table>
         </div>
       </div>
     </div>
 
     <div class="card" style="margin-bottom:18px">
-      <h3>GMM · 典型历史状态切换复盘（切换日期 · 触发依据 · 持续天数 · 切换后 20 交易日实际资产表现）</h3>
+      <h3>典型历史状态切换复盘（切换日期 · 触发依据 · 持续天数 · 切换后 20 交易日实际资产表现）</h3>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>切换日期</th><th>状态迁移</th><th>持续天数</th><th>当日核心触发依据 (Top 3)</th><th>后20日沪深300</th><th>后20日标普500</th><th>后20日黄金</th><th>后20日美债10Y</th></tr></thead>
+          <thead>
+            <tr>
+              <th>切换日期</th>
+              <th>状态迁移</th>
+              <th style="text-align:right">持续天数</th>
+              <th>核心触发依据 (Top 3)</th>
+              <th style="text-align:right">后20日沪深300</th>
+              <th style="text-align:right">后20日标普500</th>
+              <th style="text-align:right">后20日黄金</th>
+              <th style="text-align:right">后20日美债10Y</th>
+            </tr>
+          </thead>
           <tbody id="cockpit-transitions-body"></tbody>
         </table>
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <h3>动态市场状态配置回测 vs 60/40 基准 (2005–2026)</h3>
-        <div id="chart-backtest" class="chart-box"></div>
-      </div>
-      <div class="card">
-        <h3>最新历史/实时预警动态 (JSON CEP 规则引擎)</h3>
-        <div class="table-wrap" style="max-height:310px">
-          <table>
-            <thead><tr><th>日期</th><th>级别</th><th>规则与详情</th></tr></thead>
-            <tbody id="cockpit-alerts-body"></tbody>
-          </table>
-        </div>
       </div>
     </div>
   </section>
 
   <!-- ==================== TAB 2: 5-SOURCE DATA HUB ==================== -->
   <section id="tab-datahub" class="tab-panel">
-    <div class="card" style="margin-bottom:16px">
-      <h3>五类官方竞赛数据源全量覆盖全景图（173.3 万条记录零遗漏入库）</h3>
-      <div id="chart-datahub-overview" style="width:100%;height:190px"></div>
+    <div class="section-kicker" style="margin-top:0">
+      <div class="section-kicker-left">
+        <span class="kicker-num">01</span>
+        <span class="kicker-title">全球资产行情与多源情报检索</span>
+      </div>
+      <span class="kicker-desc">点击下方五类数据源卡片即时切换：先看跨资产走势比价，再按需下钻衍生指标、宏观日历、快讯舆情与机构研报</span>
     </div>
 
-    <div class="subtabs" id="data-subtabs">
-      <button class="active" data-sub="sub-price">① 目标资产价格 (39资产)</button>
-      <button data-sub="sub-derived">② 衍生指标 (X01-X31+期货成交额)</button>
-      <button data-sub="sub-calendar">③ 宏观事件日历 (18.5万条)</button>
-      <button data-sub="sub-sentiment">④ 新闻/科技X/公众号舆情</button>
-      <button data-sub="sub-reports">⑤ 研报文本库 (1000篇MD)</button>
+    <div class="datahub-strip" id="data-subtabs" role="tablist">
+      <button type="button" class="datahub-tile active" data-sub="sub-price">
+        <span class="dh-title">① 全球资产行情</span>
+        <span class="dh-metric" id="dh-cnt-price">39 标的</span>
+        <span class="dh-sub">股·债·金·油·汇同屏比价</span>
+      </button>
+      <button type="button" class="datahub-tile" data-sub="sub-derived">
+        <span class="dh-title">② 跨市场衍生指标</span>
+        <span class="dh-metric" id="dh-cnt-derived">32 指标表</span>
+        <span class="dh-sub">资金流·期限结构·估值广度</span>
+      </button>
+      <button type="button" class="datahub-tile" data-sub="sub-calendar">
+        <span class="dh-title">③ 宏观事件日历</span>
+        <span class="dh-metric" id="dh-cnt-calendar">18.5 万条</span>
+        <span class="dh-sub">全球 CPI·PMI·非农预期差</span>
+      </button>
+      <button type="button" class="datahub-tile" data-sub="sub-sentiment">
+        <span class="dh-title">④ 新闻与社交舆情</span>
+        <span class="dh-metric" id="dh-cnt-sentiment">94.9 万条</span>
+        <span class="dh-sub">财经快讯·实时电报·X·公众号</span>
+      </button>
+      <button type="button" class="datahub-tile" data-sub="sub-reports">
+        <span class="dh-title">⑤ 机构研报全文库</span>
+        <span class="dh-metric" id="dh-cnt-reports">1,000 篇</span>
+        <span class="dh-sub">主题聚类·全文阅读·标的直达</span>
+      </button>
     </div>
 
-    <div id="sub-price" class="card">
+    <div id="sub-price" class="card" style="margin-bottom:16px">
       <div class="toolbar">
         <label>资产大类：<select id="asset-class-filter" onchange="renderAssetSelector()"></select></label>
         <label>主标的：<select id="asset-selector" onchange="loadAssetChart()"></select></label>
-        <button class="btn btn-ghost" style="padding:5px 10px;font-size:12px" onclick="addCurrentAssetToCompare()">＋ 加入同屏比价</button>
+        <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" onclick="addCurrentAssetToCompare()">＋ 加入比价</button>
         <label>区间：<select id="asset-start-filter" onchange="loadAssetChart()">
           <option value="">2005 全样本</option>
           <option value="2015-01-01">2015 至今</option>
           <option value="2020-01-01">2020 至今</option>
           <option value="2022-01-01">2022 样本外至今</option>
         </select></label>
-        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer">
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;color:var(--muted)">
           <input type="checkbox" id="chk-regime-shade" checked onchange="loadAssetChart()" /> 状态背景色带
         </label>
-        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer">
-          <input type="checkbox" id="chk-macro-pins" onchange="loadAssetChart()" /> 📍 叠加重大宏观超预期打点
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;color:var(--muted)">
+          <input type="checkbox" id="chk-macro-pins" onchange="loadAssetChart()" /> 重大宏观超预期打点
         </label>
       </div>
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-bottom:10px">
-        <span class="kpi-sub" style="font-weight:600">跨资产同屏归一化比价(起点=100)：</span>
-        <button class="btn btn-ghost" style="padding:3px 9px;font-size:11.5px" onclick="applyComparePreset(['沪深300','标普500','COMEX黄金期货','美国10年期国债收益率'])">📊 股·美·金·债四资产</button>
-        <button class="btn btn-ghost" style="padding:3px 9px;font-size:11.5px" onclick="applyComparePreset(['沪深300','标普500','纳斯达克100','恒生指数'])">🌏 中·美·港核心权益</button>
-        <button class="btn btn-ghost" style="padding:3px 9px;font-size:11.5px" onclick="applyComparePreset(['COMEX黄金期货','WTI原油','美元指数DXY'])">🛢️ 黄金·原油·美元</button>
-        <button class="btn btn-ghost" style="padding:3px 9px;font-size:11.5px" onclick="clearCompareAssets()">↺ 单标的原值视图</button>
+      <div class="preset-strip" style="margin-bottom:10px">
+        <span class="preset-label">同屏归一化比价 (起点=100)：</span>
+        <button type="button" class="preset-chip" onclick="applyComparePreset(['沪深300','标普500','COMEX黄金期货','美国10年期国债收益率'])">股·美·金·债</button>
+        <button type="button" class="preset-chip" onclick="applyComparePreset(['沪深300','标普500','纳斯达克100','恒生指数'])">中·美·港权益</button>
+        <button type="button" class="preset-chip" onclick="applyComparePreset(['COMEX黄金期货','WTI原油','美元指数DXY'])">黄金·原油·美元</button>
+        <button type="button" class="preset-chip" onclick="clearCompareAssets()">单标的原值</button>
         <div id="compare-chips-box" style="display:inline-flex;flex-wrap:wrap;gap:6px"></div>
         <span id="asset-meta-info" class="kpi-sub" style="margin-left:auto"></span>
       </div>
       <div id="chart-asset" class="chart-tall"></div>
-      <div class="kpi-sub" style="margin-top:6px">💡 提示：点击走势图上的任意交易日或宏观事件打点，可直接唤起「🕰 市场状态时光机」查看当日双模型归因与新闻研报切面。</div>
+      <div class="kpi-sub" style="margin-top:6px">提示：点击走势图任意交易日或宏观事件打点，可直接打开「历史截面还原」对齐当日双模型归因、宏观预期差与新闻研报。</div>
     </div>
 
-    <div id="sub-derived" class="card" style="display:none">
+    <div id="sub-derived" class="card" style="display:none;margin-bottom:16px">
       <div class="toolbar">
-        <label>指标表/Sheet：<select id="derived-selector" onchange="loadDerivedChart()"></select></label>
+        <label>指标表 / 序列：<select id="derived-selector" onchange="loadDerivedChart()"></select></label>
+        <span class="kpi-sub">覆盖 X01–X31 跨市场资金流、情绪广度、股债比价与期货成交额指标</span>
       </div>
       <div id="chart-derived" class="chart-tall"></div>
     </div>
 
-    <div id="sub-calendar" class="card" style="display:none">
+    <div id="sub-calendar" class="card" style="display:none;margin-bottom:16px">
       <div class="toolbar">
         <input id="cal-keyword" placeholder="搜索宏观指标，如 CPI / PMI / 非农 / GDP..." style="width:280px" onkeydown="if(event.key==='Enter')loadCalendar()" />
-        <button class="btn" onclick="loadCalendar()">查询宏观日历</button>
+        <button type="button" class="btn" onclick="loadCalendar()">查询宏观日历</button>
         <span id="cal-total" class="kpi-sub"></span>
       </div>
       <div class="table-wrap">
@@ -547,42 +1046,41 @@
       </div>
     </div>
 
-    <div id="sub-sentiment" class="card" style="display:none">
+    <div id="sub-sentiment" class="card" style="display:none;margin-bottom:16px">
       <div class="toolbar">
         <label>数据源：<select id="sent-source" onchange="loadSentiment(1)">
-          <option value="news">财经快讯 (90万条官方历史 · 分页检索)</option>
-          <option value="cls_live">财联社 7×24 实时电报 (今日在线实时)</option>
-          <option value="tech_x">海外 X/Twitter (4.1万条官方历史 · 分页检索)</option>
-          <option value="wechat">宏观公众号 (7,218篇官方历史明细)</option>
+          <option value="news">财经快讯 (90万条历史全量检索)</option>
+          <option value="cls_live">财联社 7×24 实时电报 (在线实时)</option>
+          <option value="tech_x">海外 X/Twitter (4.1万条历史检索)</option>
+          <option value="wechat">宏观公众号 (7,218篇历史明细)</option>
         </select></label>
-        <input id="sent-keyword" placeholder="输入≥3字触发FTS5毫秒正文检索，如 英伟达 / 会上董秘 / 美联储..." style="width:340px" onkeydown="if(event.key==='Enter')loadSentiment(1)" />
-        <button class="btn" onclick="loadSentiment(1)">全量检索</button>
-        <span style="font-size:11.5px;color:#64748b">提示：≥3字走 FTS5 倒排索引(&lt;50ms)，1-2字走全表匹配</span>
+        <input id="sent-keyword" placeholder="输入关键词全量检索正文与标题，如 美联储 / 降息 / 黄金 / 英伟达..." style="width:340px" onkeydown="if(event.key==='Enter')loadSentiment(1)" />
+        <button type="button" class="btn" onclick="loadSentiment(1)">检索舆情</button>
         <span id="sent-total" class="kpi-sub"></span>
         <div style="margin-left:auto;display:flex;gap:6px;align-items:center">
-          <button class="btn btn-ghost" id="sent-prev" onclick="loadSentiment(sentPage - 1)" style="padding:4px 10px">上一页</button>
+          <button type="button" class="btn btn-ghost" id="sent-prev" onclick="loadSentiment(sentPage - 1)" style="padding:4px 10px">上一页</button>
           <span id="sent-page-info" class="kpi-sub">1 / 1</span>
-          <button class="btn btn-ghost" id="sent-next" onclick="loadSentiment(sentPage + 1)" style="padding:4px 10px">下一页</button>
+          <button type="button" class="btn btn-ghost" id="sent-next" onclick="loadSentiment(sentPage + 1)" style="padding:4px 10px">下一页</button>
         </div>
       </div>
       <div id="chart-sentiment" class="chart-box" style="margin-bottom:14px"></div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>日期</th><th>来源/作者</th><th>标题 / 文本内容</th><th>情绪得分</th></tr></thead>
+          <thead><tr><th>日期</th><th>来源/作者</th><th>标题 / 文本摘要（点击日期还原当日截面）</th><th>情绪得分</th></tr></thead>
           <tbody id="sent-body"></tbody>
         </table>
       </div>
     </div>
 
-    <div id="sub-reports" class="card" style="display:none">
+    <div id="sub-reports" class="card" style="display:none;margin-bottom:16px">
       <div class="toolbar">
-        <input id="rep-keyword" placeholder="搜索研报标题或摘要，如 美债 / 资金流 / 黄金..." style="width:300px" onkeydown="if(event.key==='Enter')loadReports()" />
-        <button class="btn" onclick="loadReports()">检索 1,000 篇研报</button>
+        <input id="rep-keyword" placeholder="搜索研报标题或主题，如 美债 / 资金流 / 黄金 / AI..." style="width:300px" onkeydown="if(event.key==='Enter')loadReports()" />
+        <button type="button" class="btn" onclick="loadReports()">检索 1,000 篇研报</button>
         <span id="rep-total" class="kpi-sub"></span>
       </div>
-      <div class="grid-2" style="margin-bottom:14px">
+      <div class="grid-2" style="margin-bottom:0">
         <div id="chart-rep-topics" class="chart-md"></div>
-        <div class="table-wrap" style="max-height:250px">
+        <div class="table-wrap" style="max-height:280px">
           <table>
             <thead><tr><th>日期</th><th>机构</th><th>研报标题</th><th>情绪</th><th>全文</th></tr></thead>
             <tbody id="rep-body"></tbody>
@@ -590,188 +1088,257 @@
         </div>
       </div>
     </div>
+
+    <details class="model-audit-box" id="datahub-coverage-details" ontoggle="if(this.open){requestAnimationFrame(resizeAllCharts);}">
+      <summary class="model-audit-summary">
+        <span><span class="model-audit-caret">▸</span> 五类官方数据源全量入库规模对数全景图（173.3 万条覆盖核验）</span>
+        <span style="font-size:11.5px;font-weight:500">数据入库统计视图 · 点击展开</span>
+      </summary>
+      <div class="model-audit-body">
+        <div id="chart-datahub-overview" style="width:100%;height:210px"></div>
+      </div>
+    </details>
   </section>
 
   <!-- ==================== TAB 3: MARKET REGIME STUDIO ==================== -->
   <section id="tab-regime" class="tab-panel">
-    <div class="card" style="margin-bottom:16px"><h3>美国经济四象限 · 最近五个交易日</h3>
-    <div class="table-wrap" style="max-height:none"><table><thead><tr><th>交易日</th><th>象限</th><th>工业产出月均增速 %</th><th>通胀动量（百分点）</th><th>VIX</th></tr></thead><tbody id="macro-five"></tbody></table></div>
-    <p id="macro-verification" class="kpi-sub"></p><details><summary>年度分布、状态转移与收益差检验</summary>
-    <div id="macro-validation-detail"></div><a href="/api/v1/regimes/macro" target="_blank">查看完整区间与方法数据（JSON）</a></details></div>
-    <div class="card" style="margin-bottom:16px"><h3>样本外配置对照 · 扣成本超额夏普</h3><p id="execution-period"></p>
-    <div class="table-wrap" style="max-height:none"><table><thead><tr><th>配置方法</th><th>超额夏普</th><th>净年化收益</th><th>最大回撤</th></tr></thead><tbody id="macro-execution"></tbody></table></div>
-    <p class="kpi-sub">前一交易日收盘后定权，单边换手成本 10bps；以美国三个月国债收益率作现金利率代理。GMM 用于画像，规则和训练期估计权重用于模拟配置。</p></div>
-    <div class="card" style="margin-bottom:16px"><h3>风险信号的提前量与误报</h3><p id="alert-base"></p><div class="table-wrap" style="max-height:none"><table><thead><tr><th>信号</th><th>命中日 / 提醒日</th><th>命中率</th><th>相对基准倍数</th><th>提前覆盖事件</th><th>提前天数中位数</th></tr></thead><tbody id="macro-alerts"></tbody></table></div></div>
-    <div class="card" style="margin-bottom:16px">
+    <!-- STEP 01: Portfolio Allocation Sandbox & Regime Return Baseline -->
+    <div class="section-kicker" style="margin-top:0">
+      <div class="section-kicker-left">
+        <span class="kicker-num">01</span>
+        <span class="kicker-title">定制组合配置与沙盒回测</span>
+      </div>
+      <span class="kicker-desc">按风控偏好调整四种市场状态下的资产权重，实时检验 20 年净值与样本外表现（因果 t-1 收盘定权）</span>
+    </div>
+
+    <div class="card" id="regime-sandbox-card" style="margin-bottom:14px">
       <h3>
-        <span>2005–2026 所选模型状态权重（四象限为未校准证据权重）</span>
-        <a class="btn btn-ghost" style="padding:5px 12px;font-size:12px" href="/api/v1/regimes/export.csv" download>⬇ 导出全量 Regime CSV 信号</a>
+        <span>交互式组合配置回测沙盒</span>
+        <span class="kpi-sub">自动按行归一化 100% · 支持 0–50 bps 交易成本敏感度</span>
       </h3>
-      <div id="chart-regime-prob" class="chart-tall"></div>
-    </div>
-
-    <div class="card" style="margin-bottom:16px">
-      <h3>市场状态热力图监控 (4 状态 × 按月展示)</h3>
-      <div id="chart-regime-heatmap" style="width:100%;height:240px"></div>
-    </div>
-
-    <div class="card" style="margin-bottom:16px">
-      <h3>
-        <span>交互式宏观压力测试 (What-If 状态推演与黑天鹅情景模拟)</span>
-        <span class="tag tag-INFO">拖动滑块或一键加载黑天鹅模板</span>
-      </h3>
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 12px">
-        <span style="font-size:12px;color:#94a3b8">黑天鹅历史压力模板：</span>
-        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px;border-color:rgba(239,68,68,0.45);color:#fca5a5" onclick="applyBlackSwan('gfc2008')">2008 雷曼危机</button>
-        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px;border-color:rgba(245,158,11,0.45);color:#fcd34d" onclick="applyBlackSwan('cn2015')">2015 A股股灾</button>
-        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px;border-color:rgba(239,68,68,0.45);color:#fca5a5" onclick="applyBlackSwan('covid2020')">2020 疫情熔断</button>
-        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px;border-color:rgba(245,158,11,0.45);color:#fcd34d" onclick="applyBlackSwan('hike2022')">2022 加息滞胀</button>
-        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="applyBlackSwan('reset')">↺ 恢复基准</button>
-      </div>
-      <div class="grid-2" style="margin-bottom:0;align-items:center">
-        <div>
-          <div id="quad-controls" hidden style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;align-items:center">
-            <label style="font-size:13px">增长轴 <input id="growth-axis" type="number" min="-8" max="8" step=".05" style="width:94px" oninput="activeBlackSwan=null;runWhatIf()"></label>
-            <label style="font-size:13px">通胀轴 <input id="inflation-axis" type="number" min="-8" max="8" step=".05" style="width:94px" oninput="activeBlackSwan=null;runWhatIf()"></label>
-          </div>
-          <div id="gmm-controls" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;font-size:12.5px">
-            <div class="slider-card">标普500 20日波动率: <b id="lbl-spxvol" style="color:var(--accent)">0.18</b><input id="sl-spxvol" type="range" min="0.05" max="0.65" step="0.01" value="0.18" oninput="activeBlackSwan=null;runWhatIf()" /></div>
-            <div class="slider-card">沪深300 20日动量: <b id="lbl-hsret" style="color:var(--accent)">0.02</b><input id="sl-hsret" type="range" min="-0.25" max="0.25" step="0.01" value="0.02" oninput="activeBlackSwan=null;runWhatIf()" /></div>
-            <div class="slider-card">美债10Y 20日变化(%): <b id="lbl-us10y" style="color:var(--accent)">0.05</b><input id="sl-us10y" type="range" min="-0.80" max="0.80" step="0.05" value="0.05" oninput="activeBlackSwan=null;runWhatIf()" /></div>
-            <div class="slider-card">黄金 20日动量: <b id="lbl-gold" style="color:var(--accent)">0.03</b><input id="sl-gold" type="range" min="-0.15" max="0.20" step="0.01" value="0.03" oninput="activeBlackSwan=null;runWhatIf()" /></div>
-          </div>
-          <div id="whatif-result" style="background:rgba(7,13,25,.75);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:13px;line-height:1.7">拖动滑块或点击上方黑天鹅情景模板，实时推演极端宏观冲击下的市场状态与组合抗压效果...</div>
-        </div>
-        <div id="chart-whatif-alloc" class="chart-md"></div>
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <h3>所选模型 · 马尔可夫多周期转移预测 (T+0 / T+5 / T+20 概率分布)</h3>
-        <div id="chart-markov" class="chart-box"></div>
-      </div>
-      <div class="card">
-        <h3>所选模型 · 4×4 马尔可夫状态转移概率矩阵热力图</h3>
-        <div id="chart-trans-matrix" class="chart-box"></div>
-      </div>
-    </div>
-
-    <div class="card" style="margin-bottom:16px">
-      <h3>所选模型 · 动态回撤水下对比图 (Underwater Drawdown % · 2005–2026：Regime 动态配置 vs 60/40 基准)</h3>
-      <div id="chart-underwater-dd" class="chart-md"></div>
-    </div>
-
-    <div class="card" style="margin-bottom:16px">
-      <h3>
-        <span>交互式组合配置回测沙盒（自定义四状态资产权重矩阵 &amp; 交易费率敏感度 · 因果 t-1 信号）</span>
-        <span class="tag tag-SUCCESS">毫秒级重算 2005–2026 全样本与 OOS</span>
-      </h3>
-      <div class="toolbar" style="margin-bottom:10px">
-        <span class="kpi-sub" style="font-weight:600">风险偏好预设：</span>
-        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="applyBtPreset('default')">📌 模型默认基准</button>
-        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="applyBtPreset('conservative')">🛡️ 保守 FOF 低波</button>
-        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="applyBtPreset('balanced')">⚖️ 均衡全天候</button>
-        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="applyBtPreset('aggressive')">🚀 进取自营高弹性</button>
-        <label style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12.5px">
-          单边交易费率：<b id="bt-bps-lbl" style="color:var(--accent)">10 bps</b>
-          <input id="bt-bps-slider" type="range" min="0" max="50" step="5" value="10" style="width:110px;accent-color:#38bdf8" oninput="document.getElementById('bt-bps-lbl').textContent=this.value+' bps';runCustomBacktest()" />
+      <div class="preset-strip" id="bt-preset-strip">
+        <span class="preset-label">风险偏好预设：</span>
+        <button type="button" class="preset-chip is-selected" data-bt-preset="default" onclick="applyBtPreset('default')">模型基准</button>
+        <button type="button" class="preset-chip" data-bt-preset="conservative" onclick="applyBtPreset('conservative')">保守 FOF 低波</button>
+        <button type="button" class="preset-chip" data-bt-preset="balanced" onclick="applyBtPreset('balanced')">均衡全天候</button>
+        <button type="button" class="preset-chip" data-bt-preset="aggressive" onclick="applyBtPreset('aggressive')">进取自营高弹性</button>
+        <label style="margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)">
+          单边交易费率：<b id="bt-bps-lbl" style="color:var(--accent);font-variant-numeric:tabular-nums">10 bps</b>
+          <input id="bt-bps-slider" type="range" min="0" max="50" step="5" value="10" style="width:104px;accent-color:#1e40af" oninput="document.getElementById('bt-bps-lbl').textContent=this.value+' bps';runCustomBacktest()" />
         </label>
-        <button class="btn" style="padding:5px 12px;font-size:12px" onclick="runCustomBacktest()">⚡ 立即重算回测</button>
+        <button type="button" class="btn" style="padding:5px 12px;font-size:12px" onclick="runCustomBacktest()">重算回测</button>
       </div>
       <div class="grid-2" style="align-items:start;margin-bottom:0">
         <div>
-          <div class="table-wrap" style="max-height:245px;margin-bottom:10px">
+          <div class="table-wrap" style="max-height:245px">
             <table>
-              <thead><tr><th>状态 (自动归一化100%)</th><th>沪深300</th><th>标普500</th><th>黄金</th><th>中债10Y</th><th>美债10Y</th></tr></thead>
+              <thead><tr><th>状态 (按行归一化)</th><th>沪深300</th><th>标普500</th><th>黄金</th><th>中债10Y</th><th>美债10Y</th></tr></thead>
               <tbody id="bt-weights-body"></tbody>
             </table>
           </div>
-          <div id="bt-metrics-summary" class="slider-card" style="font-size:12.5px;line-height:1.65">正在加载默认配置权重与回测基线...</div>
+          <div id="bt-metrics-summary" style="margin-top:10px;font-size:12.5px">正在加载默认配置权重与回测基线...</div>
         </div>
-        <div id="chart-custom-bt" class="chart-box" style="height:295px"></div>
+        <div id="chart-custom-bt" class="chart-box" style="height:315px"></div>
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:16px">
-      <h3>多模型样本外对比评测 (2022–2026 OOS: GMM+马尔可夫 vs 顶刊 Jump Model vs K-Means vs 规则基准)</h3>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>模型方案</th><th>OOS 年化</th><th>OOS 年化收益 / 波动</th><th>全周期最大回撤</th><th>切换次数</th><th>平均持有</th><th>模型定位与换手说明</th></tr></thead>
-          <tbody id="model-comp-body"></tbody>
+    <div class="card" style="margin-bottom:18px;padding:14px 18px">
+      <h3 style="margin-bottom:10px">
+        <span>四大状态历史资产年化收益基线 (%)</span>
+        <span class="kpi-sub">辅助调权参考：对照各状态下五类资产的历史真实收益特征</span>
+      </h3>
+      <div class="table-wrap" style="max-height:none">
+        <table class="regime-profile-table">
+          <thead><tr><th>市场状态</th><th>历史占比</th><th>沪深300</th><th>标普500</th><th>COMEX黄金</th><th>中债10Y</th><th>美债10Y</th></tr></thead>
+          <tbody id="regime-profile-body"></tbody>
         </table>
       </div>
-      <div class="kpi-sub" style="margin-top:8px">历史版本对照表采用几何年化收益除以年化波动。扣无风险利率的样本外夏普见本页上方配置对照。</div>
     </div>
 
-    <div class="grid-2">
-      <div class="card">
-        <h3>四大市场状态资产年化收益画像 (%)</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>状态</th><th>占比</th><th>沪深300</th><th>标普500</th><th>黄金</th><th>中债10Y</th><th>美债10Y</th></tr></thead>
-            <tbody id="regime-profile-body"></tbody>
-          </table>
-        </div>
+    <!-- STEP 02: Extreme Scenario Stress Testing & Forward Transition Outlook -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">02</span>
+        <span class="kicker-title">极端情景推演与未来状态展望</span>
       </div>
-      <div class="card">
-        <h3>GMM 历史事件回顾</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>GMM · 历史事件</th><th>区间</th><th>预期状态</th><th>模型主状态</th><th>避险/紧缩占比</th></tr></thead>
-            <tbody id="regime-event-body"></tbody>
-          </table>
+      <span class="kicker-desc">加载历史黑天鹅冲击测试组合抗压能力，并基于马尔可夫转移矩阵预判未来 5–20 交易日状态走向</span>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h3>
+        <span>宏观冲击与黑天鹅压力推演 (What-If)</span>
+        <span class="kpi-sub">调整宏观因子或套用历史极端冲击，对比动态避险与静态 60/40 损益</span>
+      </h3>
+      <div class="preset-strip" id="bs-preset-strip">
+        <span class="preset-label">历史压力情景：</span>
+        <button type="button" class="preset-chip" data-bs="gfc2008" onclick="applyBlackSwan('gfc2008')">2008 雷曼危机</button>
+        <button type="button" class="preset-chip" data-bs="cn2015" onclick="applyBlackSwan('cn2015')">2015 A股股灾</button>
+        <button type="button" class="preset-chip" data-bs="covid2020" onclick="applyBlackSwan('covid2020')">2020 疫情熔断</button>
+        <button type="button" class="preset-chip" data-bs="hike2022" onclick="applyBlackSwan('hike2022')">2022 加息滞胀</button>
+        <button type="button" class="preset-chip is-selected" data-bs="reset" onclick="applyBlackSwan('reset')">当前基准</button>
+      </div>
+      <div class="whatif-grid">
+        <div>
+          <div id="quad-controls" hidden style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;align-items:center">
+            <label style="font-size:12.5px;color:var(--muted)">增长轴 (σ) <input id="growth-axis" type="number" min="-8" max="8" step=".05" style="width:94px;margin-left:4px" oninput="setBlackSwanActive(null);runWhatIf()"></label>
+            <label style="font-size:12.5px;color:var(--muted)">通胀轴 (σ) <input id="inflation-axis" type="number" min="-8" max="8" step=".05" style="width:94px;margin-left:4px" oninput="setBlackSwanActive(null);runWhatIf()"></label>
+          </div>
+          <div id="gmm-controls" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;font-size:12.5px">
+            <div class="slider-card">标普500 20日波动率: <b id="lbl-spxvol" style="color:var(--accent)">0.18</b><input id="sl-spxvol" type="range" min="0.05" max="0.65" step="0.01" value="0.18" oninput="setBlackSwanActive(null);runWhatIf()" /></div>
+            <div class="slider-card">沪深300 20日动量: <b id="lbl-hsret" style="color:var(--accent)">0.02</b><input id="sl-hsret" type="range" min="-0.25" max="0.25" step="0.01" value="0.02" oninput="setBlackSwanActive(null);runWhatIf()" /></div>
+            <div class="slider-card">美债10Y 20日变化(%): <b id="lbl-us10y" style="color:var(--accent)">0.05</b><input id="sl-us10y" type="range" min="-0.80" max="0.80" step="0.05" value="0.05" oninput="setBlackSwanActive(null);runWhatIf()" /></div>
+            <div class="slider-card">黄金 20日动量: <b id="lbl-gold" style="color:var(--accent)">0.03</b><input id="sl-gold" type="range" min="-0.15" max="0.20" step="0.01" value="0.03" oninput="setBlackSwanActive(null);runWhatIf()" /></div>
+          </div>
+          <div id="whatif-result" class="whatif-output">调整上方宏观参数或点击历史压力情景，实时推演市场状态切换与推荐防御仓位...</div>
         </div>
+        <div id="chart-whatif-alloc" class="chart-md" style="height:265px"></div>
       </div>
     </div>
-  </section>
 
-  <!-- ==================== TAB 4: FEATURE LAB ==================== -->
-  <section id="tab-features" class="tab-panel">
-    <div class="card" style="margin-bottom:16px"><h3>样本外分组置换重要性</h3><p>同组特征按 20 个交易日分块、共同打乱后，代理模型复现 GMM 标签的准确率下降多少个百分点。16 个核心输入中，中美利差取 20 日变化；旧注册表中的中美利差记录水平值。</p><div class="table-wrap" style="max-height:none"><table><thead><tr><th>经济分组</th><th>准确率下降（百分点）</th></tr></thead><tbody id="macro-groups"></tbody></table></div><p id="news-study"></p></div>
-    <div class="grid-4" id="val-cards"></div>
-    <div class="grid-2">
+    <div class="grid-2" style="margin-bottom:18px">
       <div class="card">
         <h3>
-          <span>LightGBM 代理模型特征重要性 Top 15（点击柱条可联动下方单因子时序图）</span>
+          <span>未来状态延续展望 (T+0 / T+5 / T+20)</span>
+          <span class="kpi-sub">马尔可夫多步概率分布</span>
         </h3>
-        <div id="chart-importance" class="chart-box"></div>
+        <div id="chart-markov" class="chart-box" style="height:255px"></div>
       </div>
       <div class="card">
-        <h3>PCA 主成分方差解释率 (单成分 + 累计贡献)</h3>
-        <div id="chart-pca" class="chart-box"></div>
+        <h3>
+          <span>状态转移概率矩阵 (4×4)</span>
+          <span class="kpi-sub">纵轴当前状态 → 横轴下一状态</span>
+        </h3>
+        <div id="chart-trans-matrix" class="chart-box" style="height:255px"></div>
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:16px">
-      <h3>
-        <span>单因子 20 年历史时序与标准化 Z-Score 极值监控 <span id="feat-series-badge" class="tag tag-INFO">点击下方 22 维特征表切换因子</span></span>
-        <span style="display:flex;gap:8px;align-items:center">
-          <select id="feat-limit-select" onchange="if(activeFeatureCode)loadFeatureSeries(activeFeatureCode)">
-            <option value="500">近 500 交易日</option>
-            <option value="1200" selected>近 1,200 交易日 (~5年)</option>
-            <option value="2000">近 2,000 交易日 (~8年)</option>
-          </select>
-        </span>
-      </h3>
-      <div id="chart-feature-series" class="chart-box"></div>
+    <!-- STEP 03: 20-Year Historical Regime Cycle & Drawdown Protection (3-in-1 Switchable Card) -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">03</span>
+        <span class="kicker-title">20 年周期轨迹与回撤保护复盘</span>
+      </div>
+      <span class="kicker-desc">按需切换 2005–2026 状态演变、月度热力分布与水下回撤对比；点击演变曲线任意日期可还原当日历史截面</span>
     </div>
 
-    <div class="card" style="margin-bottom:16px">
+    <div class="card" id="regime-history-card" style="margin-bottom:18px">
       <h3>
-        <span>22 维版本化跨资产特征注册表（点击任意行联动上方双轴走势图 · 当前版本 v1.2）</span>
-        <input id="feat-filter-input" placeholder="过滤特征名 / 编码 / 分组..." style="width:230px;font-weight:400" oninput="renderFeatureRegistryTable()" />
+        <span id="regime-history-title">2005–2026 市场状态演变轨迹</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <div class="exec-mode-track" role="tablist">
+            <button type="button" class="exec-mode-btn active" id="rh-tab-prob" onclick="switchRegimeHistoryTab('prob')">状态演变轨迹</button>
+            <button type="button" class="exec-mode-btn" id="rh-tab-heatmap" onclick="switchRegimeHistoryTab('heatmap')">月度状态热力图</button>
+            <button type="button" class="exec-mode-btn" id="rh-tab-drawdown" onclick="switchRegimeHistoryTab('drawdown')">水下回撤保护</button>
+          </div>
+          <a class="btn btn-ghost" style="padding:4px 11px;font-size:12px" href="/api/v1/regimes/export.csv" download>导出信号 CSV</a>
+        </div>
       </h3>
-      <div class="table-wrap" style="max-height:310px">
-        <table>
-          <thead><tr><th>排名</th><th>特征编码</th><th>中文名称</th><th>经济分组</th><th>数学计算口径</th><th>版本</th><th>LightGBM 重要性</th></tr></thead>
-          <tbody id="feat-registry-body"></tbody>
-        </table>
+      <div id="rh-pane-prob">
+        <div id="chart-regime-prob" style="width:100%;height:310px"></div>
+      </div>
+      <div id="rh-pane-heatmap" style="display:none">
+        <div id="chart-regime-heatmap" style="width:100%;height:260px"></div>
+      </div>
+      <div id="rh-pane-drawdown" style="display:none">
+        <div id="chart-underwater-dd" style="width:100%;height:290px"></div>
       </div>
     </div>
-    <div class="card">
+
+    <!-- Technical & Research Validation Appendix (Collapsed by Default) -->
+    <details class="model-audit-box" id="regime-audit-details">
+      <summary class="model-audit-summary">
+        <span><span class="model-audit-caret">▸</span> 样本外多模型评测、外部对照与预警提前量检验</span>
+        <span style="font-size:11.5px;font-weight:500">面向研究与技术评审 · 点击展开</span>
+      </summary>
+      <div class="model-audit-body">
+        <div class="regime-audit-grid">
+          <div class="card">
+            <h3>样本外配置对照 · 扣成本超额夏普</h3>
+            <p id="execution-period" class="kpi-sub" style="margin:0 0 8px"></p>
+            <div class="table-wrap" style="max-height:none">
+              <table>
+                <thead><tr><th>配置方法</th><th>超额夏普</th><th>净年化收益</th><th>最大回撤</th></tr></thead>
+                <tbody id="macro-execution"></tbody>
+              </table>
+            </div>
+            <p class="kpi-sub" style="margin-top:8px">前一交易日收盘后定权，单边换手成本 10bps；以美国三个月国债收益率作现金利率代理。GMM 用于画像，规则和训练期估计权重用于模拟配置。</p>
+          </div>
+          <div class="card">
+            <h3>风险信号的提前量与误报检验</h3>
+            <p id="alert-base" class="kpi-sub" style="margin:0 0 8px"></p>
+            <div class="table-wrap" style="max-height:none">
+              <table>
+                <thead><tr><th>信号</th><th>命中 / 提醒日</th><th>命中率</th><th>相对基准</th><th>提前覆盖</th><th>提前中位(天)</th></tr></thead>
+                <tbody id="macro-alerts"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <h3>多模型样本外横向对比 (2022–2026 OOS: GMM vs Jump Model vs K-Means vs 规则基准)</h3>
+          <div class="table-wrap" style="max-height:none">
+            <table>
+              <thead><tr><th>模型方案</th><th>OOS 年化</th><th>OOS 收益/波动</th><th>全周期最大回撤</th><th>切换次数</th><th>平均持有</th><th>模型定位与换手说明</th></tr></thead>
+              <tbody id="model-comp-body"></tbody>
+            </table>
+          </div>
+          <div class="kpi-sub" style="margin-top:8px">横向对比表采用几何年化收益除以年化波动；扣无风险利率的超额夏普见左上方样本外配置对照表。</div>
+        </div>
+
+        <div class="regime-audit-grid" style="margin-bottom:0">
+          <div class="card">
+            <h3>外部参照 · 美国经济四象限最近五个交易日</h3>
+            <div class="table-wrap" style="max-height:none">
+              <table>
+                <thead><tr><th>交易日</th><th>象限</th><th>工业产出 %</th><th>通胀动量(pp)</th><th>VIX</th></tr></thead>
+                <tbody id="macro-five"></tbody>
+              </table>
+            </div>
+            <p id="macro-verification" class="kpi-sub" style="margin-top:8px"></p>
+            <details style="margin-top:6px;font-size:12px">
+              <summary style="cursor:pointer;color:var(--accent)">年度分布、状态转移与收益差检验明细</summary>
+              <div id="macro-validation-detail" style="margin-top:6px"></div>
+              <a href="/api/v1/regimes/macro" target="_blank" style="display:inline-block;margin-top:4px">查看完整区间与方法数据 (JSON)</a>
+            </details>
+          </div>
+          <div class="card">
+            <h3>历史重大危机事件识别回顾 (GMM)</h3>
+            <div class="table-wrap" style="max-height:none">
+              <table>
+                <thead><tr><th>历史事件</th><th>区间</th><th>预期状态</th><th>模型主状态</th><th>避险/紧缩占比</th></tr></thead>
+                <tbody id="regime-event-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- ==================== TAB 4: CROSS-ASSET FACTORS & CORRELATIONS ==================== -->
+  <section id="tab-features" class="tab-panel">
+    <!-- STEP 01: 6D Alternative Sentiment & Global Fund-Flow Pulse -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">01</span>
+        <span class="kicker-title">另类情绪与跨境资金流温度</span>
+      </div>
+      <span class="kicker-desc">跟踪宏观风险偏好、尾部恐慌、政策语调、市场分歧度、企业增减持广度及全球股债资金流向</span>
+    </div>
+    <div class="text-dim-grid" id="text-dim-cards"></div>
+
+    <!-- STEP 02: Regime-Conditional Cross-Asset Correlation Structure -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">02</span>
+        <span class="kicker-title">跨资产相关性结构迁移</span>
+      </div>
+      <span class="kicker-desc">按宏观象限或市场风险状态切换，识别不同周期下股、债、黄金、商品与汇率之间的真实对冲效果</span>
+    </div>
+    <div class="card" style="margin-bottom:18px">
       <h3>
-        <span>跨资产滚动相关性热力图（支持按市场状态切换对比“相关性结构迁移”）</span>
+        <span>跨资产滚动相关性热力图</span>
         <select id="corr-regime-select" onchange="renderCorrHeatmap()">
           <option value="latest_252d">近 252 个交易日</option>
           <option value="regime_0">Risk-On 增长扩张期</option>
@@ -782,48 +1349,179 @@
       </h3>
       <div id="chart-corr" class="chart-tall"></div>
     </div>
+
+    <!-- STEP 03: Core Regime Drivers & Single-Factor Extreme Monitoring -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">03</span>
+        <span class="kicker-title">核心驱动因子与历史极值监控</span>
+      </div>
+      <span class="kicker-desc">点击下方权重柱条或因子库任意一行，联动查看近 5–8 年走势与 ±2σ 历史极值警戒带</span>
+    </div>
+    <div class="grid-2" style="margin-bottom:16px">
+      <div class="card">
+        <h3>状态切换核心驱动因子权重 Top 15</h3>
+        <div id="chart-importance" class="chart-box"></div>
+      </div>
+      <div class="card">
+        <h3>
+          <span>单因子历史时序与 Z-Score 极值带 <span id="feat-series-badge" class="tag tag-INFO">加载中</span></span>
+          <select id="feat-limit-select" onchange="if(activeFeatureCode)loadFeatureSeries(activeFeatureCode)">
+            <option value="500">近 500 交易日</option>
+            <option value="1200" selected>近 1,200 交易日 (~5年)</option>
+            <option value="2000">近 2,000 交易日 (~8年)</option>
+          </select>
+        </h3>
+        <div id="chart-feature-series" class="chart-box"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <h3>
+        <span>22 维跨资产因子监控库（点击任意行联动上方走势图）</span>
+        <input id="feat-filter-input" placeholder="筛选因子名称 / 编码 / 分组..." style="width:230px;font-weight:400" oninput="renderFeatureRegistryTable()" />
+      </h3>
+      <div class="table-wrap" style="max-height:310px">
+        <table>
+          <thead><tr><th>排名</th><th>因子编码</th><th>因子名称</th><th>经济分组</th><th>计算口径</th><th>版本</th><th>状态驱动权重</th></tr></thead>
+          <tbody id="feat-registry-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Collapsed Model Methodology & Out-of-Sample Validation Drawer (Clean for Investors, Ready for Technical Review) -->
+    <details class="model-audit-box" id="model-audit-details" ontoggle="if(this.open){renderMultimodalAblation();setTimeout(resizeAllCharts,50);}">
+      <summary class="model-audit-summary">
+        <span><span class="model-audit-caret">▸</span> 模型方法论与样本外验证（防过拟合检验 · 分组置换 · 五类数据多模态消融实验）</span>
+        <span style="font-size:11.5px;font-weight:500">面向风控合规与技术评审 · 点击展开</span>
+      </summary>
+      <div class="model-audit-body">
+        <div class="grid-4" id="val-cards"></div>
+
+        <div class="grid-2" style="margin-bottom:16px">
+          <div class="card">
+            <h3>PCA 主成分方差解释率 (单成分 + 累计贡献)</h3>
+            <div id="chart-pca" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <h3>样本外分组置换重要性（20日分块打乱）</h3>
+            <div class="table-wrap" style="max-height:245px">
+              <table>
+                <thead><tr><th>经济分组</th><th style="text-align:right">复现准确率变化 (pp)</th></tr></thead>
+                <tbody id="macro-groups"></tbody>
+              </table>
+            </div>
+            <p id="news-study" class="kpi-sub" style="margin:8px 0 0"></p>
+          </div>
+        </div>
+
+        <div class="card" id="multimodal-ablation-card" style="margin-bottom:0">
+          <h3 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <span>五类异构数据分模态子模型与多维文本消融实验</span>
+            <span class="exec-mode-track">
+              <button type="button" class="exec-mode-btn active" id="abl-btn-full" onclick="switchAblationWindow('full')">全样本外 (2022–2026 · N=1,561)</button>
+              <button type="button" class="exec-mode-btn" id="abl-btn-rich" onclick="switchAblationWindow('rich')">全五模态重叠期 (2024–2026 · N=696)</button>
+            </span>
+          </h3>
+          <div class="grid-2" style="margin-bottom:12px">
+            <div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:6px;color:var(--muted)">架构对比与五模态阶梯消融 (Early-Fusion vs Late-Fusion)</div>
+              <div id="chart-ablation-ladder" class="chart-box" style="height:260px"></div>
+            </div>
+            <div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:6px;color:var(--muted)">5×5 跨模态子模型风险预测相关性矩阵 (|r| ≤ 0.19)</div>
+              <div id="chart-modality-ortho" class="chart-box" style="height:260px"></div>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:none;margin-bottom:12px">
+            <table>
+              <thead>
+                <tr>
+                  <th>实验组 / 架构</th>
+                  <th>融合范式</th>
+                  <th style="text-align:right">样本外 AUC</th>
+                  <th style="text-align:right">Top-25% 命中率</th>
+                  <th style="text-align:right">预警 Lift</th>
+                  <th style="text-align:right">净年化 (扣10bps)</th>
+                  <th style="text-align:right">扣费夏普</th>
+                  <th style="text-align:right">最大回撤</th>
+                </tr>
+              </thead>
+              <tbody id="ablation-ladder-tbody"></tbody>
+            </table>
+          </div>
+          <div class="table-wrap" style="max-height:none">
+            <table>
+              <thead>
+                <tr>
+                  <th>模态</th>
+                  <th>数据集与规模</th>
+                  <th>有效时间跨度</th>
+                  <th>投研职责</th>
+                  <th>专属子模型</th>
+                  <th>样本外增量价值</th>
+                  <th style="text-align:right">当期风险分</th>
+                </tr>
+              </thead>
+              <tbody id="modality-utility-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </details>
   </section>
 
   <!-- ==================== TAB 5: REALTIME STREAM & ALERTS ==================== -->
   <section id="tab-alerts" class="tab-panel">
-    <div class="card" style="margin-bottom:16px">
-      <h3 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-        <span>所选模型的状态预警能力 · 中美权益组合未来 20 个交易日内下跌 ≥ 3%</span>
-        <span id="state-alert-base-badge" class="tag tag-INFO">全样本基准回撤率 --</span>
-      </h3>
-      <div id="state-alert-evidence" class="state-ev-grid"></div>
+    <!-- STEP 01: Live A-Share Intraday Tape -->
+    <div class="section-kicker" style="margin-top:0">
+      <div class="section-kicker-left">
+        <span class="kicker-num">01</span>
+        <span class="kicker-title">盘中实时盘口与分时监控</span>
+      </div>
+      <span class="kicker-desc">跟踪 A 股核心宽基实时盘口与分时走势，第一时间感知市场波动异动</span>
     </div>
-    <div class="card" style="margin-bottom:16px">
-      <h3>
-        <span>实时高速流处理监控屏 <span id="rt-feed-badge" class="tag tag-WARNING" style="margin-left:8px">当前：已停止</span></span>
-        <span style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn" style="padding:5px 12px;font-size:12px" onclick="startLiveStream('replay_2020')">▶ 2020 危机回放</button>
-          <button class="btn" style="padding:5px 12px;font-size:12px;background:linear-gradient(135deg,#0284c7,#0369a1)" onclick="startLiveStream('binance_btc')">▶ 实盘 BTC</button>
-          <button class="btn" style="padding:5px 12px;font-size:12px;background:linear-gradient(135deg,#059669,#047857)" onclick="startLiveStream('global_multi')">▶ 24/7 跨资产实盘 (BTC+黄金)</button>
-          <button class="btn btn-ghost" style="padding:5px 12px;font-size:12px" onclick="stopLiveStream()">■ 停止流</button>
-          <button class="btn" style="padding:5px 12px;font-size:12px;background:linear-gradient(135deg,#7c3aed,#6d28d9)" onclick="runStreamBench()">⚡ 10万条/秒压测</button>
+
+    <div class="card" id="ashare-live-card" style="margin-bottom:18px">
+      <h3 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span class="pulse-dot" id="ashare-pulse-dot"></span>
+          <span>A 股实时盘口与分时流</span>
+          <span id="ashare-session-badge" class="tag tag-INFO">连接中...</span>
+          <span id="ashare-source-badge" class="tag tag-SUCCESS">双源直连</span>
+          <span id="ashare-updated-at" class="kpi-sub" style="font-weight:500;margin-left:4px">--</span>
+        </span>
+        <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="btn" id="ashare-replay-btn" style="padding:4px 11px;font-size:11.5px" onclick="toggleAshareReplay()">播放今日分时流</button>
+          <button type="button" class="btn btn-ghost" style="padding:4px 11px;font-size:11.5px" onclick="refreshAshareQuotes(true)">立即刷新</button>
         </span>
       </h3>
-      <div class="grid-4" style="margin:10px 0 14px">
-        <div class="slider-card"><div class="kpi-sub">单条计算耗时 (ms)</div><div id="rt-latency" style="font-size:22px;font-weight:800;color:var(--green)">-- ms</div></div>
-        <div class="slider-card"><div class="kpi-sub">流事件关联状态（2×2 取当日已发布日频值）</div><div id="rt-regime" style="font-size:17px;font-weight:700;color:var(--amber)">等待数据流...</div></div>
-        <div class="slider-card"><div class="kpi-sub">已处理流事件 / CEP 预警</div><div id="rt-counts" style="font-size:20px;font-weight:800;color:var(--accent)">0 / 0</div></div>
-        <div class="slider-card" style="cursor:pointer;transition:border-color .15s,transform .15s" title="点击直接执行 10 万条/批向量化吞吐压测" onclick="runStreamBench()"><div class="kpi-sub">本地 NumPy 核 · 单进程 10 万条/批</div><div id="rt-bench" style="font-size:17px;font-weight:700;color:var(--purple)">⚡ 点击压测验证</div></div>
-      </div>
-      <div class="grid-2" style="margin-bottom:0">
-        <div id="chart-live-stream" class="chart-md" style="height:270px"></div>
-        <div class="table-wrap" style="max-height:270px">
-          <table>
-            <thead><tr><th>推屏时间</th><th>真实数据源</th><th>标的</th><th>最新价</th><th>River异常分</th><th>耗时</th></tr></thead>
-            <tbody id="rt-log-body"></tbody>
-          </table>
+      <div class="ashare-layout">
+        <div class="ashare-grid" id="ashare-ticker-grid">
+          <div class="ashare-tile"><div class="kpi-sub">正在连接腾讯 / 东方财富 A 股实时行情...</div></div>
+        </div>
+        <div style="display:flex;flex-direction:column;min-width:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:2px 8px;margin-bottom:4px;font-size:12px">
+            <span id="ashare-chart-title" style="font-weight:700">上证指数 · 今日实时分时</span>
+            <span id="ashare-chart-sub" class="kpi-sub" style="white-space:nowrap">昨收 --</span>
+          </div>
+          <div id="chart-ashare-intraday" style="width:100%;height:192px"></div>
         </div>
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:16px">
+    <!-- STEP 02: Alert Disposition, Feishu Delivery & Rule Management -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">02</span>
+        <span class="kicker-title">风险预警处置与飞书触达闭环</span>
+      </div>
+      <span class="kicker-desc">按级别筛选待处置告警并确认归档，联动飞书群机器人自动推送与规则阈值管理</span>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
       <h3>
-        <span>预警事件处置工作台（分级筛选 · 人工确认归档 Ack 闭环 · 点击日期直达时光机）</span>
+        <span>预警事件处置工作台（点击触发日期直达历史截面还原）</span>
         <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <select id="alert-sev-filter" onchange="renderAlertEventsWorkbench()">
             <option value="ALL">全部级别</option>
@@ -831,10 +1529,10 @@
             <option value="WARNING">仅 WARNING</option>
             <option value="UNACK">仅待确认 (未Ack)</option>
           </select>
-          <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="refreshAlertEventsWorkbench()">↻ 刷新事件</button>
+          <button type="button" class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="refreshAlertEventsWorkbench()">刷新事件</button>
         </span>
       </h3>
-      <div class="table-wrap" style="max-height:240px">
+      <div class="table-wrap" style="max-height:245px">
         <table>
           <thead><tr><th>触发日期</th><th>级别</th><th>规则编码</th><th>预警标题与触发上下文</th><th>处置状态</th><th>操作</th></tr></thead>
           <tbody id="alert-workbench-body"></tbody>
@@ -842,122 +1540,247 @@
       </div>
     </div>
 
-    <div class="grid-2">
-      <div class="card">
-        <h3>预警规则 21 年大回撤命中率可视化 (%)</h3>
-        <div id="chart-alert-hitrate" class="chart-md"></div>
-      </div>
-      <div class="card">
-        <h3>预警规则历史准确率回测明细 (2005–2026)</h3>
-        <div class="table-wrap" style="max-height:250px">
-          <table>
-            <thead><tr><th>规则名称</th><th>触发次数</th><th>20日大回撤命中率</th><th>平均最大回撤</th><th>20日均收益</th></tr></thead>
-            <tbody id="alert-backtest-body"></tbody>
-          </table>
+    <div class="card" id="alerts-config-card" style="margin-bottom:18px">
+      <h3>
+        <span id="alerts-config-title">飞书群机器人预警触达与推送回执</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span id="feishu-mode-badge" class="tag tag-INFO">飞书检测中</span>
+          <div class="exec-mode-track" role="tablist">
+            <button type="button" class="exec-mode-btn active" id="ac-tab-feishu" onclick="switchAlertsConfigTab('feishu')">飞书推送与回执</button>
+            <button type="button" class="exec-mode-btn" id="ac-tab-rules" onclick="switchAlertsConfigTab('rules')">预警规则配置</button>
+          </div>
+        </div>
+      </h3>
+
+      <div id="ac-pane-feishu">
+        <div class="grid-2" style="margin-bottom:0;align-items:start">
+          <div>
+            <div class="toolbar" style="margin-bottom:8px">
+              <input id="rec-name" placeholder="群组名称（如 国元风控群）" style="width:136px" />
+              <input id="rec-feishu" placeholder="飞书机器人 Webhook URL" style="flex:1;min-width:170px" />
+              <input id="rec-secret" type="password" placeholder="签名 Secret (选填)" style="width:128px" />
+              <select id="rec-sev" style="width:102px">
+                <option value="INFO">INFO+</option>
+                <option value="WARNING" selected>WARNING+</option>
+                <option value="CRITICAL">仅 CRITICAL</option>
+              </select>
+              <button type="button" class="btn" style="padding:5px 11px;font-size:12px" onclick="addFeishuTarget()">添加</button>
+              <button type="button" class="btn btn-ghost" style="padding:5px 11px;font-size:12px" onclick="sendTestFeishuAlert(null)">测发卡片</button>
+            </div>
+            <div id="feishu-hint" class="kpi-sub" style="margin-bottom:8px"></div>
+            <div class="table-wrap" style="max-height:205px">
+              <table>
+                <thead><tr><th>接收群组</th><th>飞书 Webhook (脱敏)</th><th>最低级别</th><th>操作</th></tr></thead>
+                <tbody id="recipients-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <span class="kpi-sub" style="font-weight:600">推送回执与审计日志（5 分钟防风暴冷却）</span>
+              <button type="button" class="btn btn-ghost" style="padding:3px 10px;font-size:11.5px" onclick="loadFeishuNotifyPanel()">刷新回执</button>
+            </div>
+            <div class="table-wrap" style="max-height:240px">
+              <table>
+                <thead><tr><th>时间</th><th>级别</th><th>接收群组</th><th>状态</th><th>推送回执详情</th></tr></thead>
+                <tbody id="dispatches-body"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="grid-2">
-      <div class="card">
-        <h3>
-          <span>可配置 JSON 智能预警规则</span>
-          <span style="display:flex;gap:6px">
-            <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="openRuleModal()">＋ 新建规则</button>
-            <button class="btn" style="padding:4px 10px;font-size:11.5px" onclick="triggerAlertEval()">重新评估</button>
+      <div id="ac-pane-rules" style="display:none">
+        <div class="toolbar" style="margin-bottom:10px">
+          <span class="kpi-sub">支持自定义 JSON 因子阈值条件，触发新命中后自动写入告警工作台并推送飞书群</span>
+          <span style="margin-left:auto;display:flex;gap:6px">
+            <button type="button" class="btn btn-ghost" style="padding:4px 11px;font-size:12px" onclick="openRuleModal()">＋ 新建规则</button>
+            <button type="button" class="btn" style="padding:4px 11px;font-size:12px" onclick="triggerAlertEval()">立即重评规则</button>
           </span>
-        </h3>
-        <div class="table-wrap">
+        </div>
+        <div class="table-wrap" style="max-height:260px">
           <table>
-            <thead><tr><th>规则编码</th><th>名称</th><th>级别</th><th>JSON 条件</th><th>操作</th></tr></thead>
+            <thead><tr><th>规则编码</th><th>规则名称</th><th>级别</th><th>触发条件 (JSON)</th><th>操作</th></tr></thead>
             <tbody id="rules-body"></tbody>
           </table>
         </div>
       </div>
-      <div class="card">
-        <h3>Flink 实时单条 Tick 注入测试器</h3>
-        <div class="toolbar">
-          <input id="sim-code" value="000300.SH" style="width:110px" />
-          <input id="sim-date" value="2026-05-04" style="width:120px" />
-          <input id="sim-val" type="number" step="0.1" value="3650" style="width:100px" />
-          <button class="btn" onclick="simulateTick()">推送 Tick 至实时引擎</button>
+    </div>
+
+    <!-- STEP 03: 24/7 Cross-Asset Live Stream & Stress Replay -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">03</span>
+        <span class="kicker-title">24/7 跨市场实时流监控与危机演练</span>
+      </div>
+      <span class="kicker-desc">接入海外 24/7 实盘或一键回放 2020 极端熔断流，观察毫秒级在线特征计算、异常打分与 CEP 规则触发</span>
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
+      <h3>
+        <span>实时高速流处理监控屏 <span id="rt-feed-badge" class="tag tag-WARNING" style="margin-left:8px">当前：已停止</span></span>
+        <span class="kpi-sub">支持 WebSocket 毫秒级推流与 10 万条/批向量化吞吐校验</span>
+      </h3>
+      <div class="preset-strip">
+        <span class="preset-label">流数据源：</span>
+        <button type="button" class="preset-chip" onclick="startLiveStream('replay_2020')">2020 危机回放</button>
+        <button type="button" class="preset-chip" onclick="startLiveStream('binance_btc')">实盘 BTC</button>
+        <button type="button" class="preset-chip" onclick="startLiveStream('global_multi')">24/7 跨资产 (BTC+黄金)</button>
+        <button type="button" class="preset-chip" onclick="stopLiveStream()">停止流</button>
+        <button type="button" class="btn btn-ghost" style="margin-left:auto;padding:4px 11px;font-size:12px" onclick="runStreamBench()">10万条/批吞吐压测</button>
+      </div>
+      <div class="bt-kpi-strip" style="margin:0 0 14px">
+        <div class="bt-kpi-cell">
+          <span class="bt-kpi-k">单条计算耗时</span>
+          <span class="bt-kpi-v" id="rt-latency" style="color:#059669">-- ms</span>
         </div>
-        <pre id="sim-out" class="md-view" style="min-height:190px">点击“推送 Tick”模拟外部行情网关实时推送单条数据，观察毫秒级特征计算、River 异常打分与在线 Regime 更新。</pre>
+        <div class="bt-kpi-cell">
+          <span class="bt-kpi-k">流事件关联市场状态</span>
+          <span class="bt-kpi-v" id="rt-regime" style="font-size:13.5px;color:#d97706">等待数据流...</span>
+        </div>
+        <div class="bt-kpi-cell">
+          <span class="bt-kpi-k">已处理事件 / CEP 预警</span>
+          <span class="bt-kpi-v" id="rt-counts" style="color:var(--accent)">0 / 0</span>
+        </div>
+        <div class="bt-kpi-cell" style="cursor:pointer" title="点击直接执行 10 万条/批向量化吞吐压测" onclick="runStreamBench()">
+          <span class="bt-kpi-k">单进程向量化吞吐核</span>
+          <span class="bt-kpi-v" id="rt-bench" style="font-size:13.5px;color:#1e40af">点击执行 10 万条压测</span>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:0">
+        <div id="chart-live-stream" class="chart-md" style="height:265px"></div>
+        <div class="table-wrap" style="max-height:265px">
+          <table>
+            <thead><tr><th>推屏时间</th><th>数据源</th><th>标的</th><th>最新价</th><th>River异常分</th><th>耗时</th></tr></thead>
+            <tbody id="rt-log-body"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
-    <div class="grid-2" style="margin-top:16px">
-      <div class="card">
-        <h3>
-          <span>飞书机器人预警触达管理 (Webhook 直连闭环) <span id="feishu-mode-badge" class="tag tag-INFO" style="margin-left:6px">飞书检测中</span></span>
-          <span style="display:flex;gap:6px">
-            <button class="btn" style="padding:4px 11px;font-size:11.5px;background:linear-gradient(135deg,#0284c7,#2563eb)" onclick="sendTestFeishuAlert(null)">🚀 测发飞书卡片</button>
-          </span>
-        </h3>
-        <div class="toolbar" style="margin-top:8px">
-          <input id="rec-name" placeholder="群组名称（如 国元风控群）" style="width:140px" />
-          <input id="rec-feishu" placeholder="飞书机器人 Webhook (https://open.feishu.cn/open-apis/bot/v2/hook/...)" style="flex:1;min-width:210px" />
-          <input id="rec-secret" type="password" placeholder="签名密钥 Secret（选填）" style="width:145px" />
-          <select id="rec-sev" style="width:108px">
-            <option value="INFO">INFO+</option>
-            <option value="WARNING" selected>WARNING+</option>
-            <option value="CRITICAL">仅 CRITICAL</option>
-          </select>
-          <button class="btn" style="padding:5px 12px;font-size:12px" onclick="addFeishuTarget()">＋ 添加</button>
+    <!-- Collapsed Historical Alert Backtest & Flink Tick Debug Drawer -->
+    <details class="model-audit-box" id="alerts-audit-details" ontoggle="if(this.open){requestAnimationFrame(resizeAllCharts);}">
+      <summary class="model-audit-summary">
+        <span><span class="model-audit-caret">▸</span> 预警规则 21 年历史命中率回测与单条 Tick 注入联调</span>
+        <span style="font-size:11.5px;font-weight:500">面向风控评审与工程联调 · 点击展开</span>
+      </summary>
+      <div class="model-audit-body">
+        <div class="card" style="margin-bottom:16px">
+          <h3 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+            <span>所选模型状态预警能力 · 中美权益组合未来 20 交易日下跌 ≥ 3%</span>
+            <span id="state-alert-base-badge" class="tag tag-INFO">全样本基准回撤率 --</span>
+          </h3>
+          <div id="state-alert-evidence" class="state-ev-grid"></div>
         </div>
-        <div id="feishu-hint" class="kpi-sub" style="margin-bottom:8px"></div>
-        <div class="table-wrap" style="max-height:210px">
-          <table>
-            <thead><tr><th>接收群组 / 名称</th><th>飞书 Webhook (脱敏)</th><th>最低级别</th><th>操作</th></tr></thead>
-            <tbody id="recipients-body"></tbody>
-          </table>
+
+        <div class="grid-2" style="margin-bottom:16px">
+          <div class="card">
+            <h3>预警规则 21 年大回撤命中率可视化 (%)</h3>
+            <div id="chart-alert-hitrate" class="chart-md"></div>
+          </div>
+          <div class="card">
+            <h3>预警规则历史准确率回测明细 (2005–2026)</h3>
+            <div class="table-wrap" style="max-height:250px">
+              <table>
+                <thead><tr><th>规则名称</th><th>触发次数</th><th>20日大回撤命中率</th><th>平均最大回撤</th><th>20日均收益</th></tr></thead>
+                <tbody id="alert-backtest-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:0">
+          <h3>Flink 实时单条 Tick 注入测试器</h3>
+          <div class="toolbar">
+            <input id="sim-code" value="000300.SH" style="width:110px" />
+            <input id="sim-date" value="2026-05-04" style="width:120px" />
+            <input id="sim-val" type="number" step="0.1" value="3650" style="width:100px" />
+            <button type="button" class="btn" onclick="simulateTick()">推送 Tick 至实时引擎</button>
+          </div>
+          <pre id="sim-out" class="md-view" style="min-height:130px">点击「推送 Tick 至实时引擎」模拟外部行情网关实时推送单条数据，验证毫秒级特征计算、River 异常打分与在线 Regime 更新。</pre>
         </div>
       </div>
-      <div class="card">
-        <h3>
-          <span>飞书预警触达回执与审计日志 (5分钟防风暴冷却)</span>
-          <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px" onclick="loadFeishuNotifyPanel()">刷新回执</button>
-        </h3>
-        <div class="table-wrap" style="max-height:260px">
-          <table>
-            <thead><tr><th>时间</th><th>级别</th><th>接收群组</th><th>状态</th><th>推送回执详情</th></tr></thead>
-            <tbody id="dispatches-body"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+    </details>
   </section>
 
   <!-- ==================== TAB 6: DATA GOVERNANCE & LINEAGE ==================== -->
   <section id="tab-governance" class="tab-panel">
-    <div class="card" style="margin-bottom:16px">
-      <h3>微服务治理与健康注册表 (Service Registry)</h3>
-      <div class="grid-4" id="service-health-grid" style="margin-bottom:0"></div>
-    </div>
-
-    <div class="card" style="margin-bottom:16px">
-      <h3>端到端数据血缘交互拓扑图 (RAW → DWD → DWS → ADS → API)</h3>
-      <div id="chart-lineage-graph" style="width:100%;height:370px"></div>
-    </div>
-
-    <div class="card" style="margin-bottom:16px">
-      <h3>在线单序列数据清洗沙盒 (复用竞赛清洗核心 · 日期正则/冲突隔离/去重验证)</h3>
-      <div class="toolbar">
-        <button class="btn" onclick="runOnlineCleanerDemo()">运行异常样本清洗演示</button>
-        <span class="kpi-sub">自动注入含“同日数值冲突 + 非法日期 + 精确重复”的测试样本并实时展示隔离结果</span>
+    <!-- STEP 01: Data Quality & Quarantine Audit -->
+    <div class="section-kicker" style="margin-top:0">
+      <div class="section-kicker-left">
+        <span class="kicker-num">01</span>
+        <span class="kicker-title">全量数据质量与异常隔离审计</span>
       </div>
-      <pre id="cleaner-demo-out" class="md-view" style="min-height:80px">点击上方按钮立即体验在线清洗沙盒（POST /api/v1/data/clean/preview）...</pre>
+      <span class="kicker-desc">核验五类 77 份官方源文件完整率、SHA-256 指纹与异常隔离行；点击隔离行可按 RBAC 角色脱敏或解敏核查</span>
     </div>
 
-    <div class="card">
-      <h3>全量数据质量审计报告 (SHA256 留痕 + 自动修复建议) <span id="dq-summary-badge" class="tag tag-INFO"></span></h3>
-      <div class="table-wrap" style="max-height:420px">
+    <div class="bt-kpi-strip" id="gov-dq-kpis" style="margin:0 0 14px">
+      <div class="bt-kpi-cell"><span class="bt-kpi-k">全量接收完整率</span><span class="bt-kpi-v" id="gov-kpi-comp" style="color:#059669">--%</span><span class="bt-kpi-sub">五类官方数据源汇总</span></div>
+      <div class="bt-kpi-cell"><span class="bt-kpi-k">有效入库总记录</span><span class="bt-kpi-v" id="gov-kpi-acc">--</span><span class="bt-kpi-sub">零静默丢弃留痕</span></div>
+      <div class="bt-kpi-cell"><span class="bt-kpi-k">SHA-256 审计文件</span><span class="bt-kpi-v" id="gov-kpi-files">--</span><span class="bt-kpi-sub">批次指纹防篡改</span></div>
+      <div class="bt-kpi-cell"><span class="bt-kpi-k">隔离异常记录</span><span class="bt-kpi-v" id="gov-kpi-quar" style="color:#d97706">--</span><span class="bt-kpi-sub">可下钻逐行审阅</span></div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
+      <h3>
+        <span>全量数据质量审计明细 <span id="dq-summary-badge" class="tag tag-INFO" style="margin-left:6px"></span></span>
+        <span style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);font-weight:500;cursor:pointer">
+            <input type="checkbox" id="dq-only-quarantine" onchange="renderDqAuditTable()" /> 仅看含隔离异常
+          </label>
+          <input id="dq-filter-input" placeholder="筛选类别或文件名..." style="width:200px;font-weight:400" oninput="renderDqAuditTable()" />
+        </span>
+      </h3>
+      <div class="table-wrap" style="max-height:370px">
         <table>
           <thead><tr><th>类别</th><th>源文件</th><th>输入行</th><th>接收行</th><th>隔离行(可点查)</th><th>完整率</th><th>SHA256(前12位)</th><th>自动修复建议</th></tr></thead>
           <tbody id="dq-body"></tbody>
         </table>
       </div>
     </div>
+
+    <!-- STEP 02: End-to-End Data Lineage -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">02</span>
+        <span class="kicker-title">端到端数据血缘追踪</span>
+      </div>
+      <span class="kicker-desc">从原始五类源文件（RAW）到清洗明细（DWD）、跨资产因子（DWS）、状态模型（ADS）与对外接口（API）的全链路血缘</span>
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
+      <h3>六层数据血缘交互拓扑图 (RAW → DWD → DWS → ADS → API)</h3>
+      <div id="chart-lineage-graph" style="width:100%;height:345px"></div>
+    </div>
+
+    <!-- STEP 03: Distributed Services & Storage Health -->
+    <div class="section-kicker">
+      <div class="section-kicker-left">
+        <span class="kicker-num">03</span>
+        <span class="kicker-title">分布式微服务与存储引擎运行态</span>
+      </div>
+      <span class="kicker-desc">实时监测网关与数据/特征/预警微服务、MySQL·ClickHouse·Redis·Kafka·MinIO·Flink 中间件及缓存降级状态</span>
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
+      <h3>微服务治理与中间件健康注册表</h3>
+      <div class="grid-4" id="service-health-grid" style="margin-bottom:0"></div>
+    </div>
+
+    <!-- Collapsed Online Data Cleaner Demo Sandbox -->
+    <details class="model-audit-box" id="gov-sandbox-details">
+      <summary class="model-audit-summary">
+        <span><span class="model-audit-caret">▸</span> 在线单序列数据清洗沙盒（注入异常样本演示正则校验与冲突隔离）</span>
+        <span style="font-size:11.5px;font-weight:500">面向工程测试与评审演示 · 点击展开</span>
+      </summary>
+      <div class="model-audit-body">
+        <div class="toolbar" style="margin-bottom:10px">
+          <button type="button" class="btn" onclick="runOnlineCleanerDemo()">运行异常样本清洗演示</button>
+          <span class="kpi-sub">自动注入含「同日数值冲突 + 非法日期 + 精确重复」的测试样本并实时展示隔离结果</span>
+        </div>
+        <pre id="cleaner-demo-out" class="md-view" style="min-height:80px;margin:0">点击上方按钮立即体验在线清洗沙盒（POST /api/v1/data/clean/preview）...</pre>
+      </div>
+    </details>
   </section>
 </main>
 
@@ -1030,7 +1853,7 @@
   <div class="drawer-panel">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <div>
-        <h3 style="margin:0;font-size:17px">🕰 市场状态时光机（跨五类官方数据历史全景回溯）</h3>
+        <h3 style="margin:0;font-size:17px">历史截面还原（Point-in-Time 跨五类数据情景复盘）</h3>
         <div class="kpi-sub">任选 2005–2026 交易日，同屏对齐双模型判定、22维特征极值、大类资产涨跌、宏观预期差、新闻与研报</div>
       </div>
       <button class="btn btn-ghost" onclick="closeTimeMachine()">✕ 关闭</button>
@@ -1380,33 +2203,12 @@ document.querySelectorAll("#data-subtabs button").forEach(btn => {
   };
 });
 
-// Drag-and-drop KPI customization
+// Market tape strip is fixed in institutional order (no distracting drag-and-drop)
 function initDragDrop() {
   const grid = document.getElementById("kpi-grid");
-  const bar = document.getElementById("kpi-layout-bar");
-  const defaultOrder = "regime,rows,sharpe,dq";
-  const syncBar = () => {
-    if (!bar) return;
-    const cur = [...grid.children].map(c => c.dataset.kpi).join(",");
-    bar.style.display = cur !== defaultOrder ? "flex" : "none";
-  };
-  const saved = JSON.parse(localStorage.getItem("kpi_order") || "null");
-  if (saved) saved.forEach(k => { const el = grid.querySelector(`[data-kpi="${k}"]`); if (el) grid.appendChild(el); });
-  syncBar();
-  let dragged = null;
-  grid.querySelectorAll(".draggable").forEach(card => {
-    card.title = "拖拽卡片可自定义看板布局顺序";
-    card.addEventListener("dragstart", () => { dragged = card; card.style.opacity = "0.5"; });
-    card.addEventListener("dragend", () => {
-      card.style.opacity = "1";
-      localStorage.setItem("kpi_order", JSON.stringify([...grid.children].map(c => c.dataset.kpi)));
-      syncBar();
-    });
-    card.addEventListener("dragover", e => e.preventDefault());
-    card.addEventListener("drop", e => { e.preventDefault(); if (dragged && dragged !== card) grid.insertBefore(dragged, card); });
-  });
+  if (!grid || !grid.querySelector(".draggable")) return;
 }
-function resetKpiOrder() { localStorage.removeItem("kpi_order"); location.reload(); }
+function resetKpiOrder() { localStorage.removeItem("kpi_order"); }
 
 // WebSocket live connection (Event-driven millisecond push with per-asset multi-series!)
 let liveWs = null;
@@ -1414,11 +2216,18 @@ let liveSeriesMap = {};  // asset_code -> { ts:[], vals:[], vols:[], base: numbe
 
 function restoreHistRegimeCard() {
   if (!histRegimeSnapshot) return;
-  document.getElementById("kpi-regime-title").innerHTML = `竞赛样本末日 · ${engine==="2x2"?"增长 × 通胀":"GMM 画像"} · <span id="kpi-regime-date">${histRegimeSnapshot.trade_date}</span>`;
-  document.getElementById("kpi-regime-label").textContent = histRegimeSnapshot.regime_label;
-  document.getElementById("kpi-regime-conf").textContent = (engine==="2x2"?"象限证据权重（未校准） ":"因果平滑后验概率 ") + (histRegimeSnapshot.confidence*100).toFixed(1) + "%（历史期末口径，非当日实时）";
-  if (engine === "2x2" && Math.max(...[0,1,2,3].map(k => histRegimeSnapshot["prob_r"+k])) < 0.6) {
-    document.getElementById("kpi-regime-conf").textContent += " · 象限不明，按滞回保留方向";
+  const tEl = document.getElementById("kpi-regime-title");
+  if (tEl) tEl.innerHTML = `${engine === "2x2" ? "2×2 宏观象限" : "GMM 风险画像"} · <span id="kpi-regime-date">${histRegimeSnapshot.trade_date}</span>`;
+  const lEl = document.getElementById("kpi-regime-label");
+  if (lEl) {
+    lEl.textContent = histRegimeSnapshot.regime_label;
+    lEl.style.color = histRegimeSnapshot.meta?.color || "var(--amber)";
+  }
+  const cEl = document.getElementById("kpi-regime-conf");
+  if (cEl) {
+    cEl.textContent = engine === "2x2"
+      ? `证据度 ${(histRegimeSnapshot.confidence * 100).toFixed(1)}% · 滞回锁仓`
+      : `置信度 ${(histRegimeSnapshot.confidence * 100).toFixed(1)}%`;
   }
 }
 
@@ -1665,72 +2474,65 @@ function renderCockpitModelData(reg, diag, alerts) {
 
   const oosSh = diag.backtest.oos_strategy_metrics ? diag.backtest.oos_strategy_metrics.sharpe.toFixed(3) : "--";
   const oosBm = diag.backtest.oos_benchmark_metrics ? diag.backtest.oos_benchmark_metrics.sharpe.toFixed(3) : "--";
+  const shTitle = document.getElementById("tape-sharpe-title");
   if (engine === "2x2" && diag.quadrant) {
     const bt = diag.quadrant.backtest;
-    document.querySelector('[data-kpi="sharpe"] h3').textContent = "2×2 配置 · 全样本超额夏普";
+    if (shTitle) shTitle.textContent = "2×2 动态配置 · 超额夏普";
     document.getElementById("kpi-sharpe").textContent = bt.strategy.excess_sharpe;
-    document.getElementById("kpi-bench-sharpe").textContent = "样本外 " + bt.oos_strategy.excess_sharpe + " · 同期基准 " + bt.oos_benchmark.excess_sharpe + " · 成本 10bps";
+    document.getElementById("kpi-bench-sharpe").textContent = `OOS ${bt.oos_strategy.excess_sharpe} vs 基准 ${bt.oos_benchmark.excess_sharpe}`;
   } else {
-    document.querySelector('[data-kpi="sharpe"] h3').textContent = "GMM 配置 · 年化收益 / 波动";
+    if (shTitle) shTitle.textContent = "GMM 动态配置 · 收益风险比";
     document.getElementById("kpi-sharpe").textContent = diag.backtest.strategy_metrics.sharpe.toFixed(3);
-    document.getElementById("kpi-bench-sharpe").textContent = `全样本净 ${diag.backtest.strategy_metrics.sharpe.toFixed(3)} vs 基准 ${diag.backtest.benchmark_metrics.sharpe.toFixed(3)} · OOS(22-26) 净 ${oosSh} vs ${oosBm}（扣10bps）`;
+    document.getElementById("kpi-bench-sharpe").textContent = `OOS ${oosSh} vs 基准 ${oosBm}`;
   }
 
   // Explainability Diverging Bar Chart (follows selected model: 2x2 vs GMM)
+  const light = isAppleLight();
+  const axLblCol = light ? "#475569" : "#94a3b8";
+  const yLblCol = light ? "#1e293b" : "#e2e8f0";
+  const splitLineCol = light ? "rgba(15,23,42,0.07)" : "rgba(51,65,85,0.4)";
   if (engine === "2x2" && diag.quadrant && diag.quadrant.latest) {
     const q = diag.quadrant;
     const ql = q.latest;
     const gScore = Number(ql.growth || 0);
     const iScore = Number(ql.inflation || 0);
-    const gDir = ql.growth_sign > 0 ? "强增长 (+1)" : "弱增长 (-1)";
-    const iDir = ql.inflation_sign > 0 ? "高通胀 (+1)" : "低通胀 (-1)";
-    const maxP = Math.max(ql.prob_r0 || 0, ql.prob_r1 || 0, ql.prob_r2 || 0, ql.prob_r3 || 0);
-    const boundaryNote = maxP < 0.6 ? "（最大证据权重低于 60%，处于过渡带，沿用轴级滞回方向）" : "";
-    const pills = [
-      { n: "复苏", p: +(ql.prob_r0 * 100).toFixed(1), c: "#10b981" },
-      { n: "过热", p: +(ql.prob_r1 * 100).toFixed(1), c: "#f59e0b" },
-      { n: "滞胀", p: +(ql.prob_r2 * 100).toFixed(1), c: "#ef4444" },
-      { n: "衰退", p: +(ql.prob_r3 * 100).toFixed(1), c: "#3b82f6" },
-    ].map(x => `<span style="font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(15,23,42,0.7);border:1px solid ${x.c}55;color:#e2e8f0"><span style="color:${x.c};font-weight:700">${x.n}</span> ${x.p}%</span>`).join(" ");
-    const extNote = q.extended_latest
-      ? `<span style="color:#38bdf8;font-size:11.5px;margin-left:8px">延伸最新 (${q.extended_as_of})：<b>${q.extended_latest.regime_label}</b> (增长 ${Number(q.extended_latest.growth).toFixed(2)} / 通胀 ${Number(q.extended_latest.inflation).toFixed(2)})</span>`
-      : "";
-    document.getElementById("explain-card-title").textContent = `2×2 增长×通胀单因子原因拆解（为什么 ${q.end} 判为「${ql.regime_label}」？）`;
+    const gDir = ql.growth_sign > 0 ? "扩张 (+1)" : "放缓 (-1)";
+    const iDir = ql.inflation_sign > 0 ? "上行 (+1)" : "回落 (-1)";
+    document.getElementById("explain-card-title").textContent = `2×2 宏观核心因子拆解 (${q.end} · ${ql.regime_label})`;
     document.getElementById("explain-summary").innerHTML =
-      `增长轴平滑得分 <b style="color:#10b981">${gScore >= 0 ? "+" : ""}${gScore.toFixed(3)}</b>（${gDir}），通胀轴平滑得分 <b style="color:#f59e0b">${iScore >= 0 ? "+" : ""}${iScore.toFixed(3)}</b>（${iDir}）→ 判定【<b>${ql.regime_label}</b>】${boundaryNote}。` +
-      `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px">${pills}${extNote}</div>`;
+      `增长轴 <b style="color:#059669">${gScore >= 0 ? "+" : ""}${gScore.toFixed(2)}σ</b>（${gDir}） · 通胀轴 <b style="color:#d97706">${iScore >= 0 ? "+" : ""}${iScore.toFixed(2)}σ</b>（${iDir}） · 四象限证据：复苏 ${(ql.prob_r0*100).toFixed(0)}% / 过热 ${(ql.prob_r1*100).toFixed(0)}% / 滞胀 ${(ql.prob_r2*100).toFixed(0)}% / 衰退 ${(ql.prob_r3*100).toFixed(0)}%`;
     const factors = (q.latest_factor_breakdown || []).slice(0, 10).reverse();
     getChart("chart-explain-bars").setOption({
       backgroundColor: "transparent", tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-      grid: { left: 10, right: 56, top: 10, bottom: 26, containLabel: true },
-      xAxis: { type: "value", name: "平滑Z分", nameGap: 8, axisLabel: { color: "#94a3b8", fontSize: 11, formatter: "{value}σ" }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } },
-      yAxis: { type: "category", data: factors.map(f => `[${f.axis}] ${f.name}`), axisLabel: { color: "#e2e8f0", fontSize: 11 } },
+      grid: { left: 10, right: 54, top: 8, bottom: 24, containLabel: true },
+      xAxis: { type: "value", name: "Z分", nameGap: 6, axisLabel: { color: axLblCol, fontSize: 10.5, formatter: "{value}σ" }, splitLine: { lineStyle: { color: splitLineCol } } },
+      yAxis: { type: "category", data: factors.map(f => `[${f.axis}] ${f.name}`), axisLabel: { color: yLblCol, fontSize: 11 } },
       series: [{
-        type: "bar", barWidth: 15,
+        type: "bar", barWidth: 14,
         data: factors.map(f => ({
           value: f.zscore,
           itemStyle: {
-            color: f.axis === "增长" ? (f.zscore >= 0 ? "#10b981" : "#38bdf8") : (f.zscore >= 0 ? "#f59e0b" : "#a78bfa"),
-            borderRadius: f.zscore >= 0 ? [0, 5, 5, 0] : [5, 0, 0, 5],
+            color: f.axis === "增长" ? (f.zscore >= 0 ? "#059669" : "#2563eb") : (f.zscore >= 0 ? "#d97706" : "#64748b"),
+            borderRadius: f.zscore >= 0 ? [0, 4, 4, 0] : [4, 0, 0, 4],
           }
         })),
-        label: { show: true, position: "right", color: "#cbd5e1", fontSize: 10.5, formatter: p => (p.value >= 0 ? "+" : "") + p.value + "σ" }
+        label: { show: true, position: "right", color: axLblCol, fontSize: 10.5, formatter: p => (p.value >= 0 ? "+" : "") + p.value + "σ" }
       }]
     }, true);
   } else if (diag.explainability) {
     const ex = diag.explainability;
-    document.getElementById("explain-card-title").textContent = `GMM 跨资产画像归因（为什么 ${ex.trade_date} 判为「${ex.regime_label}」？）`;
-    document.getElementById("explain-summary").innerHTML = `${ex.summary_cn}<br><span style="color:var(--muted);font-size:11.5px">口径：${ex.confidence_methodology}</span>`;
+    document.getElementById("explain-card-title").textContent = `GMM 跨资产因子归因 (${ex.trade_date} · ${ex.regime_label})`;
+    document.getElementById("explain-summary").innerHTML = `${escHtml(ex.summary_cn || "")}`;
     const drivers = [...ex.drivers].reverse();
     getChart("chart-explain-bars").setOption({
       backgroundColor: "transparent", tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-      grid: { left: 10, right: 40, top: 8, bottom: 24, containLabel: true },
-      xAxis: { type: "value", name: "贡献度", axisLabel: { color: "#94a3b8", fontSize: 11 }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } },
-      yAxis: { type: "category", data: drivers.map(d => `${d.feature_name} (${d.zscore>0?'+':''}${d.zscore}σ)`), axisLabel: { color: "#e2e8f0", fontSize: 11 } },
+      grid: { left: 10, right: 42, top: 8, bottom: 24, containLabel: true },
+      xAxis: { type: "value", name: "贡献度", axisLabel: { color: axLblCol, fontSize: 10.5 }, splitLine: { lineStyle: { color: splitLineCol } } },
+      yAxis: { type: "category", data: drivers.map(d => `${d.feature_name} (${d.zscore>0?'+':''}${d.zscore}σ)`), axisLabel: { color: yLblCol, fontSize: 11 } },
       series: [{
-        type: "bar", barWidth: 16,
-        data: drivers.map(d => ({ value: d.contribution, itemStyle: { color: d.contribution >= 0 ? "#f59e0b" : "#38bdf8", borderRadius: d.contribution >= 0 ? [0,6,6,0] : [6,0,0,6] } })),
-        label: { show: true, position: "right", color: "#cbd5e1", fontSize: 10.5 }
+        type: "bar", barWidth: 14,
+        data: drivers.map(d => ({ value: d.contribution, itemStyle: { color: d.contribution >= 0 ? "#1e40af" : "#64748b", borderRadius: d.contribution >= 0 ? [0,4,4,0] : [4,0,0,4] } })),
+        label: { show: true, position: "right", color: axLblCol, fontSize: 10.5 }
       }]
     }, true);
   }
@@ -1739,31 +2541,241 @@ function renderCockpitModelData(reg, diag, alerts) {
   const btChart = getChart("chart-backtest");
   btChart.setOption({
     backgroundColor: "transparent", tooltip: { trigger: "axis" },
-    legend: { data: ["Regime 动态配置策略", "60/40 等权基准"], textStyle: { color: "#cbd5e1" } },
-    grid: { left: 48, right: 20, top: 36, bottom: 28 },
-    xAxis: { type: "category", data: selectedCurves.dates, axisLabel: { color: "#94a3b8" } },
-    yAxis: { type: "value", axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } },
+    legend: { data: ["Regime 动态配置策略", "60/40 静态基准"], textStyle: { color: yLblCol, fontSize: 11.5 } },
+    grid: { left: 46, right: 18, top: 34, bottom: 26 },
+    xAxis: { type: "category", data: selectedCurves.dates, axisLabel: { color: axLblCol, fontSize: 10.5 } },
+    yAxis: { type: "value", axisLabel: { color: axLblCol, fontSize: 10.5 }, splitLine: { lineStyle: { color: splitLineCol } } },
     series: [
-      { name: "Regime 动态配置策略", type: "line", showSymbol: false, data: selectedCurves.strategy_nav, lineStyle: { width: 2.5, color: "#10b981" }, areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:"rgba(16,185,129,0.24)"},{offset:1,color:"rgba(16,185,129,0.01)" }]) } },
-      { name: "60/40 等权基准", type: "line", showSymbol: false, data: selectedCurves.benchmark_nav, lineStyle: { width: 1.8, type: "dashed", color: "#94a3b8" } }
+      { name: "Regime 动态配置策略", type: "line", showSymbol: false, data: selectedCurves.strategy_nav, lineStyle: { width: 2.3, color: light ? "#1e40af" : "#10b981" }, areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:light ? "rgba(30,64,175,0.14)" : "rgba(16,185,129,0.22)"},{offset:1,color:"rgba(30,64,175,0.00)" }]) } },
+      { name: "60/40 静态基准", type: "line", showSymbol: false, data: selectedCurves.benchmark_nav, lineStyle: { width: 1.5, type: "dashed", color: "#94a3b8" } }
     ]
   }, true);
   btChart.off("click");
   btChart.on("click", p => { if (p && p.name) openTimeMachine(p.name); });
 
   document.getElementById("cockpit-alerts-body").innerHTML = (alerts || []).map(a =>
-    `<tr style="cursor:pointer" title="点击回溯 ${a.trade_date} 状态时光机" onclick="openTimeMachine('${a.trade_date}')"><td style="white-space:nowrap">🕰 ${a.trade_date}</td><td><span class="tag tag-${a.severity}">${a.severity}</span></td><td>${escHtml(a.title)}</td></tr>`
+    `<tr style="cursor:pointer" title="点击还原 ${a.trade_date} 历史截面" onclick="openTimeMachine('${a.trade_date}')"><td style="white-space:nowrap;color:var(--accent);font-weight:600">${a.trade_date}</td><td><span class="tag tag-${a.severity}">${a.severity}</span></td><td>${escHtml(a.title)}</td></tr>`
   ).join("");
 }
 
 async function refreshCockpitModelPanels() {
-  const [reg, diag, alerts] = await Promise.all([
+  const [reg, diag, alerts, advice] = await Promise.all([
     fetch(modelUrl("/api/v1/regimes/current")).then(r => r.json()),
     diagCache ? Promise.resolve(diagCache) : fetch("/api/v1/features/diagnostics").then(r => r.json()),
     fetch(modelUrl("/api/v1/alerts/events?limit=15")).then(r => r.json()),
+    fetch(modelUrl("/api/v1/regimes/allocation-advice")).then(r => r.json()).catch(() => null),
   ]);
   diagCache = diag;
+  if (advice) {
+    allocationAdviceCache = advice;
+    renderExecutiveDeck(advice);
+  }
   renderCockpitModelData(reg, diag, alerts);
+}
+
+let allocationAdviceCache = null;
+let ablationDataCache = null;
+let ablationWindowMode = "full";
+
+function isAppleLight() {
+  return !document.body.classList.contains("apple-dark");
+}
+
+async function jumpToSandboxWithAdvice() {
+  if (!allocationAdviceCache) {
+    allocationAdviceCache = await fetch(modelUrl("/api/v1/regimes/allocation-advice")).then(r => r.json()).catch(() => null);
+  }
+  activateTab("regime");
+  if (!regimeLoaded) await loadRegimeStudio();
+  const mat = allocationAdviceCache?.allocation_reference?.sandbox_weights_pct;
+  if (mat) {
+    for (let k = 0; k < 4; k++) {
+      const row = mat[String(k)] || {};
+      BT_ASSETS_LIST.forEach((a, j) => {
+        const el = document.getElementById(`btw-${k}-${j}`);
+        if (el && row[a] != null) el.value = row[a];
+      });
+    }
+    setBtPresetActive(null);
+    await runCustomBacktest();
+  }
+  document.getElementById("regime-sandbox-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function switchRiskSentTab(tab) {
+  const isOpt = tab !== "sentiment";
+  document.getElementById("rs-pane-options").style.display = isOpt ? "block" : "none";
+  document.getElementById("rs-pane-sentiment").style.display = isOpt ? "none" : "block";
+  document.getElementById("rs-tab-options")?.classList.toggle("active", isOpt);
+  document.getElementById("rs-tab-sentiment")?.classList.toggle("active", !isOpt);
+  if (!isOpt) {
+    requestAnimationFrame(() => {
+      renderExternalFngCard();
+      try { chartRegistry["chart-fng-gauge"]?.resize(); } catch (_) {}
+    });
+  }
+}
+
+function renderExecutiveDeck(adv) {
+  if (!adv || !adv.macro_compass) return;
+  const light = isAppleLight();
+  const txtMain = light ? "#111827" : "#e2e8f0";
+  const txtSub = light ? "#64748b" : "#94a3b8";
+  const gridSplit = light ? "rgba(15,23,42,0.07)" : "rgba(51,65,85,0.45)";
+
+  const mc = adv.macro_compass;
+  const syn = adv.synergy || {};
+  const ref = adv.allocation_reference || {};
+  const ext = mc.external_macro || {};
+  const sg = syn.tactical_gmm || {};
+
+  // Sync top market tape strip (GMM & VIX)
+  const tGmm = document.getElementById("tape-gmm-label");
+  if (tGmm) {
+    tGmm.textContent = sg.label || "--";
+    tGmm.style.color = sg.color || txtMain;
+  }
+  const tGmmSub = document.getElementById("tape-gmm-conf");
+  if (tGmmSub) tGmmSub.textContent = sg.confidence_pct != null ? `置信度 ${sg.confidence_pct}%` : "--";
+  if (ext.vix != null) {
+    const tv = document.getElementById("tape-vix-val");
+    if (tv) tv.textContent = Number(ext.vix).toFixed(2);
+    const tvs = document.getElementById("tape-vix-sub");
+    if (tvs) tvs.textContent = `3Y分位 ${ext.vix_percentile_pct ?? "--"}%`;
+  }
+
+  const csvBtn = document.getElementById("exec-export-csv-btn");
+  if (csvBtn) csvBtn.href = modelUrl("/api/v1/regimes/allocation-advice.csv");
+
+  const asOfEl = document.getElementById("exec-asof-badge");
+  if (asOfEl) {
+    asOfEl.textContent = `基准日 ${adv.as_of} · ${adv.selected_model === "2x2" ? "2×2 宏观战略主导" : "GMM 跨资产风控主导"} · 因果 t-1 收盘定权`;
+  }
+
+  const qPill = document.getElementById("exec-quad-pill");
+  if (qPill) {
+    qPill.innerHTML = `<b style="color:${mc.color}">${escHtml(mc.regime_label)}</b> · 增长 ${mc.growth >= 0 ? "+" : ""}${mc.growth.toFixed(2)}σ / 通胀 ${mc.inflation >= 0 ? "+" : ""}${mc.inflation.toFixed(2)}σ`;
+  }
+
+  const sumEl = document.getElementById("exec-macro-summary");
+  if (sumEl) {
+    const extNote = ext.as_of && ext.us_quadrant_label ? ` 外部美国月频（截至 ${ext.as_of}）维持「${ext.us_quadrant_label}」。` : "";
+    sumEl.textContent = `${mc.executive_summary || ""}${extNote}`;
+  }
+
+  // Render 2x2 Macro Trajectory Compass Chart (Clean Institutional Styling)
+  const trail = mc.trail && mc.trail.length ? mc.trail : [{ trade_date: adv.as_of, growth: mc.growth, inflation: mc.inflation, regime_label: mc.regime_label }];
+  const maxAbs = Math.max(1.4, ...trail.map(p => Math.max(Math.abs(p.growth), Math.abs(p.inflation)) * 1.25));
+  const lim = +maxAbs.toFixed(1);
+  const compass = getChart("chart-exec-compass");
+  if (compass) {
+    compass.setOption({
+      backgroundColor: "transparent",
+      tooltip: {
+        trigger: "item",
+        formatter: p => {
+          const d = p.data?.meta;
+          if (!d) return "";
+          return `<b>${d.trade_date}</b> (${d.regime_label})<br/>增长轴: ${d.growth >= 0 ? "+" : ""}${d.growth}σ<br/>通胀轴: ${d.inflation >= 0 ? "+" : ""}${d.inflation}σ`;
+        }
+      },
+      grid: { left: 36, right: 18, top: 18, bottom: 26 },
+      xAxis: {
+        type: "value", min: -lim, max: lim, name: "增长", nameLocation: "end", nameGap: 4,
+        nameTextStyle: { color: txtSub, fontSize: 10.5 },
+        axisLabel: { color: txtSub, fontSize: 10 },
+        splitLine: { lineStyle: { color: gridSplit, type: "dashed" } },
+      },
+      yAxis: {
+        type: "value", min: -lim, max: lim, name: "通胀", nameGap: 5,
+        nameTextStyle: { color: txtSub, fontSize: 10.5 },
+        axisLabel: { color: txtSub, fontSize: 10 },
+        splitLine: { lineStyle: { color: gridSplit, type: "dashed" } },
+      },
+      graphic: [
+        { type: "text", left: 46, top: 22, style: { text: "滞胀", fill: "#dc2626", font: "600 11px sans-serif", opacity: 0.65 } },
+        { type: "text", right: 24, top: 22, style: { text: "过热", fill: "#d97706", font: "600 11px sans-serif", opacity: 0.72 } },
+        { type: "text", left: 46, bottom: 32, style: { text: "衰退", fill: "#2563eb", font: "600 11px sans-serif", opacity: 0.65 } },
+        { type: "text", right: 24, bottom: 32, style: { text: "复苏", fill: "#059669", font: "600 11px sans-serif", opacity: 0.72 } },
+      ],
+      series: [
+        {
+          name: "近3月宏观轨迹",
+          type: "line",
+          data: trail.map(p => ({ value: [p.growth, p.inflation], meta: p })),
+          symbol: "circle",
+          symbolSize: 5.5,
+          lineStyle: { color: light ? "#1e40af" : "#38bdf8", width: 2, opacity: 0.72 },
+          itemStyle: { color: light ? "#1e40af" : "#38bdf8" },
+          markLine: {
+            silent: true, symbol: "none",
+            label: { show: false },
+            lineStyle: { color: light ? "rgba(15,23,42,0.22)" : "rgba(148,163,184,0.35)", width: 1 },
+            data: [{ xAxis: 0 }, { yAxis: 0 }]
+          },
+          markArea: {
+            silent: true,
+            itemStyle: { color: light ? "rgba(30,64,175,0.035)" : "rgba(56,189,248,0.05)", borderColor: "rgba(148,163,184,0.22)", borderType: "dotted", borderWidth: 1 },
+            data: [[{ xAxis: -0.5, yAxis: -0.5 }, { xAxis: 0.5, yAxis: 0.5 }]]
+          }
+        },
+        {
+          name: "当期坐标",
+          type: "effectScatter",
+          rippleEffect: { scale: 2.8, brushType: "stroke" },
+          symbolSize: 11,
+          itemStyle: { color: mc.color || "#d97706" },
+          data: [{ value: [mc.growth, mc.inflation], meta: trail[trail.length - 1] }]
+        }
+      ]
+    }, true);
+  }
+
+  // Synergy Verdict & Compact 3-Column Strip (No rainbow pill clutter!)
+  document.getElementById("exec-synergy-headline").textContent = syn.headline || "--";
+  document.getElementById("exec-synergy-action").textContent = syn.action_advice || "--";
+
+  const mmProb = Number(syn.multimodal_stress_prob_pct ?? 50);
+  const mmColor = mmProb >= 58 ? "#dc2626" : (mmProb <= 44 ? "#059669" : "#d97706");
+  const sigMmEl = document.getElementById("exec-sig-mm");
+  if (sigMmEl) {
+    sigMmEl.innerHTML = `<span style="color:${mmColor}">${mmProb.toFixed(1)}%</span> <span style="font-size:11px;font-weight:500;color:${txtSub}">(${mmProb >= 58 ? "偏高防御" : mmProb <= 44 ? "风险温和" : "中性"})</span>`;
+  }
+  const mmWrap = document.getElementById("exec-mm-tooltip-wrap");
+  if (mmWrap && syn.modality_breakdown?.length) {
+    mmWrap.title = "五类子模型 20日尾部回撤风险分：\n" + syn.modality_breakdown.map(m => `${m.id} ${m.name}: ${m.stress_prob_pct}%`).join("\n");
+  }
+  const fwdEl = document.getElementById("exec-forward-note");
+  if (fwdEl) {
+    fwdEl.textContent = (syn.forward_20d_risk_note || "").replace("未来 20 交易日马尔可夫状态概率分布：", "");
+  }
+
+  // Right Pane: Institutional Asset Allocation Sheet Table (sorted descending by target_pct)
+  const listEl = document.getElementById("exec-alloc-list");
+  if (listEl) {
+    const sortedItems = [...(ref.items || [])].sort((a, b) => b.target_pct - a.target_pct);
+    const barCol = light ? "#1e40af" : "#38bdf8";
+    listEl.innerHTML = sortedItems.map(it => {
+      const dCls = it.stance === "超配" ? "delta-over" : (it.stance === "低配" ? "delta-under" : "delta-flat");
+      const dSign = it.active_delta_pct > 0 ? "+" : "";
+      const hSign = it.hist_regime_ann_return_pct >= 0 ? "+" : "";
+      const hCol = it.hist_regime_ann_return_pct >= 0 ? (light ? "#059669" : "#34d399") : (light ? "#dc2626" : "#f87171");
+      return `<tr>
+        <td>
+          <div class="alloc-asset-name">${escHtml(it.asset)}</div>
+          <div class="alloc-asset-role">${escHtml(it.role)}</div>
+        </td>
+        <td class="num">
+          <div class="alloc-weight-wrap">
+            <span class="alloc-mini-bar"><i style="width:${Math.min(100, it.target_pct * 2.2)}%;background:${barCol}"></i></span>
+            <span class="alloc-weight-num">${it.target_pct.toFixed(1)}%</span>
+          </div>
+        </td>
+        <td class="num"><span class="delta-txt ${dCls}">${escHtml(it.stance)} ${dSign}${it.active_delta_pct.toFixed(1)}%</span></td>
+        <td class="num" style="font-weight:700;color:${hCol}">${hSign}${it.hist_regime_ann_return_pct.toFixed(2)}%</td>
+      </tr>`;
+    }).join("");
+  }
 }
 
 async function loadCockpit() {
@@ -1774,26 +2786,32 @@ async function loadCockpit() {
     renderExternalFngCard();
   });
 
-  const [ov, reg, diag, alerts, met, dq] = await Promise.all([
+  const [ov, reg, diag, alerts, met, dq, advice] = await Promise.all([
     fetch("/api/v1/data/overview").then(r => r.json()),
     fetch(modelUrl("/api/v1/regimes/current")).then(r => r.json()),
     fetch("/api/v1/features/diagnostics").then(r => r.json()),
     fetch(modelUrl("/api/v1/alerts/events?limit=15")).then(r => r.json()),
     fetch("/metrics").then(r => r.json()),
     fetch("/api/v1/data/quality").then(r => r.json()),
+    fetch(modelUrl("/api/v1/regimes/allocation-advice")).then(r => r.json()).catch(() => null),
   ]);
   engine = reg.model || engine;
   document.getElementById("engine-mode").value = engine;
   ovCache = ov; diagCache = diag;
+  if (advice) {
+    allocationAdviceCache = advice;
+    renderExecutiveDeck(advice);
+  }
+  try { localStorage.removeItem("cockpit_view_mode"); } catch (_) {}
 
   const totalRecs = (ov.asset_price_rows||0)+(ov.derived_rows||0)+(ov.macro_calendar_rows||0)+(ov.news_total_scanned||0)+(ov.tech_total_scanned||0)+(ov.wechat_articles||0)+(ov.research_reports||0);
-  document.getElementById("kpi-total-rows").textContent = (totalRecs / 10000).toFixed(1) + " 万条";
+  document.getElementById("kpi-total-rows").textContent = (totalRecs / 10000).toFixed(1) + "万条";
   document.getElementById("kpi-dq").textContent = dq.summary.overall_completeness_pct + "%";
-  document.getElementById("kpi-latency").textContent = `接收 ${dq.summary.total_accepted_rows.toLocaleString()} / 输入 ${dq.summary.total_input_rows.toLocaleString()} · 隔离 ${dq.summary.total_quarantined_rows} 行 · 均耗时 ${met.avg_latency_ms}ms`;
+  document.getElementById("kpi-latency").textContent = `网关 ${met.avg_latency_ms}ms`;
 
   if (diag.transition_cases) {
     document.getElementById("cockpit-transitions-body").innerHTML = diag.transition_cases.map(c =>
-      `<tr style="cursor:pointer" title="点击开启 ${c.switch_date} 状态时光机" onclick="openTimeMachine('${c.switch_date}')"><td><b style="color:var(--accent)">🕰 ${c.switch_date}</b></td><td>${c.from_regime} → <b style="color:var(--accent)">${c.to_regime}</b></td><td>${c.duration_days} 天</td><td>${c.triggers.join(" · ")}</td><td style="color:${c.fwd_20d_returns_pct["沪深300"]>=0?'#10b981':'#ef4444'};font-weight:700">${c.fwd_20d_returns_pct["沪深300"]}%</td><td style="color:${c.fwd_20d_returns_pct["标普500"]>=0?'#10b981':'#ef4444'};font-weight:700">${c.fwd_20d_returns_pct["标普500"]}%</td><td style="color:${c.fwd_20d_returns_pct["COMEX黄金"]>=0?'#10b981':'#ef4444'};font-weight:700">${c.fwd_20d_returns_pct["COMEX黄金"]}%</td><td style="color:${c.fwd_20d_returns_pct["美债10Y"]>=0?'#10b981':'#ef4444'};font-weight:700">${c.fwd_20d_returns_pct["美债10Y"]}%</td></tr>`
+      `<tr style="cursor:pointer" title="点击还原 ${c.switch_date} 历史截面" onclick="openTimeMachine('${c.switch_date}')"><td style="white-space:nowrap;color:var(--accent);font-weight:700">${c.switch_date}</td><td>${c.from_regime} → <b>${c.to_regime}</b></td><td style="text-align:right">${c.duration_days} 天</td><td>${c.triggers.join(" · ")}</td><td style="text-align:right;color:${c.fwd_20d_returns_pct["沪深300"]>=0?'#059669':'#dc2626'};font-weight:700">${c.fwd_20d_returns_pct["沪深300"]>=0?'+':''}${c.fwd_20d_returns_pct["沪深300"]}%</td><td style="text-align:right;color:${c.fwd_20d_returns_pct["标普500"]>=0?'#059669':'#dc2626'};font-weight:700">${c.fwd_20d_returns_pct["标普500"]>=0?'+':''}${c.fwd_20d_returns_pct["标普500"]}%</td><td style="text-align:right;color:${c.fwd_20d_returns_pct["COMEX黄金"]>=0?'#059669':'#dc2626'};font-weight:700">${c.fwd_20d_returns_pct["COMEX黄金"]>=0?'+':''}${c.fwd_20d_returns_pct["COMEX黄金"]}%</td><td style="text-align:right;color:${c.fwd_20d_returns_pct["美债10Y"]>=0?'#059669':'#dc2626'};font-weight:700">${c.fwd_20d_returns_pct["美债10Y"]>=0?'+':''}${c.fwd_20d_returns_pct["美债10Y"]}%</td></tr>`
     ).join("");
   }
 
@@ -1806,6 +2824,13 @@ async function initDataHub() {
   if (dataHubInited) return;
   dataHubInited = true;
   if (!ovCache) ovCache = await fetch("/api/v1/data/overview").then(r => r.json());
+  const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  const sentTotal = (ovCache.news_total_scanned || 0) + (ovCache.tech_total_scanned || 0) + (ovCache.wechat_articles || 0);
+  setTxt("dh-cnt-price", `39 标的 · ${(ovCache.asset_price_rows / 10000).toFixed(1)}万条`);
+  setTxt("dh-cnt-derived", `32 指标表 · ${(ovCache.derived_rows / 10000).toFixed(1)}万条`);
+  setTxt("dh-cnt-calendar", `${(ovCache.macro_calendar_rows / 10000).toFixed(1)} 万条`);
+  setTxt("dh-cnt-sentiment", `${(sentTotal / 10000).toFixed(1)} 万条 + 实时`);
+  setTxt("dh-cnt-reports", `${Number(ovCache.research_reports || 0).toLocaleString()} 篇`);
   getChart("chart-datahub-overview").setOption({
     backgroundColor: "transparent", tooltip: { trigger: "axis" },
     grid: { left: 120, right: 60, top: 10, bottom: 22 },
@@ -1815,7 +2840,7 @@ async function initDataHub() {
       type: "bar", barWidth: 18,
       data: [
         { value: ovCache.research_reports, itemStyle: { color: "#a78bfa" } },
-        { value: ovCache.news_total_scanned + ovCache.tech_total_scanned + ovCache.wechat_articles, itemStyle: { color: "#f59e0b" } },
+        { value: sentTotal, itemStyle: { color: "#f59e0b" } },
         { value: ovCache.macro_calendar_rows, itemStyle: { color: "#10b981" } },
         { value: ovCache.derived_rows, itemStyle: { color: "#22d3ee" } },
         { value: ovCache.asset_price_rows, itemStyle: { color: "#3b82f6" } }
@@ -2018,7 +3043,7 @@ async function loadAssetChart() {
           formatter: p => {
             const m = p.data?.evMeta;
             if (!m) return p.name;
-            return `<b>📍 ${escHtml(m.occur_date)} 宏观超预期事件</b><br/>${escHtml(m.indicator_name)}<br/>预测: ${m.forecast_val ?? "--"} ｜ 实际: <b>${m.fact_val ?? "--"}</b><br/>预期差 Surprise: <b>${Number(m.surprise).toFixed(3)}</b><br/><span style="color:#38bdf8">点击打点回溯当日状态时光机</span>`;
+            return `<b>${escHtml(m.occur_date)} 宏观超预期事件</b><br/>${escHtml(m.indicator_name)}<br/>预测: ${m.forecast_val ?? "--"} ｜ 实际: <b>${m.fact_val ?? "--"}</b><br/>预期差 Surprise: <b>${Number(m.surprise).toFixed(3)}</b><br/><span style="color:#38bdf8">点击打点还原当日历史截面</span>`;
           }
         },
         data: pinPoints,
@@ -2068,9 +3093,10 @@ async function loadCalendar() {
   const d = await fetch(`/api/v1/data/calendar?limit=80${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`).then(r => r.json());
   document.getElementById("cal-total").textContent = `匹配总记录：${d.total.toLocaleString()} 条`;
   document.getElementById("cal-body").innerHTML = (d.items && d.items.length)
-    ? d.items.map(r =>
-        `<tr><td>${r.occur_date}</td><td>${r.occur_time}</td><td>${r.country_code}</td><td>${r.indicator_name}</td><td>${r.former_val ?? "--"}</td><td>${r.forecast_val ?? "--"}</td><td>${r.fact_val ?? "--"}</td><td style="color:${(r.surprise||0)>0?'#10b981':(r.surprise||0)<0?'#ef4444':'#94a3b8'};font-weight:700">${r.surprise!=null?r.surprise.toFixed(3):"--"}</td></tr>`
-      ).join("")
+    ? d.items.map(r => {
+        const sCls = (r.surprise || 0) > 0 ? "ret-pos" : ((r.surprise || 0) < 0 ? "ret-neg" : "ret-flat");
+        return `<tr><td>${r.occur_date}</td><td>${r.occur_time}</td><td>${r.country_code}</td><td>${r.indicator_name}</td><td>${r.former_val ?? "--"}</td><td>${r.forecast_val ?? "--"}</td><td>${r.fact_val ?? "--"}</td><td class="${sCls}">${r.surprise != null ? r.surprise.toFixed(3) : "--"}</td></tr>`;
+      }).join("")
     : `<tr><td colspan="8" style="text-align:center;color:var(--muted)">未找到匹配的宏观事件记录</td></tr>`;
 }
 
@@ -2109,8 +3135,9 @@ async function loadSentiment(page = 1) {
   });
   document.getElementById("sent-body").innerHTML = (res.items && res.items.length) ? res.items.map(f => {
     const bodySnippet = f.content ? f.content.slice(0, 160) + (f.content.length > 160 ? "..." : "") : "";
-    const bodyHtml = bodySnippet ? `<div style="font-size:11.5px;color:#94a3b8;margin-top:3px;line-height:1.45">${highlightKw(bodySnippet, kw)}</div>` : "";
-    return `<tr><td style="white-space:nowrap;cursor:pointer" title="点击打开当日时光机" onclick="openTimeMachine('${escHtml(f.publish_date)}')">🕰 ${escHtml(f.publish_date)}</td><td>${escHtml(f.source || f.author || f.account_name || "--")}</td><td><div>${highlightKw(f.title || f.text || "", kw)}</div>${bodyHtml}</td><td style="color:${f.sentiment_score>0?'#10b981':f.sentiment_score<0?'#ef4444':'#94a3b8'};font-weight:700">${f.sentiment_score}</td></tr>`;
+    const bodyHtml = bodySnippet ? `<div style="font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.45">${highlightKw(bodySnippet, kw)}</div>` : "";
+    const scCls = f.sentiment_score > 0 ? "ret-pos" : (f.sentiment_score < 0 ? "ret-neg" : "ret-flat");
+    return `<tr><td style="white-space:nowrap;cursor:pointer;color:var(--accent);font-weight:600" title="点击还原当日历史截面" onclick="openTimeMachine('${escHtml(f.publish_date)}')">${escHtml(f.publish_date)}</td><td>${escHtml(f.source || f.author || f.account_name || "--")}</td><td><div>${highlightKw(f.title || f.text || "", kw)}</div>${bodyHtml}</td><td class="${scCls}">${f.sentiment_score}</td></tr>`;
   }).join("") : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">未检索到匹配的舆情文本</td></tr>`;
 }
 
@@ -2166,7 +3193,7 @@ async function readReport(id) {
   const matched = REPORT_ASSET_HINTS.filter(h => h.kw.some(k => fullText.includes(k)));
   const relBox = document.getElementById("report-related-assets");
   if (relBox) {
-    relBox.innerHTML = `<button class="btn btn-ghost" style="padding:3px 9px;font-size:11.5px" onclick="closeModal('report-modal');openTimeMachine('${escHtml(d.report_date)}')">🕰 查看 ${escHtml(d.report_date)} 状态时光机</button>` +
+    relBox.innerHTML = `<button class="btn btn-ghost" style="padding:3px 9px;font-size:11.5px" onclick="closeModal('report-modal');openTimeMachine('${escHtml(d.report_date)}')">查看 ${escHtml(d.report_date)} 历史截面还原</button>` +
       (matched.length
         ? `<span class="kpi-sub" style="margin-left:4px">📈 关联资产行情直达：</span>` + matched.map(m =>
             `<button class="btn btn-ghost" style="padding:3px 9px;font-size:11.5px" onclick="jumpToAssetByName('${escHtml(m.name)}')">${escHtml(m.name)} ↗</button>`
@@ -2179,31 +3206,55 @@ async function readReport(id) {
 
 // ==================== TAB 3 LOADER ====================
 let regimeLoaded = false;
-let whatIfSerial=0;
-async function loadRegimeStudio() {
-  if (regimeLoaded) return;
-  regimeLoaded = true;
-  const [hist, diag] = await Promise.all([
-    fetch(modelUrl("/api/v1/regimes/history?limit=15000")).then(r => r.json()),
-    diagCache ? Promise.resolve(diagCache) : fetch("/api/v1/features/diagnostics").then(r => r.json()),
-  ]);
-  const studio=engine==="2x2"?{...diag,...diag.quadrant,backtest:diag.quadrant.curves}:diag;
-  const stateLabels=engine==="2x2"?diag.quadrant.labels:["Risk-On 扩张","震荡轮动","通胀/紧缩","Risk-Off 避险"];
+let whatIfSerial = 0;
+let regimeHistCache = null;
+let customBtResultCache = null;
+let regimeHistoryMode = "prob";
+
+function switchRegimeHistoryTab(mode) {
+  regimeHistoryMode = mode || "prob";
+  const modes = ["prob", "heatmap", "drawdown"];
+  const titles = {
+    prob: "2005–2026 市场状态演变轨迹（点击任意日期可还原当日截面）",
+    heatmap: "2005–2026 月度市场状态热力分布",
+    drawdown: "2005–2026 动态配置 vs 60/40 基准水下回撤对比 (%)",
+  };
+  const titleEl = document.getElementById("regime-history-title");
+  if (titleEl) titleEl.textContent = titles[regimeHistoryMode] || titles.prob;
+  modes.forEach(m => {
+    const pane = document.getElementById(`rh-pane-${m}`);
+    const btn = document.getElementById(`rh-tab-${m}`);
+    if (pane) pane.style.display = m === regimeHistoryMode ? "block" : "none";
+    if (btn) btn.classList.toggle("active", m === regimeHistoryMode);
+  });
+  requestAnimationFrame(() => resizeAllCharts());
+}
+
+function renderRegimeStudioCharts(hist, diag) {
+  if (!hist || !diag) return;
+  const light = isAppleLight();
+  const txtMain = light ? "#1e293b" : "#cbd5e1";
+  const txtAxis = light ? "#64748b" : "#94a3b8";
+  const splitCol = light ? "rgba(15,23,42,0.08)" : "rgba(51,65,85,0.4)";
+  const studio = engine === "2x2" ? { ...diag, ...diag.quadrant, backtest: diag.quadrant.curves } : diag;
+  const stateLabels = engine === "2x2" ? diag.quadrant.labels : ["Risk-On 扩张", "震荡轮动", "通胀/紧缩", "Risk-Off 避险"];
+
   const regProbChart = getChart("chart-regime-prob");
   regProbChart.setOption({
     backgroundColor: "transparent", tooltip: { trigger: "axis" }, dataZoom: [{ type: "inside" }, { type: "slider", height: 22 }],
-    legend: { data: [...stateLabels,"当日最大权重"], textStyle: { color: "#cbd5e1" } },
-    xAxis: { type: "category", data: hist.map(h => h.trade_date), axisLabel: { color: "#94a3b8" } },
-    yAxis: { type: "value", max: 1, axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } },
+    legend: { data: [...stateLabels, "当日最大权重"], textStyle: { color: txtMain, fontSize: 11.5 } },
+    grid: { left: 46, right: 18, top: 34, bottom: 52 },
+    xAxis: { type: "category", data: hist.map(h => h.trade_date), axisLabel: { color: txtAxis } },
+    yAxis: { type: "value", max: 1, axisLabel: { color: txtAxis }, splitLine: { lineStyle: { color: splitCol } } },
     series: [
       { name: stateLabels[0], type: "line", stack: "p", areaStyle: { opacity: 0.78 }, showSymbol: false, data: hist.map(h => h.prob_r0), itemStyle: { color: modelColors()[0] } },
       { name: stateLabels[1], type: "line", stack: "p", areaStyle: { opacity: 0.78 }, showSymbol: false, data: hist.map(h => h.prob_r1), itemStyle: { color: modelColors()[1] } },
       { name: stateLabels[2], type: "line", stack: "p", areaStyle: { opacity: 0.78 }, showSymbol: false, data: hist.map(h => h.prob_r2), itemStyle: { color: modelColors()[2] } },
       { name: stateLabels[3], type: "line", stack: "p", areaStyle: { opacity: 0.78 }, showSymbol: false, data: hist.map(h => h.prob_r3), itemStyle: { color: modelColors()[3] } },
-      { name: "当日最大权重", type: "line", showSymbol: false, z: 5, lineStyle: { color: "#fff", width: 1.5 }, itemStyle: { color: "#fff" },
-        data: hist.map(h => Math.max(h.prob_r0,h.prob_r1,h.prob_r2,h.prob_r3)) },
+      { name: "当日最大权重", type: "line", showSymbol: false, z: 5, lineStyle: { color: light ? "#111827" : "#ffffff", width: 1.4, opacity: 0.85 }, itemStyle: { color: light ? "#111827" : "#ffffff" },
+        data: hist.map(h => Math.max(h.prob_r0, h.prob_r1, h.prob_r2, h.prob_r3)) },
     ]
-  });
+  }, true);
   regProbChart.off("click");
   regProbChart.on("click", p => { if (p && p.name) openTimeMachine(p.name); });
 
@@ -2213,74 +3264,119 @@ async function loadRegimeStudio() {
       backgroundColor: "transparent",
       tooltip: { position: "top", formatter: p => `${hm.months[p.data[0]]} · ${hm.states[p.data[1]]}: ${p.data[2]}%` },
       grid: { left: 10, right: 20, top: 14, bottom: 52, containLabel: true },
-      xAxis: { type: "category", data: hm.months, axisLabel: { color: "#94a3b8", fontSize: 10 } },
-      yAxis: { type: "category", data: hm.states, axisLabel: { color: "#cbd5e1", fontSize: 11 } },
-      visualMap: { min: 0, max: 100, orient: "horizontal", left: "center", bottom: 2, inRange: { color: ["#0b1324", "#1d4ed8", "#f59e0b", "#ef4444"] }, textStyle: { color: "#94a3b8" } },
+      xAxis: { type: "category", data: hm.months, axisLabel: { color: txtAxis, fontSize: 10 } },
+      yAxis: { type: "category", data: hm.states, axisLabel: { color: txtMain, fontSize: 11 } },
+      visualMap: {
+        min: 0, max: 100, orient: "horizontal", left: "center", bottom: 2,
+        inRange: { color: light ? ["#f1f5f9", "#93c5fd", "#2563eb", "#1e3a8a"] : ["#0b1324", "#1d4ed8", "#f59e0b", "#ef4444"] },
+        textStyle: { color: txtAxis }
+      },
       series: [{ type: "heatmap", data: hm.values }]
-    });
+    }, true);
   }
 
   if (studio.markov_forecast) {
     const mf = studio.markov_forecast;
     getChart("chart-markov").setOption({
       backgroundColor: "transparent", tooltip: { trigger: "axis" },
-      legend: { data: ["当前 T+0", "未来 T+5日", "未来 T+20日"], textStyle: { color: "#cbd5e1" } },
-      xAxis: { type: "category", data: mf.labels, axisLabel: { color: "#94a3b8", fontSize: 11 } },
-      yAxis: { type: "value", name: "概率(%)", max: 100, axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } },
+      legend: { data: ["当前 T+0", "未来 T+5日", "未来 T+20日"], textStyle: { color: txtMain, fontSize: 11.5 } },
+      grid: { left: 44, right: 16, top: 34, bottom: 28 },
+      xAxis: { type: "category", data: mf.labels, axisLabel: { color: txtMain, fontSize: 11 } },
+      yAxis: { type: "value", name: "概率(%)", max: 100, nameTextStyle: { color: txtAxis }, axisLabel: { color: txtAxis }, splitLine: { lineStyle: { color: splitCol } } },
       series: [
-        { name: "当前 T+0", type: "bar", data: mf.t0, itemStyle: { color: "#38bdf8", borderRadius: [4,4,0,0] } },
-        { name: "未来 T+5日", type: "bar", data: mf.t5, itemStyle: { color: "#a78bfa", borderRadius: [4,4,0,0] } },
-        { name: "未来 T+20日", type: "bar", data: mf.t20, itemStyle: { color: "#f59e0b", borderRadius: [4,4,0,0] } },
+        { name: "当前 T+0", type: "bar", data: mf.t0, itemStyle: { color: light ? "#1e40af" : "#38bdf8", borderRadius: [4, 4, 0, 0] } },
+        { name: "未来 T+5日", type: "bar", data: mf.t5, itemStyle: { color: light ? "#3b82f6" : "#a78bfa", borderRadius: [4, 4, 0, 0] } },
+        { name: "未来 T+20日", type: "bar", data: mf.t20, itemStyle: { color: light ? "#94a3b8" : "#f59e0b", borderRadius: [4, 4, 0, 0] } },
       ]
-    });
+    }, true);
   }
 
   if (studio.transition_matrix) {
     const tLabels = stateLabels;
     const tData = [];
-    studio.transition_matrix.forEach((row, i) => row.forEach((v, j) => tData.push([j, i, +(v * 100).toFixed(1)])));
+    studio.transition_matrix.forEach((row, i) => row.forEach((v, j) => {
+      const pct = +(v * 100).toFixed(1);
+      const darkTxt = light && pct < 38;
+      tData.push({
+        value: [j, i, pct],
+        label: {
+          color: darkTxt ? "#1e293b" : "#ffffff",
+          textBorderColor: darkTxt ? "transparent" : "rgba(15,23,42,0.45)",
+          textBorderWidth: darkTxt ? 0 : 1.5,
+        }
+      });
+    }));
     getChart("chart-trans-matrix").setOption({
-      backgroundColor: "transparent", tooltip: { position: "top", formatter: p => `${tLabels[p.data[1]]} → ${tLabels[p.data[0]]}: ${p.data[2]}%` },
-      grid: { left: 78, right: 20, top: 20, bottom: 52 },
-      xAxis: { type: "category", data: tLabels, axisLabel: { color: "#cbd5e1", fontSize: 11 } },
-      yAxis: { type: "category", data: tLabels, axisLabel: { color: "#cbd5e1", fontSize: 11 } },
-      visualMap: { min: 0, max: 100, orient: "horizontal", left: "center", bottom: 4, inRange: { color: ["#0f172a", "#1d4ed8", "#10b981"] }, textStyle: { color: "#94a3b8" } },
-      series: [{ type: "heatmap", data: tData, label: { show: true, color: "#fff", textBorderColor: "rgba(15,23,42,0.55)", textBorderWidth: 2, formatter: p => p.data[2] + "%" } }]
-    });
+      backgroundColor: "transparent", tooltip: { position: "top", formatter: p => `${tLabels[p.data.value[1]]} → ${tLabels[p.data.value[0]]}: ${p.data.value[2]}%` },
+      grid: { left: 82, right: 18, top: 14, bottom: 50 },
+      xAxis: { type: "category", data: tLabels, axisLabel: { color: txtMain, fontSize: 10.5 } },
+      yAxis: { type: "category", data: tLabels, axisLabel: { color: txtMain, fontSize: 10.5 } },
+      visualMap: {
+        min: 0, max: 100, orient: "horizontal", left: "center", bottom: 2,
+        inRange: { color: light ? ["#f8fafc", "#bfdbfe", "#2563eb", "#1e3a8a"] : ["#0f172a", "#1d4ed8", "#10b981"] },
+        textStyle: { color: txtAxis }
+      },
+      series: [{
+        type: "heatmap", data: tData,
+        label: { show: true, fontSize: 11, formatter: p => p.data.value[2] + "%" }
+      }]
+    }, true);
   }
 
   if (studio.backtest && studio.backtest.strategy_dd) {
     getChart("chart-underwater-dd").setOption({
       backgroundColor: "transparent", tooltip: { trigger: "axis", valueFormatter: v => v + "%" },
-      legend: { data: ["Regime 动态配置回撤(%)", "60/40 基准回撤(%)"], textStyle: { color: "#cbd5e1" } },
+      legend: { data: ["Regime 动态配置回撤(%)", "60/40 基准回撤(%)"], textStyle: { color: txtMain, fontSize: 11.5 } },
       grid: { left: 50, right: 20, top: 34, bottom: 26 },
-      xAxis: { type: "category", data: studio.backtest.dates, axisLabel: { color: "#94a3b8" } },
-      yAxis: { type: "value", max: 0, axisLabel: { color: "#94a3b8", formatter: "{value}%" }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } },
+      xAxis: { type: "category", data: studio.backtest.dates, axisLabel: { color: txtAxis } },
+      yAxis: { type: "value", max: 0, axisLabel: { color: txtAxis, formatter: "{value}%" }, splitLine: { lineStyle: { color: splitCol } } },
       series: [
-        { name: "Regime 动态配置回撤(%)", type: "line", showSymbol: false, data: studio.backtest.strategy_dd, lineStyle: { color: "#10b981", width: 2 }, areaStyle: { color: "rgba(16,185,129,0.22)" } },
-        { name: "60/40 基准回撤(%)", type: "line", showSymbol: false, data: studio.backtest.benchmark_dd, lineStyle: { color: "#ef4444", width: 1.5, type: "dashed" }, areaStyle: { color: "rgba(239,68,68,0.12)" } }
+        { name: "Regime 动态配置回撤(%)", type: "line", showSymbol: false, data: studio.backtest.strategy_dd, lineStyle: { color: "#059669", width: 2 }, areaStyle: { color: "rgba(5,150,105,0.18)" } },
+        { name: "60/40 基准回撤(%)", type: "line", showSymbol: false, data: studio.backtest.benchmark_dd, lineStyle: { color: "#dc2626", width: 1.5, type: "dashed" }, areaStyle: { color: "rgba(220,38,38,0.10)" } }
       ]
-    });
+    }, true);
   }
+}
+
+async function loadRegimeStudio() {
+  if (regimeLoaded) return;
+  regimeLoaded = true;
+  const [hist, diag] = await Promise.all([
+    fetch(modelUrl("/api/v1/regimes/history?limit=15000")).then(r => r.json()),
+    diagCache ? Promise.resolve(diagCache) : fetch("/api/v1/features/diagnostics").then(r => r.json()),
+  ]);
+  regimeHistCache = hist;
+  diagCache = diag;
+  renderRegimeStudioCharts(hist, diag);
 
   if (diag.model_comparison) {
     document.getElementById("model-comp-body").innerHTML = diag.model_comparison.map((m, idx) =>
-      `<tr${idx===0?' style="background:rgba(16,185,129,.08)"':''}><td><b>${escHtml(m.model)}</b></td><td>${m.oos_ann_return_pct}%</td><td style="color:var(--green);font-weight:700">${m.oos_sharpe}</td><td style="color:var(--red)">${m.full_max_dd_pct ?? m.oos_max_dd_pct}%</td><td>${m.regime_flips}</td><td>${m.avg_holding_days} 天</td><td style="font-size:12px;color:#cbd5e1">${escHtml(["GMM 跨资产画像","跳跃惩罚对照","聚类对照","先验规则配置"][idx] || m.note || "--")}</td></tr>`
+      `<tr${idx === 0 ? ' style="background:rgba(16,185,129,.08)"' : ''}><td><b>${escHtml(m.model)}</b></td><td>${m.oos_ann_return_pct}%</td><td style="color:var(--green);font-weight:700">${m.oos_sharpe}</td><td style="color:var(--red)">${m.full_max_dd_pct ?? m.oos_max_dd_pct}%</td><td>${m.regime_flips}</td><td>${m.avg_holding_days} 天</td><td style="font-size:12px;color:var(--muted)">${escHtml(["GMM 跨资产画像", "跳跃惩罚对照", "聚类对照", "先验规则配置"][idx] || m.note || "--")}</td></tr>`
     ).join("");
   }
-  document.getElementById("regime-profile-body").innerHTML = (engine==="2x2"?diag.quadrant.profiles.map(p=>({label:p.label,pct:p.share_pct,ann_returns:p.ann_return_pct,color:["#10b981","#f59e0b","#ef4444","#3b82f6"][p.id]})):diag.profiles).map(p =>
-    `<tr><td style="color:${p.color};font-weight:700">${p.label}</td><td>${p.pct}%</td><td>${p.ann_returns["沪深300"]}%</td><td>${p.ann_returns["标普500"]}%</td><td>${p.ann_returns["COMEX黄金"]}%</td><td>${p.ann_returns["中债10Y"]}%</td><td>${p.ann_returns["美债10Y"]}%</td></tr>`
+  const fmtRetCell = v => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return `<td class="ret-flat">--</td>`;
+    const cls = n > 0 ? "ret-pos" : (n < 0 ? "ret-neg" : "ret-flat");
+    return `<td class="${cls}">${n > 0 ? "+" : ""}${n.toFixed(1)}%</td>`;
+  };
+  document.getElementById("regime-profile-body").innerHTML = (engine === "2x2" ? diag.quadrant.profiles.map(p => ({ label: p.label, pct: p.share_pct, ann_returns: p.ann_return_pct, color: ["#059669", "#d97706", "#dc2626", "#2563eb"][p.id] })) : diag.profiles).map(p =>
+    `<tr><td><span style="color:${p.color};font-weight:700">${p.label}</span></td><td>${p.pct}%</td>${fmtRetCell(p.ann_returns["沪深300"])}${fmtRetCell(p.ann_returns["标普500"])}${fmtRetCell(p.ann_returns["COMEX黄金"])}${fmtRetCell(p.ann_returns["中债10Y"])}${fmtRetCell(p.ann_returns["美债10Y"])}</tr>`
   ).join("");
   document.getElementById("regime-event-body").innerHTML = diag.event_verification.map(e =>
     `<tr><td>${e.event}</td><td>${e.period}</td><td>${e.expected}</td><td><b>${e.detected_regime}</b></td><td>${e.risk_off_or_tight_pct}%</td></tr>`
   ).join("");
-  document.getElementById("gmm-controls").style.display=engine==="gmm"?"grid":"none";
-  document.getElementById("quad-controls").hidden=engine!=="2x2";
-  if(engine==="2x2"){const last=diag.quadrant.latest;
-    document.getElementById("growth-axis").value=last.growth;
-    document.getElementById("inflation-axis").value=last.inflation;}
+  document.getElementById("gmm-controls").style.display = engine === "gmm" ? "grid" : "none";
+  document.getElementById("quad-controls").hidden = engine !== "2x2";
+  if (engine === "2x2") {
+    const last = diag.quadrant.latest;
+    document.getElementById("growth-axis").value = last.growth;
+    document.getElementById("inflation-axis").value = last.inflation;
+  }
+  setBlackSwanActive("reset");
   runWhatIf();
   applyBtPreset("default");
+  switchRegimeHistoryTab(regimeHistoryMode);
 }
 
 const BLACK_SWAN_PRESETS = {
@@ -2315,9 +3411,22 @@ const BLACK_SWAN_PRESETS = {
 };
 let activeBlackSwan = null;
 
+function setBlackSwanActive(key) {
+  if (!key || key === "reset") activeBlackSwan = null;
+  document.querySelectorAll("#bs-preset-strip .preset-chip").forEach(btn => {
+    btn.classList.toggle("is-selected", !!key && btn.dataset.bs === key);
+  });
+}
+
+function setBtPresetActive(key) {
+  document.querySelectorAll("#bt-preset-strip .preset-chip").forEach(btn => {
+    btn.classList.toggle("is-selected", !!key && btn.dataset.btPreset === key);
+  });
+}
+
 function applyBlackSwan(key) {
   if (key === "reset") {
-    activeBlackSwan = null;
+    setBlackSwanActive("reset");
     const anchor = diagCache?.quadrant?.simulator?.anchor;
     if (anchor) {
       document.getElementById("growth-axis").value = Number(anchor.growth).toFixed(2);
@@ -2333,6 +3442,7 @@ function applyBlackSwan(key) {
   const preset = BLACK_SWAN_PRESETS[key];
   if (!preset) return;
   activeBlackSwan = preset;
+  setBlackSwanActive(key);
   document.getElementById("growth-axis").value = preset.quad.growth;
   document.getElementById("inflation-axis").value = preset.quad.inflation;
   document.getElementById("sl-spxvol").value = preset.gmm.spxVol;
@@ -2343,7 +3453,8 @@ function applyBlackSwan(key) {
 }
 
 async function runWhatIf() {
-  const serial=++whatIfSerial;
+  const serial = ++whatIfSerial;
+  const light = isAppleLight();
   const spxVol = parseFloat(document.getElementById("sl-spxvol").value);
   const hsRet = parseFloat(document.getElementById("sl-hsret").value);
   const us10y = parseFloat(document.getElementById("sl-us10y").value);
@@ -2357,13 +3468,13 @@ async function runWhatIf() {
   const d = await fetch("/api/v1/regimes/simulate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model:engine, overrides: engine==="2x2"?{growth:gVal,inflation:iVal}:{ spx_vol20: spxVol, hs300_ret20: hsRet, us10y_chg20: us10y, gold_mom20: gold } })
+    body: JSON.stringify({ model: engine, overrides: engine === "2x2" ? { growth: gVal, inflation: iVal } : { spx_vol20: spxVol, hs300_ret20: hsRet, us10y_chg20: us10y, gold_mom20: gold } })
   }).then(r => r.json());
-  if(serial!==whatIfSerial)return;
-  if(!d.probabilities){document.getElementById("whatif-result").textContent="输入超出模型范围";return;}
-  const probsStr = Object.entries(d.probabilities).map(([k, v]) => `${k}: <b>${v}%</b>`).join(" · ");
+  if (serial !== whatIfSerial) return;
+  if (!d.probabilities) { document.getElementById("whatif-result").textContent = "输入超出模型范围"; return; }
+  const probsStr = Object.entries(d.probabilities).map(([k, v]) => `${k} <b>${v}%</b>`).join(" · ");
   const hystNote = (engine === "2x2" && (Math.abs(gVal) < 0.5 || Math.abs(iVal) < 0.5))
-    ? `<div style="margin-top:6px;font-size:11.5px;color:#fbbf24">⚡ 轴级滞回防抖生效：输入落在 (-0.5, +0.5) 缓冲带内时沿用基准方向，需突破 ±0.5 才触发象限切换。</div>`
+    ? `<div style="margin-top:6px;font-size:11.5px;color:${light ? '#b45309' : '#fbbf24'}">滞回防抖生效：输入落在 (-0.5, +0.5) 缓冲带内时沿用原象限方向，需突破 ±0.5 才触发切换。</div>`
     : "";
   let stressHtml = "";
   if (activeBlackSwan) {
@@ -2373,32 +3484,32 @@ async function runWhatIf() {
     const bmPnl = Object.entries(bmWeights).reduce((acc, [k, w]) => acc + (w / 100) * (sh[k] || 0), 0);
     const dynPnl = Object.entries(alloc).reduce((acc, [k, w]) => acc + (w / 100) * (sh[k] || 0), 0);
     const diff = dynPnl - bmPnl;
-    stressHtml = `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);font-size:12px;line-height:1.6">
-      <div style="color:#fca5a5;font-weight:700">黑天鹅压力测算 · ${escHtml(activeBlackSwan.title)}</div>
-      <div style="color:#cbd5e1">${escHtml(activeBlackSwan.desc)}</div>
-      <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:12px">
-        <span>60/40 静态基准损益：<b style="color:${bmPnl>=0?'#10b981':'#ef4444'}">${bmPnl>=0?'+':''}${bmPnl.toFixed(2)}%</b></span>
-        <span>推演避险配置损益：<b style="color:${dynPnl>=0?'#10b981':'#ef4444'}">${dynPnl>=0?'+':''}${dynPnl.toFixed(2)}%</b></span>
-        <span>相对基准减损/增厚：<b style="color:${diff>=0?'#10b981':'#f59e0b'}">${diff>=0?'+':''}${diff.toFixed(2)}%</b></span>
+    stressHtml = `<div class="whatif-stress-box">
+      <div class="whatif-stress-title">极端情景测算 · ${escHtml(activeBlackSwan.title)}</div>
+      <div class="whatif-stress-desc">${escHtml(activeBlackSwan.desc)}</div>
+      <div class="whatif-stress-metrics">
+        <span>60/40 静态基准：<b style="color:${bmPnl >= 0 ? '#059669' : '#dc2626'}">${bmPnl >= 0 ? '+' : ''}${bmPnl.toFixed(2)}%</b></span>
+        <span>推演避险配置：<b style="color:${dynPnl >= 0 ? '#059669' : '#dc2626'}">${dynPnl >= 0 ? '+' : ''}${dynPnl.toFixed(2)}%</b></span>
+        <span>相对基准减损/增厚：<b style="color:${diff >= 0 ? '#059669' : '#d97706'}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)}%</b></span>
       </div>
     </div>`;
   }
   document.getElementById("whatif-result").innerHTML = `
-    <div>推演主状态：<span style="color:var(--accent);font-weight:800;font-size:16px">${d.predicted_regime_label}</span></div>
-    <div style="margin-top:6px;font-size:12.5px">${engine==="2x2"?"四象限证据权重":"四状态后验概率"}：${probsStr}</div>
+    <div>推演主状态：<span style="color:${light ? '#1e40af' : 'var(--accent)'};font-weight:800;font-size:16px">${d.predicted_regime_label}</span></div>
+    <div style="margin-top:5px;font-size:12.5px;color:var(--muted)">${engine === "2x2" ? "四象限证据权重" : "四状态后验概率"}：${probsStr}</div>
     ${hystNote}
     ${stressHtml}
   `;
   getChart("chart-whatif-alloc").setOption({
     backgroundColor: "transparent", tooltip: { trigger: "item", formatter: "{b}: {c}%" },
-    title: { text: "动态推荐资产配置权重", left: "center", textStyle: { color: "#cbd5e1", fontSize: 13 } },
+    title: { text: "推演推荐资产配置权重", left: "center", top: 4, textStyle: { color: light ? "#1e293b" : "#cbd5e1", fontSize: 12.5, fontWeight: 600 } },
     series: [{
-      type: "pie", radius: ["44%", "74%"], center: ["50%", "56%"],
-      itemStyle: { borderRadius: 6, borderColor: "#0b1324", borderWidth: 2 },
-      label: { color: "#e2e8f0", formatter: "{b}\n{c}%", fontSize: 11 },
+      type: "pie", radius: ["44%", "72%"], center: ["50%", "57%"],
+      itemStyle: { borderRadius: 6, borderColor: light ? "#ffffff" : "#0b1324", borderWidth: 2 },
+      label: { color: light ? "#334155" : "#e2e8f0", formatter: "{b}\n{c}%", fontSize: 11 },
       data: Object.entries(d.recommended_allocation_pct).map(([name, value]) => ({ name, value }))
     }]
-  });
+  }, true);
 }
 
 // ==================== CUSTOM ALLOCATION BACKTEST SANDBOX ====================
@@ -2406,6 +3517,7 @@ const BT_ASSETS_LIST = ["沪深300", "标普500", "COMEX黄金", "中债10Y", "�
 let btCurrentWeights = null;
 
 async function applyBtPreset(presetKey) {
+  setBtPresetActive(presetKey);
   const bps = parseFloat(document.getElementById("bt-bps-slider")?.value || "10");
   const d = await fetch("/api/v1/regimes/backtest-custom", {
     method: "POST",
@@ -2418,7 +3530,7 @@ async function applyBtPreset(presetKey) {
     tbody.innerHTML = d.state_labels.map((lbl, k) => {
       const row = d.applied_weights_pct[String(k)] || {};
       const inputs = BT_ASSETS_LIST.map((a, j) =>
-        `<td><input type="number" min="0" max="100" step="5" class="bt-weight-input" id="btw-${k}-${j}" value="${row[a] ?? 0}" onchange="runCustomBacktest()" /></td>`
+        `<td><input type="number" min="0" max="100" step="5" class="bt-weight-input" id="btw-${k}-${j}" value="${row[a] ?? 0}" onchange="setBtPresetActive(null);runCustomBacktest()" /></td>`
       ).join("");
       return `<tr><td style="font-weight:700;color:${modelColors()[k]}">${escHtml(lbl)}</td>${inputs}</tr>`;
     }).join("");
@@ -2450,36 +3562,56 @@ async function runCustomBacktest() {
 }
 
 function renderCustomBacktestResult(d) {
+  if (!d || !d.strategy_metrics) return;
+  customBtResultCache = d;
+  const light = isAppleLight();
+  const txtMain = light ? "#1e293b" : "#cbd5e1";
+  const txtAxis = light ? "#64748b" : "#94a3b8";
+  const splitCol = light ? "rgba(15,23,42,0.08)" : "rgba(51,65,85,0.4)";
   const sm = d.strategy_metrics, bm = d.benchmark_metrics;
   const osm = d.oos_strategy_metrics, obm = d.oos_benchmark_metrics;
   const box = document.getElementById("bt-metrics-summary");
   if (box) {
     box.innerHTML = `
-      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
-        <span><b>全样本 (05–26) 净收益/波动：</b><b style="color:var(--green)">${sm.sharpe}</b> (基准 ${bm.sharpe})</span>
-        <span><b>年化收益：</b><b>${sm.ann_return_pct}%</b> vs ${bm.ann_return_pct}%</span>
+      <div class="bt-kpi-strip">
+        <div class="bt-kpi-cell">
+          <span class="bt-kpi-k">全样本收益/波动</span>
+          <span class="bt-kpi-v" style="color:#059669">${sm.sharpe}</span>
+          <span class="bt-kpi-sub">基准 ${bm.sharpe}</span>
+        </div>
+        <div class="bt-kpi-cell">
+          <span class="bt-kpi-k">全样本年化收益</span>
+          <span class="bt-kpi-v">${sm.ann_return_pct}%</span>
+          <span class="bt-kpi-sub">基准 ${bm.ann_return_pct}%</span>
+        </div>
+        <div class="bt-kpi-cell">
+          <span class="bt-kpi-k">全样本最大回撤</span>
+          <span class="bt-kpi-v" style="color:#dc2626">${sm.max_drawdown_pct}%</span>
+          <span class="bt-kpi-sub">基准 ${bm.max_drawdown_pct}%</span>
+        </div>
+        <div class="bt-kpi-cell">
+          <span class="bt-kpi-k">样本外 (22–26)</span>
+          <span class="bt-kpi-v" style="color:${light ? '#1e40af' : '#38bdf8'}">${osm.sharpe}</span>
+          <span class="bt-kpi-sub">基准 ${obm.sharpe}</span>
+        </div>
       </div>
-      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:3px">
-        <span><b>全样本最大回撤：</b><b style="color:var(--red)">${sm.max_drawdown_pct}%</b> (基准 ${bm.max_drawdown_pct}%)</span>
-        <span><b>样本外 OOS (22–26) 收益/波动：</b><b style="color:var(--accent)">${osm.sharpe}</b> (基准 ${obm.sharpe})</span>
-      </div>
-      <div class="kpi-sub" style="margin-top:4px">单边交易成本 <b>${d.tc_bps} bps</b> · 年化双边换手 <b>${d.annual_turnover}×/年</b> · 严格以 t-1 收盘状态定 t 日仓位</div>
+      <div class="bt-foot-note">口径：单边交易成本 ${d.tc_bps} bps · 年化双边换手 ${d.annual_turnover}×/年 · 严格以 t-1 收盘状态定 t 日仓位</div>
     `;
   }
   getChart("chart-custom-bt")?.setOption({
     backgroundColor: "transparent",
     tooltip: { trigger: "axis" },
-    legend: { data: [`自定义策略净值 (扣${d.tc_bps}bps)`, "60/40 静态基准", "策略回撤(%)"], textStyle: { color: "#cbd5e1", fontSize: 11 } },
-    grid: { left: 48, right: 46, top: 32, bottom: 26 },
-    xAxis: { type: "category", data: d.dates, axisLabel: { color: "#94a3b8", fontSize: 10.5 } },
+    legend: { data: [`自定义策略净值 (扣${d.tc_bps}bps)`, "60/40 静态基准", "策略回撤(%)"], textStyle: { color: txtMain, fontSize: 11 } },
+    grid: { left: 48, right: 46, top: 34, bottom: 26 },
+    xAxis: { type: "category", data: d.dates, axisLabel: { color: txtAxis, fontSize: 10.5 } },
     yAxis: [
-      { type: "value", name: "净值", axisLabel: { color: "#94a3b8", fontSize: 10.5 }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } },
-      { type: "value", name: "回撤%", max: 0, min: -45, axisLabel: { color: "#ef4444", fontSize: 10 }, splitLine: { show: false } }
+      { type: "value", name: "净值", nameTextStyle: { color: txtAxis }, axisLabel: { color: txtAxis, fontSize: 10.5 }, splitLine: { lineStyle: { color: splitCol } } },
+      { type: "value", name: "回撤%", nameTextStyle: { color: "#dc2626" }, max: 0, min: -45, axisLabel: { color: "#dc2626", fontSize: 10 }, splitLine: { show: false } }
     ],
     series: [
-      { name: `自定义策略净值 (扣${d.tc_bps}bps)`, type: "line", showSymbol: false, data: d.strategy_nav, lineStyle: { width: 2.3, color: "#10b981" } },
+      { name: `自定义策略净值 (扣${d.tc_bps}bps)`, type: "line", showSymbol: false, data: d.strategy_nav, lineStyle: { width: 2.3, color: light ? "#1e40af" : "#10b981" } },
       { name: "60/40 静态基准", type: "line", showSymbol: false, data: d.benchmark_nav, lineStyle: { width: 1.5, type: "dashed", color: "#94a3b8" } },
-      { name: "策略回撤(%)", type: "line", yAxisIndex: 1, showSymbol: false, data: d.strategy_dd, lineStyle: { width: 1.2, color: "#ef4444" }, areaStyle: { color: "rgba(239,68,68,0.12)" } }
+      { name: "策略回撤(%)", type: "line", yAxisIndex: 1, showSymbol: false, data: d.strategy_dd, lineStyle: { width: 1.1, color: "#dc2626" }, areaStyle: { color: "rgba(220,38,38,0.10)" } }
     ]
   }, true);
 }
@@ -2502,15 +3634,16 @@ async function loadFeatureLab() {
     <div class="card kpi-card"><h3>测试期聚类轮廓系数</h3><div class="kpi-val" style="color:var(--purple)">${v.silhouette_test}</div><div class="kpi-sub">训练期轮廓系数 ${v.silhouette_train}</div></div>
   `;
   const top15 = reg.slice(0, 15).reverse();
+  const fLight = isAppleLight();
   const impChart = getChart("chart-importance");
   impChart.setOption({
-    backgroundColor: "transparent", tooltip: { trigger: "axis" }, grid: { left: 10, right: 44, top: 10, bottom: 26, containLabel: true },
-    xAxis: { type: "value", axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } },
-    yAxis: { type: "category", data: top15.map(f => f.feature_name), axisLabel: { color: "#cbd5e1", fontSize: 11 } },
+    backgroundColor: "transparent", tooltip: { trigger: "axis" }, grid: { left: 10, right: 46, top: 8, bottom: 24, containLabel: true },
+    xAxis: { type: "value", axisLabel: { color: fLight ? "#64748b" : "#94a3b8", fontSize: 10.5 }, splitLine: { lineStyle: { color: fLight ? "rgba(15,23,42,0.07)" : "rgba(51,65,85,0.4)" } } },
+    yAxis: { type: "category", data: top15.map(f => f.feature_name), axisLabel: { color: fLight ? "#1e293b" : "#cbd5e1", fontSize: 11 } },
     series: [{
-      type: "bar", barWidth: 14, data: top15.map(f => ({ value: +(f.importance_score*100).toFixed(2), feature_code: f.feature_code })),
-      itemStyle: { borderRadius: [0,5,5,0], color: new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:"#2563eb"},{offset:1,color:"#22d3ee"}]) },
-      label: { show: true, position: "right", color: "#94a3b8", fontSize: 10, formatter: "{c}%" }
+      type: "bar", barWidth: 13, data: top15.map(f => ({ value: +(f.importance_score*100).toFixed(2), feature_code: f.feature_code })),
+      itemStyle: { borderRadius: [0,4,4,0], color: fLight ? "#1e40af" : new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:"#2563eb"},{offset:1,color:"#22d3ee"}]) },
+      label: { show: true, position: "right", color: fLight ? "#475569" : "#94a3b8", fontSize: 10.5, formatter: "{c}%" }
     }]
   });
   impChart.off("click");
@@ -2532,6 +3665,186 @@ async function loadFeatureLab() {
   syncFeatureCorrForModel(diag);
   renderFeatureRegistryTable();
   if (featRegistryCache.length) loadFeatureSeries(featRegistryCache[0].feature_code);
+  loadMultimodalAblation(diag);
+}
+
+async function loadMultimodalAblation(diag) {
+  let mm = diag && diag.multimodal_ablation;
+  if (!mm) {
+    mm = await fetch("/api/v1/features/multimodal-ablation").then(r => r.ok ? r.json() : null).catch(() => null);
+  }
+  if (!mm) return;
+  ablationDataCache = mm;
+  renderMultimodalAblation();
+}
+
+function switchAblationWindow(mode) {
+  ablationWindowMode = mode === "rich" ? "rich" : "full";
+  document.getElementById("abl-btn-full")?.classList.toggle("active", ablationWindowMode === "full");
+  document.getElementById("abl-btn-rich")?.classList.toggle("active", ablationWindowMode === "rich");
+  renderMultimodalAblation();
+}
+
+function renderMultimodalAblation() {
+  const mm = ablationDataCache;
+  if (!mm) return;
+  const light = isAppleLight();
+  const txtMain = light ? "#1d1d1f" : "#e2e8f0";
+  const txtSub = light ? "#515154" : "#94a3b8";
+  const splitCol = light ? "rgba(0,0,0,0.07)" : "rgba(51,65,85,0.4)";
+
+  const ladder = ablationWindowMode === "rich" ? (mm.ablation_rich_overlap || []) : (mm.ablation_full_oos || []);
+  const shortNames = {
+    EARLY_LR: "拼宽表单模型(LR)",
+    EARLY_GBDT: "拼宽表单模型(GBDT)",
+    M1_PRICE: "M1 仅价格基线",
+    M1_M2_DERIV: "+M2 高低频衍生",
+    M1_M3_CAL: "+M3 宏观日历",
+    QUANT_M1_M3: "M1-M3 纯量化组合",
+    M4_OLD_1D: "+旧1D标题词频",
+    M4_NEW_6D: "+M4 六维结构化舆情",
+    M1_M5_FULL: "+M5 全五模态融合",
+  };
+
+  getChart("chart-ablation-ladder")?.setOption({
+    backgroundColor: "transparent",
+    tooltip: { trigger: "axis" },
+    legend: { data: ["样本外 AUC", "扣10bps配置夏普", "Top-25% 预警 Lift(×)"], textStyle: { color: txtMain, fontSize: 11 } },
+    grid: { left: 44, right: 44, top: 34, bottom: 44 },
+    xAxis: {
+      type: "category",
+      data: ladder.map(r => shortNames[r.code] || r.title),
+      axisLabel: { color: txtSub, fontSize: 10, interval: 0, rotate: 16 }
+    },
+    yAxis: [
+      { type: "value", name: "AUC / 夏普", min: 0.15, axisLabel: { color: txtSub, fontSize: 10 }, splitLine: { lineStyle: { color: splitCol } } },
+      { type: "value", name: "Lift(×)", min: 0.9, axisLabel: { color: "#f59e0b", fontSize: 10 }, splitLine: { show: false } }
+    ],
+    series: [
+      {
+        name: "样本外 AUC", type: "bar", barMaxWidth: 20,
+        data: ladder.map(r => ({
+          value: r.oos_auc,
+          itemStyle: {
+            color: r.code.startsWith("EARLY") ? "#94a3b8" : (r.code === "M4_OLD_1D" ? "#64748b" : "#3b82f6"),
+            borderRadius: [4, 4, 0, 0]
+          }
+        }))
+      },
+      {
+        name: "扣10bps配置夏普", type: "bar", barMaxWidth: 20,
+        data: ladder.map(r => ({
+          value: r.net_sharpe_10bps,
+          itemStyle: {
+            color: (r.code === "M4_NEW_6D" || r.code === "M1_M5_FULL") ? "#10b981" : "#22d3ee",
+            borderRadius: [4, 4, 0, 0]
+          }
+        }))
+      },
+      {
+        name: "Top-25% 预警 Lift(×)", type: "line", yAxisIndex: 1, symbolSize: 7,
+        lineStyle: { width: 2.4, color: "#f59e0b" }, itemStyle: { color: "#f59e0b" },
+        data: ladder.map(r => r.top25_lift)
+      }
+    ]
+  }, true);
+
+  // 5x5 Inter-Modality Orthogonality Heatmap
+  const ortho = mm.modality_orthogonality || { labels: [], matrix: [] };
+  const heatPts = [];
+  (ortho.matrix || []).forEach((row, i) => {
+    row.forEach((val, j) => heatPts.push([j, i, Number(val).toFixed(2)]));
+  });
+  getChart("chart-modality-ortho")?.setOption({
+    backgroundColor: "transparent",
+    tooltip: { formatter: p => `${ortho.labels[p.data[1]]} × ${ortho.labels[p.data[0]]}<br/>预测相关系数 r = <b>${p.data[2]}</b>` },
+    grid: { left: 82, right: 16, top: 14, bottom: 42 },
+    xAxis: { type: "category", data: ortho.labels, axisLabel: { color: txtSub, fontSize: 10.5, rotate: 14 } },
+    yAxis: { type: "category", data: ortho.labels, axisLabel: { color: txtSub, fontSize: 10.5 } },
+    visualMap: {
+      min: -0.3, max: 1.0, show: false,
+      inRange: { color: light ? ["#dbeafe", "#f8fafc", "#fde68a", "#3b82f6"] : ["#1e3a8a", "#0f172a", "#0284c7", "#10b981"] }
+    },
+    series: [{
+      type: "heatmap", data: heatPts,
+      label: { show: true, color: txtMain, fontSize: 11, fontWeight: 600 },
+      itemStyle: { borderColor: light ? "#ffffff" : "#0b1324", borderWidth: 2, borderRadius: 4 }
+    }]
+  }, true);
+
+  // Ladder Table
+  const lTbody = document.getElementById("ablation-ladder-tbody");
+  if (lTbody) {
+    lTbody.innerHTML = ladder.map(r => {
+      const hi = r.code === "M4_NEW_6D" || r.code === "M1_M5_FULL";
+      const bad = r.code.startsWith("EARLY");
+      const tagCls = bad ? "tag-CRITICAL" : (hi ? "tag-SUCCESS" : "tag-INFO");
+      return `<tr style="${hi ? 'font-weight:600;' : ''}">
+        <td>${escHtml(r.title)}</td>
+        <td><span class="tag ${tagCls}">${escHtml(r.architecture)}</span></td>
+        <td style="color:${bad ? '#ef4444' : (hi ? '#10b981' : txtMain)};font-weight:700">${r.oos_auc.toFixed(4)}</td>
+        <td>${r.top25_precision_pct.toFixed(1)}%</td>
+        <td><b>${r.top25_lift.toFixed(2)}×</b></td>
+        <td style="color:#10b981;font-weight:700">+${r.net_ann_return_pct.toFixed(2)}%</td>
+        <td><b>${r.net_sharpe_10bps.toFixed(3)}</b></td>
+        <td>${r.max_drawdown_pct.toFixed(2)}%</td>
+      </tr>`;
+    }).join("");
+  }
+
+  // Dataset Utility Table
+  const uTbody = document.getElementById("modality-utility-tbody");
+  if (uTbody) {
+    uTbody.innerHTML = (mm.dataset_utility || []).map(m => `<tr>
+      <td><span class="tag tag-INFO">${escHtml(m.id)}</span></td>
+      <td><b>${escHtml(m.dataset)}</b><br/><span class="kpi-sub">${escHtml(m.rows)}</span></td>
+      <td style="white-space:nowrap">${escHtml(m.span)}</td>
+      <td><b>${escHtml(m.role)}</b></td>
+      <td>${escHtml(m.specialist_model)}</td>
+      <td style="max-width:340px;line-height:1.45">${escHtml(m.unique_value)}</td>
+      <td><b>${m.latest_stress_prob_pct}%</b></td>
+    </tr>`).join("");
+  }
+
+  // 6D Investor-Facing Sentiment & Fund-Flow Pulse Cards (Clean business wording, zero engineering jargon)
+  const dimMeta = {
+    text_macro_polarity: { label: "宏观风险情绪", desc: "宏观叙事与政策讨论的净风险偏好方向", invert: false, hi: 0.08, lo: -0.08, posLbl: "偏暖", negLbl: "偏冷" },
+    text_tail_panic_z: { label: "市场尾部恐慌", desc: "极端下跌、赎回与信用压力相对 90 日基线偏离 (σ)", invert: true, hi: 1.0, lo: -0.5, posLbl: "恐慌升温", negLbl: "情绪平稳" },
+    text_policy_stimulus: { label: "政策松紧语调", desc: "货币降准降息与财政托底相对紧缩信号的净倾向", invert: false, hi: 0.08, lo: -0.08, posLbl: "偏向宽松", negLbl: "偏向收紧" },
+    text_disagreement_z: { label: "多空观点分歧", desc: "单日全市场文本观点离散度相对历史均值偏离 (σ)", invert: true, hi: 1.0, lo: -0.5, posLbl: "分歧加剧", negLbl: "共识收敛" },
+    text_corp_breadth_z: { label: "企业增减持广度", desc: "上市公司回购增持与业绩预增相对减持预亏的净扩散 (σ)", invert: false, hi: 0.5, lo: -0.5, posLbl: "微观偏强", negLbl: "微观承压" },
+    text_inst_flow_and_tech: { label: "全球股债资金流", desc: "跨境股票基金申赎相对债券避险流入的净倾斜 (σ)", invert: false, hi: 0.5, lo: -0.5, posLbl: "风险流入", negLbl: "避险回流" },
+  };
+  const tCards = document.getElementById("text-dim-cards");
+  if (tCards) {
+    tCards.innerHTML = (mm.text_dimensions || []).map(d => {
+      const cfg = dimMeta[d.code] || { label: d.name, desc: "", invert: false, hi: 0.5, lo: -0.5, posLbl: "偏高", negLbl: "偏低" };
+      const v = Number(d.latest_value || 0);
+      let status = "中性", tagCls = "tag-INFO", numCol = txtMain;
+      if (v >= cfg.hi) {
+        status = cfg.posLbl;
+        tagCls = cfg.invert ? "tag-WARNING" : "tag-SUCCESS";
+        numCol = cfg.invert ? "#d97706" : "#059669";
+      } else if (v <= cfg.lo) {
+        status = cfg.negLbl;
+        tagCls = cfg.invert ? "tag-SUCCESS" : "tag-WARNING";
+        numCol = cfg.invert ? "#059669" : "#dc2626";
+      }
+      const unit = d.code.endsWith("_z") || d.code === "text_inst_flow_and_tech" ? "σ" : "";
+      return `
+        <div class="text-dim-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <span style="font-size:12.5px;font-weight:700;color:${txtMain}">${escHtml(cfg.label)}</span>
+            <span class="tag ${tagCls}">${status}</span>
+          </div>
+          <div class="dim-val-row">
+            <span class="dim-num" style="color:${numCol}">${v >= 0 ? "+" : ""}${v.toFixed(2)}${unit}</span>
+          </div>
+          <div class="kpi-sub" style="font-size:11.5px;line-height:1.45">${escHtml(cfg.desc)}</div>
+        </div>
+      `;
+    }).join("");
+  }
 }
 
 function syncFeatureCorrForModel(diag) {
@@ -2625,6 +3938,20 @@ function renderCorrHeatmap() {
 }
 
 // ==================== TAB 5 LOADER ====================
+function switchAlertsConfigTab(mode) {
+  const isFeishu = mode !== "rules";
+  const pF = document.getElementById("ac-pane-feishu");
+  const pR = document.getElementById("ac-pane-rules");
+  if (pF) pF.style.display = isFeishu ? "block" : "none";
+  if (pR) pR.style.display = isFeishu ? "none" : "block";
+  document.getElementById("ac-tab-feishu")?.classList.toggle("active", isFeishu);
+  document.getElementById("ac-tab-rules")?.classList.toggle("active", !isFeishu);
+  const titleEl = document.getElementById("alerts-config-title");
+  if (titleEl) titleEl.textContent = isFeishu ? "飞书群机器人预警触达与推送回执" : "可配置 JSON 智能预警规则管理";
+  const fBadge = document.getElementById("feishu-mode-badge");
+  if (fBadge) fBadge.style.display = isFeishu ? "inline-flex" : "none";
+}
+
 async function loadAlertsTab() {
   const [rules, diag] = await Promise.all([
     fetch(modelUrl("/api/v1/alerts/rules")).then(r => r.json()),
@@ -2669,7 +3996,7 @@ async function loadAlertsTab() {
   }
   if (diag.alert_backtest) {
     document.getElementById("alert-backtest-body").innerHTML = diag.alert_backtest.filter(b=>engine==="gmm"||b.rule_code!=="R_REGIME_RISK_OFF").map(b =>
-      `<tr><td>${b.rule_name}</td><td>${b.triggers}</td><td style="color:var(--green);font-weight:700">${b.drawdown_hit_rate_pct}% · 基准 ${((b.base_rate??0)*100).toFixed(1)}% · lift ${b.lift??"—"}</td><td style="color:var(--red)">${b.avg_fwd_20d_dd_pct}%</td><td>${b.avg_fwd_20d_ret_pct}%</td></tr>`
+      `<tr><td>${b.rule_name}</td><td>${b.triggers}</td><td class="ret-pos">${b.drawdown_hit_rate_pct}% · 基准 ${((b.base_rate??0)*100).toFixed(1)}% · lift ${b.lift??"—"}</td><td class="ret-neg">${b.avg_fwd_20d_dd_pct}%</td><td>${b.avg_fwd_20d_ret_pct}%</td></tr>`
     ).join("");
     getChart("chart-alert-hitrate").setOption({
       backgroundColor: "transparent", tooltip: { trigger: "axis" }, grid: { left: 145, right: 35, top: 12, bottom: 24 },
@@ -2679,7 +4006,7 @@ async function loadAlertsTab() {
     });
   }
   document.getElementById("rules-body").innerHTML = rules.map(r =>
-    `<tr><td><code>${r.rule_code}</code></td><td>${r.rule_name}</td><td><span class="tag tag-${r.severity}">${r.severity}</span></td><td><code>${JSON.stringify(r.condition_json)}</code></td><td><button class="btn btn-ghost" style="padding:2px 7px;font-size:11px;color:#fca5a5" onclick="deleteRule('${r.rule_code}')">软删</button></td></tr>`
+    `<tr><td><code>${r.rule_code}</code></td><td>${r.rule_name}</td><td><span class="tag tag-${r.severity}">${r.severity}</span></td><td><code>${JSON.stringify(r.condition_json)}</code></td><td><button type="button" class="danger-ghost-btn" onclick="deleteRule('${r.rule_code}')">软删</button></td></tr>`
   ).join("");
   refreshAlertEventsWorkbench();
   loadFeishuNotifyPanel();
@@ -2710,7 +4037,7 @@ function renderAlertEventsWorkbench() {
           ? `<span class="kpi-sub">✓ 已办结</span>`
           : `<button class="btn btn-ghost" style="padding:2px 9px;font-size:11px" onclick="ackAlertEvent(${ev.id})">✓ 确认处置 (Ack)</button>`;
         return `<tr>
-          <td style="white-space:nowrap;cursor:pointer" title="点击打开 ${escHtml(ev.trade_date)} 状态时光机" onclick="openTimeMachine('${escHtml(ev.trade_date)}')"><b style="color:var(--accent)">🕰 ${escHtml(ev.trade_date)}</b></td>
+          <td style="white-space:nowrap;cursor:pointer" title="点击还原 ${escHtml(ev.trade_date)} 历史截面" onclick="openTimeMachine('${escHtml(ev.trade_date)}')"><b style="color:var(--accent)">${escHtml(ev.trade_date)}</b></td>
           <td><span class="tag tag-${escHtml(ev.severity)}">${escHtml(ev.severity)}</span></td>
           <td><code>${escHtml(ev.rule_code)}</code></td>
           <td>${escHtml(ev.title)}</td>
@@ -2732,14 +4059,30 @@ async function ackAlertEvent(eventId) {
 }
 
 async function loadFeishuNotifyPanel() {
+  const setUnauthView = () => {
+    const fBadge = document.getElementById("feishu-mode-badge");
+    if (fBadge) {
+      fBadge.textContent = "管理员配置";
+      fBadge.className = "tag tag-INFO";
+    }
+    const hint = document.getElementById("feishu-hint");
+    if (hint) {
+      hint.textContent = "飞书机器人 Webhook 属于敏感通道配置，需使用管理员账号 (admin) 登录后查看或添加。";
+    }
+    document.getElementById("recipients-body").innerHTML = `<tr><td colspan="4" style="color:var(--muted);text-align:center">安全保护：请先点击右上角「登录」以 admin 身份登录后配置飞书机器人 Webhook</td></tr>`;
+    document.getElementById("dispatches-body").innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center">管理员登录后可查看飞书推送回执与审计日志</td></tr>`;
+  };
+  if (!token) {
+    setUnauthView();
+    return;
+  }
   try {
     const [rRec, rLogs] = await Promise.all([
       fetch("/api/v1/alerts/recipients", { headers: authHeaders() }),
       fetch("/api/v1/alerts/dispatches?limit=25", { headers: authHeaders() }),
     ]);
     if (rRec.status === 401 || rRec.status === 403 || rLogs.status === 401 || rLogs.status === 403) {
-      document.getElementById("recipients-body").innerHTML = `<tr><td colspan="4" style="color:var(--muted);text-align:center">安全保护：请先点击右上角「角色登录 (JWT)」以 admin 身份登录后配置飞书机器人 Webhook</td></tr>`;
-      document.getElementById("dispatches-body").innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center">管理员登录后可查看飞书推送回执与审计日志</td></tr>`;
+      setUnauthView();
       return;
     }
     const [recRes, logs] = await Promise.all([rRec.json(), rLogs.json()]);
@@ -2757,7 +4100,7 @@ async function loadFeishuNotifyPanel() {
     }
     const items = recRes.items || [];
     document.getElementById("recipients-body").innerHTML = items.length
-      ? items.map(r => `<tr><td><b>${escHtml(r.name)}</b></td><td><code>${escHtml(r.feishu_webhook_masked)}</code>${r.signed ? ` <span class="tag tag-SUCCESS">已签名</span>` : ""}</td><td><span class="tag tag-${r.min_severity}">${r.min_severity}</span></td><td style="display:flex;gap:5px"><button class="btn btn-ghost" style="padding:2px 8px;font-size:11px" onclick="sendTestFeishuAlert(${r.id})">测发</button><button class="btn btn-ghost" style="padding:2px 8px;font-size:11px;color:#fca5a5" onclick="deleteFeishuTarget(${r.id})">删除</button></td></tr>`).join("")
+      ? items.map(r => `<tr><td><b>${escHtml(r.name)}</b></td><td><code>${escHtml(r.feishu_webhook_masked)}</code>${r.signed ? ` <span class="tag tag-SUCCESS">已签名</span>` : ""}</td><td><span class="tag tag-${r.min_severity}">${r.min_severity}</span></td><td style="display:flex;gap:5px"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:11px" onclick="sendTestFeishuAlert(${r.id})">测发</button><button type="button" class="danger-ghost-btn" onclick="deleteFeishuTarget(${r.id})">删除</button></td></tr>`).join("")
       : `<tr><td colspan="4" style="color:var(--muted);text-align:center">暂无飞书机器人目标，请在上方填入群组名称与飞书机器人 Webhook URL</td></tr>`;
     document.getElementById("dispatches-body").innerHTML = (logs && logs.length)
       ? logs.map(l => {
@@ -2909,6 +4252,31 @@ async function simulateTick() {
 
 // ==================== TAB 6 LOADER ====================
 let govLoaded = false;
+let dqItemsCache = [];
+
+function renderDqAuditTable() {
+  const tbody = document.getElementById("dq-body");
+  if (!tbody) return;
+  const kw = (document.getElementById("dq-filter-input")?.value || "").trim().toLowerCase();
+  const onlyQ = Boolean(document.getElementById("dq-only-quarantine")?.checked);
+  const rows = dqItemsCache.filter(i => {
+    if (onlyQ && !(i.quarantined_rows > 0)) return false;
+    if (kw) {
+      const hay = `${i.dataset_category || ""} ${i.source_file || ""}`.toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  });
+  tbody.innerHTML = rows.length
+    ? rows.map(i => {
+        const qCell = i.quarantined_rows > 0
+          ? `<button type="button" class="danger-ghost-btn" onclick="inspectQuarantine('${i.source_file.replace(/'/g, "\\'")}')">${i.quarantined_rows} 行 ↗</button>`
+          : `<span class="kpi-sub">0</span>`;
+        return `<tr><td>${escHtml(i.dataset_category)}</td><td>${escHtml(i.source_file)}</td><td>${i.input_rows.toLocaleString()}</td><td>${i.accepted_rows.toLocaleString()}</td><td>${qCell}</td><td>${i.completeness_pct}%</td><td><code>${i.source_sha256.slice(0, 12)}</code></td><td>${escHtml(i.repair_suggestion.join(" "))}</td></tr>`;
+      }).join("")
+    : `<tr><td colspan="8" style="text-align:center;color:var(--muted)">无匹配的审计文件记录</td></tr>`;
+}
+
 async function loadGovernance() {
   if (govLoaded) return;
   govLoaded = true;
@@ -2917,8 +4285,15 @@ async function loadGovernance() {
     fetch("/api/v1/data/quality").then(r => r.json()),
     fetch("/api/v1/system/services").then(r => r.json()),
   ]);
-  const svcCards = svcs.services.map(s =>
-    `<div class="slider-card"><div style="font-weight:700">${escHtml(s.name)} <span class="tag tag-${s.status==='UP'?'SUCCESS':'INFO'}" style="float:right">${escHtml(s.status)}</span></div><div class="kpi-sub">Port :${s.port} · ${escHtml(s.protocol)}</div></div>`
+  const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  const s = dq.summary || {};
+  setTxt("gov-kpi-comp", `${s.overall_completeness_pct ?? "--"}%`);
+  setTxt("gov-kpi-acc", s.total_accepted_rows != null ? `${(s.total_accepted_rows / 10000).toFixed(1)} 万条` : "--");
+  setTxt("gov-kpi-files", `${(dq.items || []).length} 份`);
+  setTxt("gov-kpi-quar", `${s.total_quarantined_rows ?? 0} 行`);
+
+  const svcCards = svcs.services.map(sv =>
+    `<div class="slider-card"><div style="font-weight:700">${escHtml(sv.name)} <span class="tag tag-${sv.status==='UP'?'SUCCESS':'INFO'}" style="float:right">${escHtml(sv.status)}</span></div><div class="kpi-sub">Port :${sv.port} · ${escHtml(sv.protocol)}</div></div>`
   ).join("");
   const cacheMode = (svcs.cache && svcs.cache.backend) ? svcs.cache.backend : "L1_LOCAL";
   const mwComps = (svcs.middleware && svcs.middleware.components) ? svcs.middleware.components : [];
@@ -2933,7 +4308,7 @@ async function loadGovernance() {
   // Interactive ECharts Data Lineage Topology Graph (compact, zero-overlap layout)
   const layerX = { RAW: 120, ODS: 260, DWD: 380, DWS: 640, ADS: 900, API: 1140 };
   const layerColor = { RAW: "#475569", DWD: "#2563eb", DWS: "#7c3aed", ADS: "#10b981", API: "#d97706" };
-  const shortLabel = (s) => s.length > 12 ? s.slice(0, 11) + "…" : s;
+  const shortLabel = (str) => str.length > 12 ? str.slice(0, 11) + "…" : str;
   const nodesMap = new Map();
   const layerCounts = {};
   lin.forEach(e => {
@@ -2959,13 +4334,9 @@ async function loadGovernance() {
     }]
   });
 
-  document.getElementById("dq-summary-badge").textContent = dq.summary.denominator_note || "";
-  document.getElementById("dq-body").innerHTML = dq.items.map(i => {
-    const qCell = i.quarantined_rows > 0
-      ? `<button class="btn btn-ghost" style="padding:2px 8px;font-size:11.5px;border-color:#ef4444;color:#fca5a5" onclick="inspectQuarantine('${i.source_file.replace(/'/g,"\\'")}')">${i.quarantined_rows} 行 ↗</button>`
-      : "0";
-    return `<tr><td>${i.dataset_category}</td><td>${i.source_file}</td><td>${i.input_rows.toLocaleString()}</td><td>${i.accepted_rows.toLocaleString()}</td><td>${qCell}</td><td>${i.completeness_pct}%</td><td><code>${i.source_sha256.slice(0,12)}</code></td><td>${i.repair_suggestion.join(" ")}</td></tr>`;
-  }).join("");
+  document.getElementById("dq-summary-badge").textContent = s.denominator_note || "";
+  dqItemsCache = dq.items || [];
+  renderDqAuditTable();
 }
 
 async function inspectQuarantine(sourceFile) {
@@ -3404,10 +4775,136 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+function initCustomRoundedSelects() {
+  const menu = document.createElement("div");
+  menu.className = "rsel-floating-menu";
+  menu.setAttribute("role", "listbox");
+  document.body.appendChild(menu);
+
+  let activeBtn = null;
+  let activeSel = null;
+
+  const closeMenu = () => {
+    if (!menu.classList.contains("is-open")) return;
+    menu.classList.remove("is-open");
+    if (activeBtn) {
+      activeBtn.classList.remove("is-open");
+      activeBtn.setAttribute("aria-expanded", "false");
+    }
+    activeBtn = null;
+    activeSel = null;
+  };
+
+  const valDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+
+  document.querySelectorAll("select").forEach(sel => {
+    if (sel.id === "engine-mode" || sel.dataset.rselInit) return;
+    sel.dataset.rselInit = "1";
+    const inlineWidth = sel.style.width;
+    sel.classList.add("rsel-native-hidden");
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rsel-btn";
+    btn.setAttribute("aria-haspopup", "listbox");
+    btn.setAttribute("aria-expanded", "false");
+    if (inlineWidth) btn.style.width = inlineWidth;
+    btn.innerHTML = `<span class="rsel-btn-text">--</span><svg class="rsel-caret" width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    sel.insertAdjacentElement("afterend", btn);
+
+    const txtEl = btn.querySelector(".rsel-btn-text");
+    const syncText = () => {
+      const opt = sel.options[sel.selectedIndex] || sel.options[0];
+      txtEl.textContent = opt ? opt.textContent : "--";
+    };
+    syncText();
+
+    if (valDesc && valDesc.set && valDesc.get) {
+      Object.defineProperty(sel, "value", {
+        configurable: true,
+        get() { return valDesc.get.call(this); },
+        set(v) { valDesc.set.call(this, v); syncText(); }
+      });
+    }
+    sel.addEventListener("change", syncText);
+    new MutationObserver(syncText).observe(sel, { childList: true, subtree: true, characterData: true });
+
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (activeBtn === btn && menu.classList.contains("is-open")) {
+        closeMenu();
+        return;
+      }
+      closeMenu();
+      const opts = [...sel.options];
+      if (!opts.length) return;
+      activeBtn = btn;
+      activeSel = sel;
+      btn.classList.add("is-open");
+      btn.setAttribute("aria-expanded", "true");
+
+      menu.innerHTML = opts.map((o, idx) => {
+        const isAct = idx === sel.selectedIndex || (sel.selectedIndex < 0 && idx === 0);
+        return `<button type="button" role="option" class="rsel-opt${isAct ? " is-active" : ""}" data-idx="${idx}"><span class="rsel-opt-lbl">${escHtml(o.textContent)}</span><span class="rsel-opt-chk">✓</span></button>`;
+      }).join("");
+
+      menu.classList.add("is-open");
+      const rect = btn.getBoundingClientRect();
+      menu.style.minWidth = Math.max(150, Math.round(rect.width)) + "px";
+      const mRect = menu.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const topPos = (spaceBelow < mRect.height && rect.top > mRect.height + 12)
+        ? Math.max(8, rect.top - mRect.height - 6)
+        : Math.min(window.innerHeight - mRect.height - 8, rect.bottom + 6);
+      const leftPos = Math.max(8, Math.min(rect.left, window.innerWidth - mRect.width - 8));
+      menu.style.top = Math.round(topPos) + "px";
+      menu.style.left = Math.round(leftPos) + "px";
+
+      const actEl = menu.querySelector(".rsel-opt.is-active");
+      if (actEl) { try { actEl.scrollIntoView({ block: "nearest" }); } catch (_) {} }
+    });
+  });
+
+  menu.addEventListener("click", (e) => {
+    const optBtn = e.target.closest(".rsel-opt");
+    if (!optBtn || !activeSel) return;
+    e.stopPropagation();
+    const idx = Number(optBtn.dataset.idx);
+    const chosen = activeSel.options[idx];
+    if (chosen) {
+      activeSel.selectedIndex = idx;
+      if (valDesc && valDesc.set) valDesc.set.call(activeSel, chosen.value);
+      activeSel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    closeMenu();
+  });
+
+  document.addEventListener("click", (e) => {
+    if (menu.classList.contains("is-open") && !menu.contains(e.target) && (!activeBtn || !activeBtn.contains(e.target))) {
+      closeMenu();
+    }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+  window.addEventListener("scroll", (e) => { if (e.target !== menu) closeMenu(); }, true);
+  window.addEventListener("resize", closeMenu);
+  window.addEventListener("blur", closeMenu);
+}
+
+initCustomRoundedSelects();
 initDragDrop();
 connectWS();
 loadCockpit();
 initAshareLive();
+new MutationObserver(() => {
+  if (allocationAdviceCache) renderExecutiveDeck(allocationAdviceCache);
+  if (ablationDataCache) renderMultimodalAblation();
+  if (regimeLoaded) {
+    if (regimeHistCache && diagCache) renderRegimeStudioCharts(regimeHistCache, diagCache);
+    if (customBtResultCache) renderCustomBacktestResult(customBtResultCache);
+    runWhatIf();
+  }
+}).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 try {
   const savedTab = sessionStorage.getItem("active_workspace_tab");
   if (savedTab && savedTab !== "cockpit") activateTab(savedTab);

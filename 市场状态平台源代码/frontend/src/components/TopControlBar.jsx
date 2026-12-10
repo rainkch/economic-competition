@@ -1,4 +1,21 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+
+const MODEL_OPTIONS = [
+  {
+    value: "2x2",
+    label: "2×2 增长×通胀",
+    tag: "宏观锚",
+    dot: "#10b981",
+    desc: "发布日对齐中美四象限 · 低换手战略配置",
+  },
+  {
+    value: "gmm",
+    label: "跨资产因果 GMM",
+    tag: "快风控",
+    dot: "#0071e3",
+    desc: "22维多资产统计聚类 · 尾部波动灵敏避险",
+  },
+];
 
 export default function TopControlBar({
   activeView,
@@ -21,6 +38,23 @@ export default function TopControlBar({
   const isLight = theme === "light";
   const roleKey = permInfo?.effective_role || "viewer";
   const wsOnline = wsStatus === "CONNECTED";
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const currentModelOpt = MODEL_OPTIONS.find((m) => m.value === model) || MODEL_OPTIONS[0];
+
+  useEffect(() => {
+    if (!modelMenuOpen) return;
+    const closeOnEscOrBlur = (e) => {
+      if (!e || e.type === "blur" || e.key === "Escape") {
+        setModelMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", closeOnEscOrBlur);
+    window.addEventListener("blur", closeOnEscOrBlur);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscOrBlur);
+      window.removeEventListener("blur", closeOnEscOrBlur);
+    };
+  }, [modelMenuOpen]);
 
   // Unified neutral pill control style (30px height) for clean visual rhythm
   const pillCtrlStyle = {
@@ -151,35 +185,175 @@ export default function TopControlBar({
 
       {/* Right Zone: Cohesive Equal-Height Action Bar (Zero duplicate buttons) */}
       <div className="top-bar-right">
-        <select
-          aria-label="切换状态识别模型"
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          style={{
-            ...pillCtrlStyle,
-            fontWeight: 600,
-            padding: "0 10px",
-          }}
-        >
-          <option value="2x2">2×2 增长×通胀</option>
-          <option value="gmm">跨资产因果 GMM</option>
-        </select>
+        <div className="model-dd-wrap">
+          <button
+            type="button"
+            aria-label="切换状态识别模型"
+            aria-haspopup="listbox"
+            aria-expanded={modelMenuOpen}
+            onClick={() => setModelMenuOpen((v) => !v)}
+            style={{
+              ...pillCtrlStyle,
+              fontWeight: 600,
+              padding: "0 11px",
+              gap: 6,
+              borderColor: modelMenuOpen
+                ? isLight
+                  ? "#0071e3"
+                  : "#38bdf8"
+                : isLight
+                ? "rgba(0,0,0,0.10)"
+                : "#293548",
+              boxShadow: modelMenuOpen
+                ? isLight
+                  ? "0 0 0 3px rgba(0,113,227,0.15)"
+                  : "0 0 0 3px rgba(56,189,248,0.18)"
+                : "none",
+              background: modelMenuOpen
+                ? isLight
+                  ? "#ffffff"
+                  : "#1b2840"
+                : pillCtrlStyle.background,
+            }}
+          >
+            <span
+              style={{
+                width: 6.5,
+                height: 6.5,
+                borderRadius: "50%",
+                background: currentModelOpt.dot,
+                flexShrink: 0,
+              }}
+            />
+            <span>{currentModelOpt.label}</span>
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 12 12"
+              fill="none"
+              style={{
+                opacity: 0.65,
+                transform: modelMenuOpen ? "rotate(180deg)" : "rotate(0deg)",
+                transition: "transform 0.18s ease",
+                flexShrink: 0,
+              }}
+            >
+              <path
+                d="M2.5 4.5L6 8L9.5 4.5"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+
+          {modelMenuOpen && (
+            <>
+              <div className="model-dd-backdrop" onClick={() => setModelMenuOpen(false)} />
+              <div
+                className="model-dd-menu"
+                role="listbox"
+                aria-label="市场状态识别模型列表"
+                style={{
+                  background: isLight ? "rgba(255,255,255,0.96)" : "rgba(15,23,42,0.96)",
+                  border: `1px solid ${isLight ? "rgba(0,0,0,0.09)" : "rgba(56,189,248,0.28)"}`,
+                  boxShadow: isLight
+                    ? "0 16px 40px rgba(0,0,0,0.14), 0 2px 8px rgba(0,0,0,0.05)"
+                    : "0 18px 44px rgba(0,0,0,0.55)",
+                }}
+              >
+                {MODEL_OPTIONS.map((opt) => {
+                  const active = opt.value === model;
+                  const accentCol = isLight ? "#0071e3" : "#38bdf8";
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      className={`model-dd-opt ${isLight ? "model-dd-opt--light" : "model-dd-opt--dark"}${active ? " is-active" : ""}`}
+                      onClick={() => {
+                        setModelMenuOpen(false);
+                        if (opt.value !== model) setModel(opt.value);
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <span
+                            style={{
+                              width: 6.5,
+                              height: 6.5,
+                              borderRadius: "50%",
+                              background: opt.dot,
+                              flexShrink: 0,
+                            }}
+                          />
+                          <span
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: 650,
+                              color: active ? accentCol : isLight ? "#1d1d1f" : "#f8fafc",
+                            }}
+                          >
+                            {opt.label}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 10.5,
+                              padding: "1px 6px",
+                              borderRadius: 999,
+                              background: isLight ? "rgba(0,0,0,0.055)" : "rgba(148,163,184,0.16)",
+                              color: isLight ? "#6e6e73" : "#cbd5e1",
+                              fontWeight: 600,
+                            }}
+                          >
+                            {opt.tag}
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 11,
+                            color: isLight ? "#6e6e73" : "#94a3b8",
+                            marginTop: 3,
+                            paddingLeft: 12.5,
+                            lineHeight: 1.35,
+                          }}
+                        >
+                          {opt.desc}
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          color: accentCol,
+                          fontWeight: 700,
+                          fontSize: 13,
+                          opacity: active ? 1 : 0,
+                          marginTop: 1,
+                          flexShrink: 0,
+                        }}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
 
         <button
           type="button"
           onClick={() => onOpenTimeMachine(regime?.trade_date)}
-          title={`历史状态时光机 · 样本期末 ${regime?.trade_date || "--"}（点击回溯 2005–2026 任意交易日切面）`}
+          title={`历史截面还原 · 样本期末 ${regime?.trade_date || "--"}（点击回溯 2005–2026 任意交易日五类数据切面）`}
           style={pillCtrlStyle}
         >
-          <span>🕰</span>
-          <span className="hide-narrow-xl" style={{ color: isLight ? "#6e6e73" : "#94a3b8" }}>
-            时光机
-          </span>
-          {regime?.regime_label && (
-            <b style={{ color: regime.meta?.color || (isLight ? "#0071e3" : "#38bdf8"), fontWeight: 700 }}>
-              {regime.regime_label}
-            </b>
-          )}
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style={{ opacity: 0.72, flexShrink: 0 }}>
+            <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M8 4.8V8L10.3 9.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span>历史截面还原</span>
         </button>
 
         <button
@@ -188,7 +362,11 @@ export default function TopControlBar({
           title="打开市场状态投研晨报（富排版预览 · 支持打印 / 导出 PDF）"
           style={pillCtrlStyle}
         >
-          <span>📄 晨报</span>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style={{ opacity: 0.72, flexShrink: 0 }}>
+            <path d="M4 2.5h5.5L12.5 5.5v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+            <path d="M5.5 8h5M5.5 10.6h3.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          </svg>
+          <span>投研晨报</span>
         </button>
 
         <button
@@ -197,7 +375,11 @@ export default function TopControlBar({
           title="全局搜索资产、22维特征、衍生表与历史危机锚点 (Ctrl+K)"
           style={pillCtrlStyle}
         >
-          <span>🔍 快搜</span>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style={{ opacity: 0.72, flexShrink: 0 }}>
+            <circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M11 11l2.8 2.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+          <span>检索</span>
           <kbd
             className="hide-narrow-xl"
             style={{
@@ -205,7 +387,7 @@ export default function TopControlBar({
               padding: "1px 5px",
               borderRadius: 4,
               background: isLight ? "rgba(0,0,0,0.06)" : "#1e293b",
-              color: isLight ? "#6e6e73" : "#94a3b8",
+              color: isLight ? "#64748b" : "#94a3b8",
               fontFamily: "ui-monospace, monospace",
             }}
           >
@@ -225,7 +407,16 @@ export default function TopControlBar({
             justifyContent: "center",
           }}
         >
-          {isLight ? "🌙" : "☀️"}
+          {isLight ? (
+            <svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none">
+              <path d="M12.6 9.8A5.2 5.2 0 1 1 6.2 3.4a4.2 4.2 0 0 0 6.4 6.4Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+            </svg>
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <circle cx="8" cy="8" r="2.8" stroke="currentColor" strokeWidth="1.4" />
+              <path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M12.2 3.8l-1.1 1.1M4.9 11.1l-1.1 1.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+            </svg>
+          )}
         </button>
 
         {authUser ? (

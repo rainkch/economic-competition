@@ -188,3 +188,77 @@ def detect_topics(text: str) -> List[str]:
         return ["综合宏观"]
     found = [topic for topic, kws in TOPIC_KEYWORDS.items() if any(kw in text for kw in kws)]
     return found if found else ["综合宏观"]
+
+
+# Multi-dimensional structured financial text regex patterns (Chinese & English domain filtering)
+MACRO_FILTER_ZH_RE = re.compile(
+    r"央行|美联储|降息|降准|加息|国债|利率|通胀|CPI|PMI|GDP|非农|汇率|人民币|美元|A股|沪指|标普|纳指|港股|外资|北向|ETF|流动性|关税|政策|财政|专项债|房地产|金价|原油"
+)
+TAIL_PANIC_ZH_RE = re.compile(
+    r"暴跌|大跌|重挫|跳水|闪崩|熔断|恐慌|抛售|流出|赎回|违约|爆仓|衰退|危机|恶化|跌停|下调|警告|制裁|冲击|承压|破位|新低"
+)
+RISK_ON_ZH_RE = re.compile(
+    r"大涨|暴涨|突破|反弹|回暖|走强|新高|复苏|流入|净买入|超预期|景气|提振|利好|上调|回升|企稳|扩张"
+)
+POLICY_DOVE_ZH_RE = re.compile(
+    r"降准|降息|宽松|释放流动性|专项债|特别国债|刺激|托底|稳增长|增持|回购|平准|救市|减税|补贴"
+)
+POLICY_HAWK_ZH_RE = re.compile(r"加息|缩表|紧缩|鹰派|控通胀|去杠杆|监管收紧|处罚|立案")
+CORP_POS_ZH_RE = re.compile(r"回购|增持|预增|扭亏|中标|分红|获批|满产|大单|净利增长")
+CORP_NEG_ZH_RE = re.compile(r"减持|预亏|亏损|违约|质押|立案|警示函|退市|下修|裁员|逾期")
+
+TECH_DOMAIN_EN_RE = re.compile(
+    r"\bai\b|\bllm\b|gpu|nvidia|chip|compute|capex|market|stock|fed|rate|inflation|recession|tariff|economy|growth|valuation|bubble|crash|rally|earnings|cloud|agent|openai|anthropic"
+)
+
+
+def extract_structured_text_dimensions(texts: pd.Series, lang: str = "zh") -> pd.DataFrame:
+    """Extract multi-dimensional structured financial sentiment factors from raw text batches.
+
+    Dimensions returned per document:
+      - is_domain_macro: 1.0 if macro/market/AI-industry relevant (filters out trivia/movie reviews), else 0.0
+      - polarity_score: domain-weighted net risk-appetite polarity in [-1, 1]
+      - panic_hits: asymmetric tail-panic & credit-stress keyword count (capped at 4)
+      - policy_net: monetary/fiscal easing minus tightening tone in [-1, 1]
+      - corp_breadth: micro corporate buyback/upgrade (+1) vs reduction/default (-1) signal
+    """
+    s = texts.fillna("").astype(str)
+    if lang == "en":
+        s_low = s.str.lower()
+        is_dom = s_low.str.contains(TECH_DOMAIN_EN_RE, regex=True).to_numpy(dtype=np.float64)
+        pos = s_low.str.count(r"breakthrough|growth|strong|bull|rally|surge|beat|accelerate|boom|optimis|record|demand|efficient|scaling").to_numpy(dtype=np.float64)
+        neg = s_low.str.count(r"crash|bubble|drop|plunge|risk|attack|vulnerability|recession|layoff|slowdown|tariff|fear|overhyped|bear|selloff|warning").to_numpy(dtype=np.float64)
+        pol = np.where(is_dom > 0, (pos - 1.2 * neg) / (pos + neg + 1.0), 0.0)
+        return pd.DataFrame(
+            {
+                "is_domain_macro": is_dom,
+                "polarity_score": np.round(pol, 4),
+                "panic_hits": np.minimum(neg * is_dom, 4.0),
+                "policy_net": np.zeros(len(s), dtype=np.float64),
+                "corp_breadth": np.zeros(len(s), dtype=np.float64),
+            },
+            index=texts.index,
+        )
+
+    is_macro = s.str.contains(MACRO_FILTER_ZH_RE, regex=True).to_numpy(dtype=np.float64)
+    p_cnt = s.str.count(TAIL_PANIC_ZH_RE).to_numpy(dtype=np.float64)
+    o_cnt = s.str.count(RISK_ON_ZH_RE).to_numpy(dtype=np.float64)
+    dv_cnt = np.minimum(s.str.count(POLICY_DOVE_ZH_RE).to_numpy(dtype=np.float64), 3.0)
+    hk_cnt = np.minimum(s.str.count(POLICY_HAWK_ZH_RE).to_numpy(dtype=np.float64), 3.0)
+    cp_cnt = s.str.count(CORP_POS_ZH_RE).to_numpy(dtype=np.float64)
+    cn_cnt = s.str.count(CORP_NEG_ZH_RE).to_numpy(dtype=np.float64)
+
+    pol_score = (o_cnt + 0.6 * cp_cnt - 1.2 * p_cnt - 0.6 * cn_cnt) / (1.0 + o_cnt + p_cnt + cp_cnt + cn_cnt)
+    policy_net = (dv_cnt - hk_cnt) / (dv_cnt + hk_cnt + 1.0)
+    corp_net = np.sign(cp_cnt - cn_cnt)
+    return pd.DataFrame(
+        {
+            "is_domain_macro": is_macro,
+            "polarity_score": np.round(pol_score, 4),
+            "panic_hits": np.minimum(p_cnt, 4.0),
+            "policy_net": np.round(policy_net, 4),
+            "corp_breadth": corp_net,
+        },
+        index=texts.index,
+    )
+

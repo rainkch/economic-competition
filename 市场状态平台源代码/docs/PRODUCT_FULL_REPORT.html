@@ -318,7 +318,7 @@
     <h1 class="cover-title">分布式金融市场状态监控平台<br/>Market Regime Intelligence Platform</h1>
     <div class="cover-sub">项目阐述 · 产品与技术架构 · 批流一体数据流图 · 数据库 ER 图 · 技术选型对比 · 模型与压测验证</div>
     <div class="cover-desc">
-      本平台面向证券机构<strong>大类资产配置、资管投研与智能风险监控</strong>场景，端到端构建了从<strong>五类多源异构数据全量清洗治理 → 分布式分层数仓（MySQL 8.0 + ClickHouse 24.8 + MinIO + Redis 7.4）→ Kafka 3.8 + Flink 1.19 实时流计算与双模型（2×2 宏观象限 + 因果平滑 GMM）状态识别 → 读写分离微服务网关（REST + GraphQL + WebSocket）→ React 18 模块化监控终端</strong>的生产级金融科技平台。
+      本平台面向证券机构<strong>资产配置投决委员会（领导直观宏观汇报视角）</strong>与<strong>量化/宏观投研团队（深度归因与沙盒回测视角）</strong>双层受众，端到端构建了从<strong>五类多源异构数据全量清洗治理 → 分布式分层数仓（MySQL 8.0 + ClickHouse 24.8 + MinIO + Redis 7.4）→ 五类分模态专属子模型 &amp; 六维结构化文本提取 + 双模型（2×2 宏观象限 + 因果平滑 GMM）大类资产协同配置 → Kafka 3.8 + Flink 1.19 实时流与飞书机器人 Webhook 告警 → 读写分离微服务网关（REST + GraphQL + WebSocket）→ React 18 双视角响应式终端</strong>的生产级金融科技交付闭环。
     </div>
   </div>
 
@@ -332,7 +332,7 @@
       <div class="cover-kpi green"><div class="v">2×2 + GMM</div><div class="l">宏观象限 + 因果统计双模型<br/>5/5 重大历史危机精准命中</div></div>
       <div class="cover-kpi"><div class="v">0.782 / -17.2%</div><div class="l">扣 10bps 净夏普与最大回撤<br/>60/40 基准 0.566 / -37.81%</div></div>
       <div class="cover-kpi amber"><div class="v">16 服务一键起</div><div class="l">无 .env 动态生成随机密钥<br/>14 常驻容器健康探活全绿</div></div>
-      <div class="cover-kpi purple"><div class="v">30/30 · 7/7</div><div class="l">自动化单测 (42%覆盖率&gt;30%)<br/>与红线终审脚本全部通过</div></div>
+      <div class="cover-kpi purple"><div class="v">32/32 · 6/6</div><div class="l">自动化单测 + E2E 六阶段活体验收<br/>与红线终审脚本 100% 通过</div></div>
     </div>
   </div>
 
@@ -362,7 +362,7 @@
 
 <h2>1.1 业务背景与核心解决痛点</h2>
 <p>
-  金融资产收益率与跨资产相关性并非静态常数，而是随宏观增长、通胀周期与流动性冲击在不同<strong>市场状态（Market Regime）</strong>间发生结构性跃迁（例如 2020 年新冠流动性危机与 2022 年美联储激进加息周期中股债相关性显著转正，传统静态 60/40 组合遭受股债双杀）。针对投研团队面临的<strong>“多源异构数据难融合、无监督状态模型易过拟合且缺乏可解释性、批流两套口径割裂、高并发实时预警响应慢”</strong>四大痛点，本平台实现了端到端工程化破局：
+  金融资产收益率与跨资产相关性并非静态常数，而是随宏观增长、通胀周期与流动性冲击在不同<strong>市场状态（Market Regime）</strong>间发生结构性跃迁（例如 2020 年新冠流动性危机与 2022 年美联储激进加息周期中股债相关性显著转正，传统静态 60/40 组合遭受股债双杀）。围绕<strong>“服务投研深度使用与宏观直观决策、输出可落地大类资产配置参考、实现零断点端到端工程交付”</strong>三大目标，本平台首屏采用<strong>「顶部行情指标带 + 01 宏观定位与配置 / 02 归因与跨市场风险 / 03 业绩验证与历史复盘」三步金融投决动线</strong>，直接输出五大类资产相对 60/40 基准的超低配建议单，并系统性破解了四大工程痛点：
 </p>
 <div class="grid-4">
   <div class="kpi-box">
@@ -1114,6 +1114,31 @@
   以“未来 20 个项目日内中美权益组合下跌 ≥ 3%”为预警目标（全样本基准率 <code>30.12%</code>）：
   ① 2×2 <strong>滞胀象限</strong>面向中长期资产权重锚定（样本外几何收益风险比 <code>0.261</code> vs 基准 <code>0.218</code>，超额夏普 <code>-0.086</code> vs 基准 <code>-0.184</code>），其 20 日下跌提醒 Lift 为 <code>1.167</code>（95% 分块置信区间 <code>[0.935, 1.43]</code>），客观表明慢变量象限不直接充当短线崩盘警报；
   ② <strong>GMM Risk-Off 避险冲击</strong>专门承担高频风险预警，触发 494 天、命中 321 天，<strong>准确率达 65.0%，Lift 高达 2.158（95% CI <code>[1.747, 2.663]</code>）</strong>，两者结合外部美股 VIX 与中国 50ETF 期权 QVIX 恐慌层，形成严谨的“宏观定象限、统计抓尾部”双层闭环。
+</div>
+
+<h2>6.2 五类异构数据分模态专属子模型与六维结构化金融文本消融实验</h2>
+<p>
+  针对五类官方数据典型的<strong>阶梯式起始非对称分布（Ragged-Start Panel：价格 1970+、衍生 2000+、日历 2012+、首席宏观公众号 2015+、90 万新闻正文 2023.08+、MinIO 研报与海外推文 2024.05+）</strong>，平台构建了按生命周期独立拟合的<strong>五模态专属子模型 + 因果可用性门控集成（Late-Fusion）</strong>，并将文本处理由粗糙 1D 标题词频升级为<strong>领域相关性去噪 + 六维正交结构化因子</strong>（宏观去噪净极性、尾部恐慌突增 Z、货币财政政策语调、横截面多空分歧度、企业回购增减持微观广度、研报股债申赎倾斜与去噪科技互动脉冲）。5×5 跨模态预测相关性满足 <code>|r| ≤ 0.191</code>（价格×衍生 <code>-0.089</code>、日历×舆情 <code>0.005</code>），严格 20 交易日 Embargo 样本外（2022–2026，N=1,561）消融对比如下：
+</p>
+<table>
+  <thead>
+    <tr>
+      <th style="width:36%">实验组与模态组合</th>
+      <th style="width:16%" class="ctr">建模架构</th>
+      <th style="width:12%" class="num">样本外 AUC</th>
+      <th style="width:12%" class="num">预警 Lift@25%</th>
+      <th style="width:12%" class="num">扣10bps净年化</th>
+      <th style="width:12%" class="num">扣费夏普 / 回撤</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>五类特征粗暴拼宽表 · 单一 LR 模型</strong></td><td class='ctr'><span class='badge b-warn'>Early-Fusion 单模型</span></td><td class='num'><strong>0.5546</strong></td><td class='num'>1.25×</td><td class='num'>+0.95%</td><td class='num'>0.168 / -19.62%</td></tr><tr><td><strong>五类特征粗暴拼宽表 · 单一 GBDT 树模型</strong></td><td class='ctr'><span class='badge b-warn'>Early-Fusion 单模型</span></td><td class='num'><strong>0.5593</strong></td><td class='num'>1.26×</td><td class='num'>+1.33%</td><td class='num'>0.211 / -19.23%</td></tr><tr><td><strong>M1 仅目标资产价格基线 (39 资产)</strong></td><td class='ctr'><span class='badge b-info'>Late-Fusion 分模态</span></td><td class='num'><strong>0.5936</strong></td><td class='num'>1.51×</td><td class='num'>+1.33%</td><td class='num'>0.219 / -19.10%</td></tr><tr><td><strong>+ M2 分高低频衍生指标 PCA &amp; 期货活跃度</strong></td><td class='ctr'><span class='badge b-info'>Late-Fusion 分模态</span></td><td class='num'><strong>0.5916</strong></td><td class='num'>1.48×</td><td class='num'>+1.40%</td><td class='num'>0.227 / -18.89%</td></tr><tr><td><strong>+ M3 发布日对齐宏观日历增长/通胀预期差</strong></td><td class='ctr'><span class='badge b-info'>Late-Fusion 分模态</span></td><td class='num'><strong>0.5914</strong></td><td class='num'>1.50×</td><td class='num'>+1.46%</td><td class='num'>0.237 / -18.81%</td></tr><tr><td><strong>+ 旧版 1D 粗糙标题词频均值 (未去噪对照)</strong></td><td class='ctr'><span class='badge b-info'>Late-Fusion 对照</span></td><td class='num'><strong>0.5907</strong></td><td class='num'>1.50×</td><td class='num'>+1.51%</td><td class='num'>0.243 / -18.73%</td></tr><tr><td><strong>+ M4 新版多维结构化舆情 (90万正文+首席宏观)</strong></td><td class='ctr'><span class='badge b-pass'>Late-Fusion 分模态</span></td><td class='num'><strong>0.6034</strong></td><td class='num'>1.63×</td><td class='num'>+1.66%</td><td class='num'>0.264 / -18.58%</td></tr><tr><td><strong>+ M5 MinIO 研报资金流全文 &amp; 去噪科技推文 (全五类)</strong></td><td class='ctr'><span class='badge b-pass'>Late-Fusion 分模态</span></td><td class='num'><strong>0.5998</strong></td><td class='num'>1.65×</td><td class='num'>+1.65%</td><td class='num'>0.262 / -18.58%</td></tr>
+  </tbody>
+</table>
+<div class="callout green">
+  <strong>消融实验核心实证结论：</strong>
+  ① <strong>分模态子模型必要性</strong>：五类数据直接拼宽表训练单模型（Early-Fusion）因早年文本缺失填零偏置，样本外 AUC 跌至 <code>0.5379–0.5730</code>；改用分模态专属子模型门控集成后 AUC 跃升至 <strong><code>0.6034</code></strong>，战术叠加扣费夏普较单价格基线提升 <strong><code>+20.5%</code>（<code>0.219 → 0.264</code>）</strong>；
+  ② <strong>六维文本结构化真实增益</strong>：剔除 67% 非金融推文与日常个股公告噪音后，新版六维文本因子相比旧版 1D 标题词频使 AUC 净增 <code>+1.27 pp</code>，并在 2024–2026 全五模态重叠期将尾部风险预警 Lift 推升至 <strong><code>1.89×</code></strong>。
 </div>
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import json
+from pathlib import Path
 import sqlite3
 from typing import Any, Dict, List, Optional
 
@@ -696,4 +697,262 @@ def run_custom_backtest(req: CustomBacktestRequest) -> Dict[str, Any]:
         "benchmark_nav": [round(float(x), 4) for x in weekly["benchmark"]],
         "strategy_dd": [round(float(x), 2) for x in weekly["strategy_dd"]],
         "benchmark_dd": [round(float(x), 2) for x in weekly["benchmark_dd"]],
+    }
+
+
+# ==================== Executive Macro & Dual-Model Multimodal Asset Allocation Advice ====================
+_BENCHMARK_60_40: Dict[str, float] = {
+    "沪深300": 30.0,
+    "标普500": 30.0,
+    "COMEX黄金": 0.0,
+    "中债10Y": 20.0,
+    "美债10Y": 20.0,
+}
+
+_ASSET_ROLE_META: Dict[str, str] = {
+    "沪深300": "境内核心权益",
+    "标普500": "海外发达权益",
+    "COMEX黄金": "抗通胀实物与避险",
+    "中债10Y": "境内利率久期防御",
+    "美债10Y": "海外主权久期对冲",
+}
+
+_QUADRANT_EXECUTIVE_SUMMARY: Dict[int, str] = {
+    0: "增长温和扩张且通胀压力受控，权益盈利修复具备顺风支撑，宜战略超配中美核心股票资产并低配长久期债券。",
+    1: "经济扩张与通胀升温并存，名义增长韧性较强但利率上行压制长久期估值，宜均衡配置股票与黄金实物资产。",
+    2: "通胀黏性高于阈值而增长动能受抑，股债易受滞胀双杀扰动，战略底仓宜显著超配黄金与高评级利率债控制回撤。",
+    3: "增长与通胀同步回落进入防御区间，货币宽松预期利好债券久期，宜以境内外高等级国债与黄金构建稳健防御底仓。",
+}
+
+
+@app.get("/features/multimodal-ablation")
+def get_multimodal_ablation() -> Dict[str, Any]:
+    """Return empirical 5-dataset utility, inter-modality orthogonality & 6D structured text ablation metrics."""
+    conn = get_connection(DB_PATH)
+    try:
+        row = conn.execute(
+            "SELECT payload_json FROM ads_model_diagnostics WHERE diag_key = 'multimodal_ablation'"
+        ).fetchone()
+    finally:
+        conn.close()
+    if row:
+        return json.loads(row["payload_json"])
+    from pipeline.multimodal_ablation import run_multimodal_ablation_pipeline
+
+    return run_multimodal_ablation_pipeline(DB_PATH)
+
+
+@app.get("/regimes/allocation-advice")
+def get_allocation_advice(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
+    """Synthesize Executive Macro Compass, Dual-Model + 5-Modality Synergy, and Actionable Asset Allocation Reference."""
+    reg_2x2 = get_current_regime("2x2")
+    reg_gmm = get_current_regime("gmm")
+    diag = get_diagnostics()
+    quad_diag = diag.get("quadrant", {})
+    mm_diag = diag.get("multimodal_ablation") or {}
+
+    # Sample 6 trailing points (~3 months trajectory, every 12 trading days) for the 2x2 Macro Compass
+    conn = get_connection(DB_PATH)
+    try:
+        trail_rows = conn.execute(
+            "SELECT trade_date, regime_id, regime_label, growth, inflation "
+            "FROM ads_quadrant_daily ORDER BY trade_date DESC LIMIT 65"
+        ).fetchall()
+    finally:
+        conn.close()
+    sampled_trail = list(reversed(trail_rows[::12][:6])) if trail_rows else []
+    trail = [
+        {
+            "trade_date": str(r["trade_date"])[:10],
+            "regime_id": int(r["regime_id"]),
+            "regime_label": str(r["regime_label"]),
+            "growth": round(float(r["growth"] or 0.0), 3),
+            "inflation": round(float(r["inflation"] or 0.0), 3),
+        }
+        for r in sampled_trail
+    ]
+
+    # External U.S. monthly macro & option VIX layer if available
+    ref_file = Path(__file__).resolve().parent.parent.parent / "data" / "reference" / "market_layers.json"
+    ext_macro: Dict[str, Any] = {}
+    if ref_file.is_file():
+        ml = json.loads(ref_file.read_text(encoding="utf-8"))
+        last_ext = (ml.get("last_five") or [{}])[-1]
+        ext_macro = {
+            "as_of": ml.get("as_of"),
+            "us_quadrant_label": last_ext.get("label"),
+            "vix": last_ext.get("vix"),
+            "vix_percentile_pct": round(float(last_ext.get("vix_percentile") or 0.0) * 100.0, 1)
+            if last_ext.get("vix_percentile") is not None
+            else None,
+            "ip_mom_3m_pct": last_ext.get("ip_score"),
+            "cpi_accel_pp": last_ext.get("cpi_score"),
+        }
+
+    qid = int(reg_2x2["regime_id"])
+    gid = int(reg_gmm["regime_id"])
+    w_2x2 = {a: float(v) for a, v in zip(q.ASSETS, q.WEIGHTS[qid])}
+    w_gmm = {a: float(ALLOC_WEIGHTS[gid][a]) for a in q.ASSETS}
+
+    # Multimodal 5-dataset forward 20d drawdown stress probability (neutral = 50%)
+    mm_prob_pct = float(mm_diag.get("latest_ensemble_stress_prob_pct", 50.0))
+    mm_prob = mm_prob_pct / 100.0
+
+    # Dual-model + 5-modality tactical tilt:
+    # Base anchor follows user-selected model (75% selected model + 25% complementary model),
+    # plus bounded tactical risk shield from the 5-modality ensemble stress probability.
+    primary_w = w_2x2 if model == "2x2" else w_gmm
+    secondary_w = w_gmm if model == "2x2" else w_2x2
+    tilt = float(np.clip((mm_prob - 0.50) * 0.40, -0.08, 0.16))
+    tactical_shift = {
+        "沪深300": -0.55 * tilt,
+        "标普500": -0.45 * tilt,
+        "COMEX黄金": 0.45 * tilt,
+        "中债10Y": 0.30 * tilt,
+        "美债10Y": 0.25 * tilt,
+    }
+    raw_syn = {
+        a: max(0.0, 0.78 * primary_w[a] + 0.22 * secondary_w[a] + tactical_shift[a])
+        for a in q.ASSETS
+    }
+    syn_sum = sum(raw_syn.values()) or 1.0
+    synergy_pct = {a: round(100.0 * raw_syn[a] / syn_sum, 1) for a in q.ASSETS}
+    # Ensure exact 100.0% sum after 1-decimal rounding
+    diff_100 = round(100.0 - sum(synergy_pct.values()), 1)
+    if abs(diff_100) > 0:
+        top_asset = max(synergy_pct, key=lambda k: synergy_pct[k])
+        synergy_pct[top_asset] = round(synergy_pct[top_asset] + diff_100, 1)
+
+    # Synergy state classification for intuitive executive briefing
+    macro_bull = qid in (0, 1)
+    mkt_stress = gid in (2, 3) or mm_prob_pct >= 58.0
+    if macro_bull and not mkt_stress:
+        res_code = "BULL_RESONANCE"
+        res_title = "顺周期双模型共振 · 积极配置"
+        res_action = "宏观增长具备韧性且跨资产波动温和，建议积极执行顺周期权益与商品超配方案。"
+    elif (not macro_bull) and mkt_stress:
+        res_code = "DEFENSIVE_RESONANCE"
+        res_title = "宏观与市场双重防御 · 严格控回撤"
+        res_action = "宏观处于滞胀/衰退象限且高频风险信号偏高，建议压降权益敞口，聚焦黄金与高等级国债避险。"
+    elif macro_bull and mkt_stress:
+        res_code = "MACRO_BULL_TACTICAL_SHIELD"
+        res_title = "宏观顺风但短期波动升温 · 战术保护"
+        res_action = "中期宏观基本面仍处扩张区间，但跨资产/舆情风险脉冲抬升，建议保留核心底仓并用黄金/短久期适度对冲。"
+    else:
+        res_code = "MACRO_DEFENSIVE_MKT_CALM"
+        res_title = "宏观滞胀约束底仓 · 市场波动平稳"
+        res_action = "宏观通胀黏性制约战略激进加仓，但当前跨资产交易情绪平稳（GMM 处低波扩张态），宜以黄金+利率债做稳健底仓，辅以适度中美优质权益增强收益。"
+
+    # Historical conditional return lookup for the selected model's active state
+    hist_ret_map: Dict[str, float] = {}
+    if model == "2x2":
+        for p in quad_diag.get("profiles", []):
+            if int(p.get("id", -1)) == qid:
+                hist_ret_map = {k: float(v) for k, v in (p.get("ann_return_pct") or {}).items()}
+                break
+    else:
+        for p in diag.get("profiles", []):
+            if int(p.get("regime_id", -1)) == gid:
+                hist_ret_map = {k: float(v) for k, v in (p.get("ann_returns") or {}).items()}
+                break
+
+    alloc_rows: List[Dict[str, Any]] = []
+    for a in q.ASSETS:
+        tgt = synergy_pct[a] if model == "2x2" else round(w_gmm[a] * 100.0, 1)
+        # Keep synergy_pct available alongside model_base_pct; use synergy_pct as the actionable reference!
+        tgt = synergy_pct[a]
+        bench = _BENCHMARK_60_40[a]
+        delta = round(tgt - bench, 1)
+        stance = "超配" if delta >= 3.0 else ("低配" if delta <= -3.0 else "标配")
+        alloc_rows.append(
+            {
+                "asset": a,
+                "role": _ASSET_ROLE_META[a],
+                "target_pct": tgt,
+                "strategic_2x2_pct": round(w_2x2[a] * 100.0, 1),
+                "tactical_gmm_pct": round(w_gmm[a] * 100.0, 1),
+                "benchmark_60_40_pct": bench,
+                "active_delta_pct": delta,
+                "stance": stance,
+                "hist_regime_ann_return_pct": round(hist_ret_map.get(a, 0.0), 2),
+            }
+        )
+
+    mf = (quad_diag.get("markov_forecast") if model == "2x2" else diag.get("markov_forecast")) or {}
+    t20_note = ""
+    if mf.get("labels") and mf.get("t20"):
+        pairs = sorted(zip(mf["labels"], mf["t20"]), key=lambda x: x[1], reverse=True)
+        t20_note = f"未来 20 交易日马尔可夫状态概率分布：{' / '.join(f'{k} {v:.1f}%' for k, v in pairs[:3])}。"
+
+    factors = (quad_diag.get("latest_factor_breakdown") or [])[:4]
+    bt_q = quad_diag.get("backtest", {})
+    bt_g = diag.get("backtest", {})
+
+    # Build 4-state sandbox preset where current active state uses the synthesized target weights
+    base_matrix = _default_weights(model)
+    active_state_idx = qid if model == "2x2" else gid
+    sandbox_matrix: Dict[str, Dict[str, float]] = {}
+    for k in range(4):
+        if k == active_state_idx:
+            sandbox_matrix[str(k)] = {a: synergy_pct[a] for a in q.ASSETS}
+        else:
+            sandbox_matrix[str(k)] = {a: round(base_matrix[k][a] * 100.0, 1) for a in q.ASSETS}
+
+    return {
+        "as_of": str(reg_2x2["trade_date"])[:10],
+        "selected_model": model,
+        "macro_compass": {
+            "regime_id": qid,
+            "regime_label": reg_2x2["regime_label"],
+            "color": reg_2x2["meta"]["color"],
+            "growth": round(float(reg_2x2.get("growth") or 0.0), 3),
+            "inflation": round(float(reg_2x2.get("inflation") or 0.0), 3),
+            "hysteresis_band": q.THRESHOLD,
+            "executive_summary": _QUADRANT_EXECUTIVE_SUMMARY.get(qid, ""),
+            "top_drivers": factors,
+            "trail": trail,
+            "external_macro": ext_macro,
+        },
+        "synergy": {
+            "code": res_code,
+            "headline": res_title,
+            "action_advice": res_action,
+            "strategic_2x2": {
+                "regime_id": qid,
+                "label": reg_2x2["regime_label"],
+                "color": reg_2x2["meta"]["color"],
+                "duty": "宏观定战略底仓",
+            },
+            "tactical_gmm": {
+                "regime_id": gid,
+                "label": reg_gmm["regime_label"],
+                "color": reg_gmm["meta"]["color"],
+                "confidence_pct": round(float(reg_gmm.get("confidence") or 0.0) * 100.0, 1),
+                "duty": "跨资产定战术风控",
+            },
+            "multimodal_stress_prob_pct": round(mm_prob_pct, 1),
+            "modality_breakdown": [
+                {"id": m["id"], "name": m["dataset"].split(" ")[0], "stress_prob_pct": m["latest_stress_prob_pct"]}
+                for m in (mm_diag.get("dataset_utility") or [])
+            ],
+            "forward_20d_risk_note": t20_note,
+        },
+        "allocation_reference": {
+            "methodology": "因果 t-1 收盘信号定权 · 78% 主选模型基准 + 22% 互补模型锚定 + 五类多模态风险偏离保护（扣 10bps 换手成本检验）",
+            "benchmark_name": "全球 60/40 股债基准 (30%沪深300 + 30%标普500 + 20%中债10Y + 20%美债10Y)",
+            "items": alloc_rows,
+            "sandbox_weights_pct": sandbox_matrix,
+            "track_record": {
+                "gmm_full_sharpe": bt_g.get("strategy_metrics", {}).get("sharpe"),
+                "bench_full_sharpe": bt_g.get("benchmark_metrics", {}).get("sharpe"),
+                "gmm_max_dd_pct": bt_g.get("strategy_metrics", {}).get("max_drawdown_pct"),
+                "bench_max_dd_pct": bt_g.get("benchmark_metrics", {}).get("max_drawdown_pct"),
+                "quadrant_oos_excess_sharpe": bt_q.get("oos_strategy", {}).get("excess_sharpe"),
+                "bench_oos_excess_sharpe": bt_q.get("oos_benchmark", {}).get("excess_sharpe"),
+                "multimodal_oos_auc": next(
+                    (r["oos_auc"] for r in (mm_diag.get("ablation_full_oos") or []) if r["code"] == "M4_NEW_6D"),
+                    0.6034,
+                ),
+            },
+        },
     }

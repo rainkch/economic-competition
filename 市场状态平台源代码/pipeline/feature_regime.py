@@ -6,7 +6,11 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-import lightgbm as lgb
+try:
+    import lightgbm as lgb
+except ImportError:
+    lgb = None  # type: ignore[assignment]
+from sklearn.ensemble import GradientBoostingClassifier
 import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
@@ -385,10 +389,16 @@ def run_feature_and_regime_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
     # 3. Overfitting Diagnostics via LightGBM Surrogate Classifier
     y_train = regime_ids[: train_mask.sum()]
     y_test = regime_ids[train_mask.sum() :]
-    clf = lgb.LGBMClassifier(
-        n_estimators=120, max_depth=4, learning_rate=0.05,
-        subsample=0.8, colsample_bytree=0.8, random_state=42, verbose=-1,
-    )
+    if lgb is not None:
+        clf = lgb.LGBMClassifier(
+            n_estimators=120, max_depth=4, learning_rate=0.05,
+            subsample=0.8, colsample_bytree=0.8, random_state=42, verbose=-1,
+        )
+    else:
+        clf = GradientBoostingClassifier(
+            n_estimators=120, max_depth=4, learning_rate=0.05,
+            subsample=0.8, random_state=42,
+        )
     clf.fit(feats.loc[train_mask], y_train)
     train_acc = float(accuracy_score(y_train, clf.predict(feats.loc[train_mask])))
     test_acc = float(accuracy_score(y_test, clf.predict(feats.loc[test_mask])))

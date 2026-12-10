@@ -26,16 +26,15 @@ async function loadMarketLayers() {
     document.getElementById("macro-date").textContent = "截至 " + data.as_of;
 
     const ipVal = latest.ip_score == null ? "暂无" : (latest.ip_score >= 0 ? "+" : "") + number(latest.ip_score) + "%";
-    const cpiVal = latest.cpi_score == null ? "暂无" : (latest.cpi_score >= 0 ? "+" : "") + number(latest.cpi_score) + " 个百分点";
-    const rowCss = "display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;padding:5px 9px;border-radius:6px;background:rgba(15,23,42,0.5);border:1px solid rgba(148,163,184,0.16)";
+    const cpiVal = latest.cpi_score == null ? "暂无" : (latest.cpi_score >= 0 ? "+" : "") + number(latest.cpi_score) + " pp";
     document.getElementById("macro-axes").innerHTML = `
-      <div style="${rowCss}">
-        <span><span style="color:#94a3b8">工业产出 3M 平均环比：</span><b style="color:${(latest.ip_score||0)>=0?'#10b981':'#ef4444'}">${ipVal}</b></span>
-        <span style="font-size:11.5px;color:#64748b">公布于 ${latest.ip_released || "—"}</span>
+      <div class="ml-row">
+        <span><span class="ml-lbl">美国工业产出 3M 环比</span><b class="ml-val" style="color:${(latest.ip_score||0)>=0?'#059669':'#dc2626'}">${ipVal}</b></span>
+        <span class="ml-meta">公布 ${latest.ip_released || "—"}</span>
       </div>
-      <div style="${rowCss}">
-        <span><span style="color:#94a3b8">通胀动量 (CPI 3M)：</span><b style="color:${(latest.cpi_score||0)>0?'#f59e0b':'#38bdf8'}">${cpiVal}</b></span>
-        <span style="font-size:11.5px;color:#64748b">公布于 ${latest.cpi_released || "—"}</span>
+      <div class="ml-row">
+        <span><span class="ml-lbl">美国 CPI 3M 动量差</span><b class="ml-val" style="color:${(latest.cpi_score||0)>0?'#d97706':'#0284c7'}">${cpiVal}</b></span>
+        <span class="ml-meta">公布 ${latest.cpi_released || "—"}</span>
       </div>
     `;
 
@@ -46,22 +45,26 @@ async function loadMarketLayers() {
       rBadge.textContent = isInverted ? "期限倒挂 · 急性恐慌" : isHighPct ? "分位偏高 · 警惕波动" : "升水常态 · 风险可控";
       rBadge.className = "tag " + (isInverted ? "tag-CRITICAL" : isHighPct ? "tag-WARNING" : "tag-SUCCESS");
     }
+    const tapeVix = document.getElementById("tape-vix-val");
+    if (tapeVix) tapeVix.textContent = number(latest.vix);
+    const tapeVixSub = document.getElementById("tape-vix-sub");
+    if (tapeVixSub) tapeVixSub.textContent = `3Y分位 ${percent(latest.vix_percentile)}`;
+
     document.getElementById("macro-risk").innerHTML = `
-      <div style="${rowCss}">
-        <span><span style="color:#94a3b8">美股 VIX：</span><b style="color:#f8fafc;font-size:15px">${number(latest.vix)}</b></span>
-        <span style="font-size:12px;color:${isHighPct?'#f59e0b':'#38bdf8'}">三年滚动分位：<b>${percent(latest.vix_percentile)}</b></span>
+      <div class="ml-row">
+        <span><span class="ml-lbl">美股 VIX 波动率</span><b class="ml-val-lg">${number(latest.vix)}</b></span>
+        <span class="ml-meta" style="color:${isHighPct?'#d97706':'#0284c7'}">3Y 分位 <b>${percent(latest.vix_percentile)}</b></span>
       </div>
-      <div style="${rowCss}">
-        <span><span style="color:#94a3b8">中国 50ETF QVIX：</span><b style="color:#f8fafc;font-size:15px">${number(data.cn_last.cn_qvix_50etf)}</b></span>
-        <span style="font-size:12px;color:#10b981">滚动分位：<b>${percent(data.cn_last.cn_qvix_percentile)}</b>（${data.cn_last.date}）</span>
+      <div class="ml-row">
+        <span><span class="ml-lbl">中国 50ETF QVIX</span><b class="ml-val-lg">${number(data.cn_last.cn_qvix_50etf)}</b></span>
+        <span class="ml-meta" style="color:#059669">分位 <b>${percent(data.cn_last.cn_qvix_percentile)}</b> · ${data.cn_last.date}</span>
       </div>
     `;
-    const cellCss = "padding:4px 8px;border-radius:6px;background:rgba(15,23,42,0.38);border:1px solid rgba(148,163,184,0.14);min-width:0;overflow-wrap:anywhere";
     document.getElementById("macro-term").innerHTML = `
-      <div style="${cellCss}"><span style="color:#94a3b8">VIX / VIX3M − 1：</span><b style="color:${isInverted?'#ef4444':'#10b981'}">${percent(latest.vix_term_slope)}</b></div>
-      <div style="${cellCss}"><span style="color:#94a3b8">9日 / 30日：</span><b style="color:#e2e8f0">${number(latest.vix9d_ratio)}</b></div>
-      <div style="${cellCss}"><span style="color:#94a3b8">20日已实现波动：</span><b style="color:#e2e8f0">${percent(latest.rv20)}</b></div>
-      <div style="${cellCss}"><span style="color:#94a3b8">隐含与历史方差差：</span><b style="color:#cbd5e1">${number(latest.vrp_proxy,4)}</b></div>
+      <div class="ml-cell"><span class="ml-lbl">VIX / VIX3M − 1</span><b class="ml-val" style="color:${isInverted?'#dc2626':'#059669'}">${percent(latest.vix_term_slope)}</b></div>
+      <div class="ml-cell"><span class="ml-lbl">9日 / 30日比</span><b class="ml-val">${number(latest.vix9d_ratio)}</b></div>
+      <div class="ml-cell"><span class="ml-lbl">20日实现波动</span><b class="ml-val">${percent(latest.rv20)}</b></div>
+      <div class="ml-cell"><span class="ml-lbl">方差风险溢价</span><b class="ml-val">${number(latest.vrp_proxy,4)}</b></div>
     `;
     document.getElementById("macro-cn").textContent = "口径：VIX / VIX3M − 1 > 0 为期限倒挂（急性恐慌）；方差差 VRP = IV² − RV²。";
     table("macro-five",data.last_five.map(r=>[r.date,r.label,number(r.ip_score),number(r.cpi_score),number(r.vix)]));

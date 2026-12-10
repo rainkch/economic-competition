@@ -24,6 +24,9 @@
     "rgba(148,163,184,0.2)": "rgba(0,0,0,0.06)",
   };
 
+  const TEXT_PARENT_KEYS = new Set(["textStyle", "axisLabel", "label", "nameTextStyle", "title", "subtextStyle"]);
+  const DARK_BG_KEYS = new Set(["#0b1324", "#0f172a", "#1e293b"]);
+
   function adaptLight(obj, parentKey) {
     if (!obj || typeof obj !== "object") return obj;
     if (Array.isArray(obj)) return obj.map((item) => adaptLight(item, parentKey));
@@ -31,8 +34,13 @@
     for (const [k, v] of Object.entries(obj)) {
       if (typeof v === "string") {
         const low = v.trim().toLowerCase();
-        // Keep white label text on colored graph/bar pills (only map axis/legend/title/splitLine)
+        // Keep white label text on colored graph/bar pills and white slice borders in light mode
         if (k === "color" && (low === "#fff" || low === "#ffffff") && parentKey === "label") {
+          out[k] = v;
+        } else if (k === "borderColor" && (low === "#fff" || low === "#ffffff")) {
+          out[k] = v;
+        } else if (k === "color" && DARK_BG_KEYS.has(low) && TEXT_PARENT_KEYS.has(parentKey)) {
+          // Preserve explicitly dark text colors chosen for light mode
           out[k] = v;
         } else {
           out[k] = LIGHT_COLOR_MAP[low] || v;

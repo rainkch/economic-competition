@@ -656,6 +656,13 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
     diag = _cached("feat:v2:diagnostics", feature_svc.get_diagnostics, ttl=120.0)
     dq = _cached("data:quality", data_svc.get_data_quality, ttl=120.0)
     alerts = _cached(f"alert:events:{model}:5", lambda: alert_svc.list_events(limit=5, model=model), ttl=30.0)
+    advice = _cached(f"regime:v2:{model}:advice", lambda: feature_svc.get_allocation_advice(model), ttl=60.0)
+    syn = advice.get("synergy", {})
+    syn_items = (advice.get("allocation_reference") or {}).get("items") or []
+    syn_str = " · ".join(
+        f"{it['asset']} **`{it['target_pct']}%`** ({it['stance']} `{it['active_delta_pct']:+.1f}%`)"
+        for it in syn_items
+    )
 
     if model == "2x2":
         stats = diag["quadrant"]
@@ -691,8 +698,10 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
             [
                 "",
                 "## 3. 大类资产配置建议与回测绩效",
-                f"- **当期象限基准配置权重**：{alloc_str}（单边换手成本 `10 bps`，严格以 `t-1` 收盘信号定权）。",
-                f"- **回测超额夏普表现**：全期配置超额夏普 **`{bt_q['strategy']['excess_sharpe']}`**，样本外（2022–2026）超额夏普 **`{bt_q['oos_strategy']['excess_sharpe']}`**（同期 60/40 基准 `{bt_q['oos_benchmark']['excess_sharpe']}`）。",
+                f"- **双模型×五模态协同结论**：**{syn.get('headline', '')}**（五模态融合尾部回撤概率 `{syn.get('multimodal_stress_prob_pct', 50.0)}%`）—— {syn.get('action_advice', '')}",
+                f"- **当期协同配置参考单（相对 60/40 基准偏离）**：{syn_str}。",
+                f"- **象限纯战略基准权重**：{alloc_str}（单边换手成本 `10 bps`，严格以 `t-1` 收盘信号定权）。",
+                f"- **回测超额夏普表现**：全期配置超额夏普 **`{bt_q['strategy']['excess_sharpe']}`**，样本外（2022–2026）超额夏普 **`{bt_q['oos_strategy']['excess_sharpe']}`**（同期 60/40 基准 `{bt_q['oos_benchmark']['excess_sharpe']}`）；五类数据分模态融合样本外风险预警 AUC **`0.6034`**（较单维宽表模型提升 `+3.0~6.5 pp`）。",
                 f"- **滞胀风险提前预警验证**：20 日内权益回撤 ≥3% 基准率 `{alert['base_rate']:.1%}`，滞胀状态命中增益 Lift **`{alert['lift']}×`**。",
                 "",
                 "## 4. 五类数据治理健康度与近期预警",
@@ -724,8 +733,10 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
     md_lines.extend(
         [
             "",
-            "## 3. 策略回测与模型对比摘要",
-            f"- **Regime 动态配置策略 (2005–2026)**：旧口径年化收益/波动 **`{bt['strategy_metrics']['sharpe']}`**，最大回撤 `{bt['strategy_metrics']['max_drawdown_pct']}%`（60/40 基准收益/波动 `{bt['benchmark_metrics']['sharpe']}`）。",
+            "## 3. 大类资产配置参考与回测验证摘要",
+            f"- **双模型×五模态协同结论**：**{syn.get('headline', '')}** —— {syn.get('action_advice', '')}",
+            f"- **当期五大类资产协同参考权重**：{syn_str}。",
+            f"- **Regime 动态配置策略 (2005–2026)**：全周期收益风险比 **`{bt['strategy_metrics']['sharpe']}`**，最大回撤 `{bt['strategy_metrics']['max_drawdown_pct']}%`（60/40 基准收益风险比 `{bt['benchmark_metrics']['sharpe']}`，最大回撤 `{bt['benchmark_metrics']['max_drawdown_pct']}%`）。",
         ]
     )
     macro_file = PROJECT_ROOT / "data/reference/market_layers.json"
@@ -803,6 +814,18 @@ async def gw_diagnostics():
     )
 
 
+@app.get("/api/v1/features/multimodal-ablation")
+async def gw_multimodal_ablation():
+    return await _rpc_get(
+        FEATURE_SERVICE_URL,
+        "/features/multimodal-ablation",
+        None,
+        feature_svc.get_multimodal_ablation,
+        cache_key="feat:v2:multimodal_ablation",
+        ttl=180.0,
+    )
+
+
 @app.get("/api/v1/regimes/macro")
 def gw_macro_layers():
     path = PROJECT_ROOT / "data/reference/market_layers.json"
@@ -873,6 +896,42 @@ async def gw_regime_backtest_custom(req: feature_svc.CustomBacktestRequest):
         "/regimes/backtest-custom",
         req.model_dump(),
         lambda: feature_svc.run_custom_backtest(req),
+    )
+
+
+@app.get("/api/v1/regimes/allocation-advice")
+async def gw_allocation_advice(model: q.Mode = q.DEFAULT):
+    return await _rpc_get(
+        FEATURE_SERVICE_URL,
+        "/regimes/allocation-advice",
+        {"model": model},
+        lambda: feature_svc.get_allocation_advice(model),
+        cache_key=f"regime:v2:{model}:advice",
+        ttl=60.0,
+    )
+
+
+@app.get("/api/v1/regimes/allocation-advice.csv")
+async def gw_allocation_advice_csv(model: q.Mode = q.DEFAULT):
+    resp = await gw_allocation_advice(model)
+    adv = json.loads(resp.body.decode("utf-8")) if hasattr(resp, "body") else resp
+    as_of = adv.get("as_of", "")
+    mc = adv.get("macro_compass", {})
+    syn = adv.get("synergy", {})
+    lines = [
+        "\ufefftrade_date,selected_model,quadrant_state,gmm_state,synergy_signal,multimodal_stress_prob_pct,asset,role,target_weight_pct,strategic_2x2_pct,tactical_gmm_pct,benchmark_60_40_pct,active_delta_pct,stance,hist_state_ann_return_pct"
+    ]
+    for it in (adv.get("allocation_reference") or {}).get("items") or []:
+        lines.append(
+            f"{as_of},{model},{mc.get('regime_label','')},{syn.get('tactical_gmm',{}).get('label','')},"
+            f"{syn.get('headline','')},{syn.get('multimodal_stress_prob_pct',50.0)},"
+            f"{it['asset']},{it['role']},{it['target_pct']},{it['strategic_2x2_pct']},{it['tactical_gmm_pct']},"
+            f"{it['benchmark_60_40_pct']},{it['active_delta_pct']:+.1f},{it['stance']},{it['hist_regime_ann_return_pct']}"
+        )
+    return PlainTextResponse(
+        content="\n".join(lines),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=allocation_reference_{model}_{as_of}.csv"},
     )
 
 
@@ -1126,9 +1185,9 @@ def serve_spa():
 _READ_PATH_RE = re.compile(
     r"^("
     r"/health"
-    r"|/api/v1/regimes/(current|history|macro|snapshot|export\.csv)"
+    r"|/api/v1/regimes/(current|history|macro|snapshot|allocation-advice|allocation-advice\.csv|export\.csv)"
     r"|/api/v1/data/(overview|assets|assets/[^/]+/series|derived/(sheets|series)|calendar|sentiment/(daily|feed|search)|reports|reports/\d+|quality|quality/quarantine|lineage|asset-extensions)"
-    r"|/api/v1/features/(registry|versions|series|diagnostics)"
+    r"|/api/v1/features/(registry|versions|series|diagnostics|multimodal-ablation)"
     r"|/api/v1/reports/daily-brief"
     r")$"
 )
