@@ -41,18 +41,28 @@ body:not(.apple-dark) .brand-badge {
 body:not(.apple-dark) .brand h1 { color: #1d1d1f !important; font-weight: 700 !important; letter-spacing: -0.02em !important; }
 body:not(.apple-dark) .brand small { color: #6e6e73 !important; }
 
-/* Apple Pill Navigation */
-body:not(.apple-dark) nav {
-  background: rgba(245, 245, 247, 0.90) !important;
+/* Apple Segmented Pill Navigation Bar & Curved Track */
+body:not(.apple-dark) .nav-bar-wrap {
+  background: rgba(251, 251, 253, 0.88) !important;
+  backdrop-filter: saturate(180%) blur(18px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07) !important;
+}
+body:not(.apple-dark) nav,
+body:not(.apple-dark) #main-nav {
+  background: rgba(229, 229, 234, 0.78) !important;
   backdrop-filter: saturate(180%) blur(14px) !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
-  padding: 10px 32px !important;
-  gap: 6px !important;
+  -webkit-backdrop-filter: saturate(180%) blur(14px) !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-radius: 999px !important;
+  padding: 4px 5px !important;
+  gap: 4px !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04) !important;
 }
 body:not(.apple-dark) nav button {
   color: #6e6e73 !important;
-  border-radius: 980px !important;
-  padding: 7px 16px !important;
+  border-radius: 999px !important;
+  padding: 7px 15px !important;
   font-weight: 500 !important;
   border: 1px solid transparent !important;
 }
@@ -65,7 +75,7 @@ body:not(.apple-dark) nav button.active {
   color: #1d1d1f !important;
   font-weight: 600 !important;
   border-color: rgba(0, 0, 0, 0.08) !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04) !important;
 }
 
 /* Apple Buttons & Pills */
@@ -98,7 +108,21 @@ body:not(.apple-dark) .pill {
 }
 
 /* Apple Bento Cards */
-body:not(.apple-dark) main { max-width: 1440px !important; padding: 24px 32px 64px !important; }
+body:not(.apple-dark) main { max-width: 1440px !important; padding: 22px 28px 60px !important; }
+@media (max-width: 1180px) {
+  body:not(.apple-dark) header { padding: 10px 18px !important; }
+  body:not(.apple-dark) .nav-bar-wrap { padding: 8px 16px !important; }
+  body:not(.apple-dark) main { padding: 16px 16px 48px !important; }
+  body:not(.apple-dark) .card { padding: 16px 18px !important; border-radius: 18px !important; }
+}
+@media (max-width: 640px) {
+  body:not(.apple-dark) header { padding: 8px 12px !important; }
+  body:not(.apple-dark) .nav-bar-wrap { padding: 6px 10px !important; }
+  body:not(.apple-dark) main { padding: 12px 10px 40px !important; }
+  body:not(.apple-dark) .card { padding: 14px 14px !important; border-radius: 16px !important; }
+  body:not(.apple-dark) .kpi-val { font-size: 24px !important; }
+  body:not(.apple-dark) nav button { padding: 6px 12px !important; font-size: 12px !important; }
+}
 body:not(.apple-dark) .card {
   background: #ffffff !important;
   border: 1px solid rgba(0, 0, 0, 0.05) !important;
@@ -220,6 +244,9 @@ body:not(.apple-dark) [style*="color:#94a3b8"],
 body:not(.apple-dark) [style*="color: #94a3b8"] { color: #6e6e73 !important; }
 body:not(.apple-dark) [style*="color:#7dd3fc"],
 body:not(.apple-dark) [style*="color:#38bdf8"] { color: #0071e3 !important; }
+body:not(.apple-dark) [style*="color:#fca5a5"] { color: #d70015 !important; }
+body:not(.apple-dark) [style*="color:#fcd34d"],
+body:not(.apple-dark) [style*="color:#fbbf24"] { color: #b45309 !important; }
 body:not(.apple-dark) [style*="background:rgba(15,23,42"],
 body:not(.apple-dark) [style*="background: rgba(15, 23, 42"],
 body:not(.apple-dark) [style*="background:rgba(11,19,36"],

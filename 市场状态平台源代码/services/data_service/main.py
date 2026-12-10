@@ -266,6 +266,7 @@ def query_macro_calendar(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     limit: int = Query(default=100, ge=1, le=500),
+    major_only: bool = False,
 ) -> Dict[str, Any]:
     if is_docker_mode():
         conds = ["1=1"]
@@ -279,12 +280,15 @@ def query_macro_calendar(
         if end_date:
             conds.append("occur_date <= toDate({ed:String})")
             params["ed"] = end_date[:10]
+        if major_only:
+            conds.append("isNotNull(surprise) AND abs(surprise) > 0")
         w_sql = " AND ".join(conds)
+        order_sql = "abs(coalesce(surprise, 0)) DESC, occur_date DESC" if major_only else "occur_date DESC"
         cnt_res = clickhouse_query_all(f"SELECT toInt64(count()) AS cnt FROM dwd_macro_calendar WHERE {w_sql}", params)
         ch_rows = clickhouse_query_all(
             f"SELECT toString(occur_date) AS occur_date, occur_time, country_code, indicator_name, "
             f"former_val, forecast_val, fact_val, surprise "
-            f"FROM dwd_macro_calendar WHERE {w_sql} ORDER BY occur_date DESC LIMIT {{lim:UInt32}}",
+            f"FROM dwd_macro_calendar WHERE {w_sql} ORDER BY {order_sql} LIMIT {{lim:UInt32}}",
             params,
         )
         if cnt_res is not None and ch_rows is not None:
@@ -303,11 +307,14 @@ def query_macro_calendar(
         if end_date:
             clauses.append("occur_date <= ?")
             s_params.append(end_date)
+        if major_only:
+            clauses.append("surprise IS NOT NULL AND ABS(surprise) > 0")
         where_sql = " AND ".join(clauses)
+        order_sql = "ABS(COALESCE(surprise, 0)) DESC, occur_date DESC" if major_only else "occur_date DESC"
         total = conn.execute(f"SELECT COUNT(*) FROM dwd_macro_calendar WHERE {where_sql}", s_params).fetchone()[0]
         rows = conn.execute(
             f"SELECT occur_date, occur_time, country_code, indicator_name, former_val, forecast_val, fact_val, surprise "
-            f"FROM dwd_macro_calendar WHERE {where_sql} ORDER BY occur_date DESC LIMIT ?",
+            f"FROM dwd_macro_calendar WHERE {where_sql} ORDER BY {order_sql} LIMIT ?",
             s_params + [limit],
         ).fetchall()
         return {"total": total, "items": _rows_to_dicts(rows)}

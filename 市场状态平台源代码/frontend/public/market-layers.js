@@ -27,7 +27,7 @@ async function loadMarketLayers() {
 
     const ipVal = latest.ip_score == null ? "暂无" : (latest.ip_score >= 0 ? "+" : "") + number(latest.ip_score) + "%";
     const cpiVal = latest.cpi_score == null ? "暂无" : (latest.cpi_score >= 0 ? "+" : "") + number(latest.cpi_score) + " 个百分点";
-    const rowCss = "display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:5px 9px;border-radius:6px;background:rgba(15,23,42,0.5);border:1px solid rgba(148,163,184,0.16);white-space:nowrap";
+    const rowCss = "display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;padding:5px 9px;border-radius:6px;background:rgba(15,23,42,0.5);border:1px solid rgba(148,163,184,0.16)";
     document.getElementById("macro-axes").innerHTML = `
       <div style="${rowCss}">
         <span><span style="color:#94a3b8">工业产出 3M 平均环比：</span><b style="color:${(latest.ip_score||0)>=0?'#10b981':'#ef4444'}">${ipVal}</b></span>
@@ -56,7 +56,7 @@ async function loadMarketLayers() {
         <span style="font-size:12px;color:#10b981">滚动分位：<b>${percent(data.cn_last.cn_qvix_percentile)}</b>（${data.cn_last.date}）</span>
       </div>
     `;
-    const cellCss = "padding:4px 8px;border-radius:6px;background:rgba(15,23,42,0.38);border:1px solid rgba(148,163,184,0.14);white-space:nowrap";
+    const cellCss = "padding:4px 8px;border-radius:6px;background:rgba(15,23,42,0.38);border:1px solid rgba(148,163,184,0.14);min-width:0;overflow-wrap:anywhere";
     document.getElementById("macro-term").innerHTML = `
       <div style="${cellCss}"><span style="color:#94a3b8">VIX / VIX3M − 1：</span><b style="color:${isInverted?'#ef4444':'#10b981'}">${percent(latest.vix_term_slope)}</b></div>
       <div style="${cellCss}"><span style="color:#94a3b8">9日 / 30日：</span><b style="color:#e2e8f0">${number(latest.vix9d_ratio)}</b></div>

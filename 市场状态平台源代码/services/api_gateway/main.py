@@ -90,6 +90,11 @@ async def lifespan(_app: FastAPI):
     except Exception:
         pass
     try:
+        def _invalidate_alerts_cache() -> None:
+            cache.invalidate_prefix("alert:")
+            json_cache.invalidate_prefix("alert:")
+
+        stream_engine.on_alert_persisted = _invalidate_alerts_cache
         if STORAGE_MODE == "docker" and not READ_REPLICA:
             from services.common.kafka_stream import KafkaStream
 
@@ -252,8 +257,9 @@ class QueryRoot:
         )
 
     @strawberry.field
-    def recent_alerts(self, limit: int = 10) -> List[AlertEventType]:
-        rows = _cached(f"alert:events:{q.DEFAULT}:{limit}", lambda: alert_svc.list_events(limit=limit), ttl=30.0)
+    def recent_alerts(self, limit: int = 10, model: Optional[str] = None) -> List[AlertEventType]:
+        mode = model if model in ("2x2", "gmm") else q.DEFAULT
+        rows = _cached(f"alert:events:{mode}:{limit}", lambda: alert_svc.list_events(limit=limit, model=mode), ttl=30.0)
         return [
             AlertEventType(
                 id=int(r["id"]),
@@ -504,13 +510,15 @@ async def gw_calendar(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     limit: int = 100,
+    major_only: bool = False,
 ):
+    ck = f"data:cal:{keyword}:{start_date}:{end_date}:{limit}" if not major_only else f"data:cal:maj:{keyword}:{start_date}:{end_date}:{limit}"
     return await _rpc_get(
         DATA_SERVICE_URL,
         "/calendar",
-        {"keyword": keyword, "start_date": start_date, "end_date": end_date, "limit": limit},
-        lambda: data_svc.query_macro_calendar(keyword, start_date, end_date, limit),
-        cache_key=f"data:cal:{keyword}:{start_date}:{end_date}:{limit}",
+        {"keyword": keyword, "start_date": start_date, "end_date": end_date, "limit": limit, "major_only": major_only},
+        lambda: data_svc.query_macro_calendar(keyword, start_date, end_date, limit, major_only),
+        cache_key=ck,
         ttl=60.0,
     )
 
@@ -652,13 +660,47 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
     if model == "2x2":
         stats = diag["quadrant"]
         alert = stats["alert_validation"]["滞胀"]
-        text = [
+        ql = stats.get("latest", reg)
+        factors = (stats.get("latest_factor_breakdown") or [])[:6]
+        mf_q = stats.get("markov_forecast", {})
+        bt_q = stats["backtest"]
+        rid = int(reg.get("regime_id", 0))
+        w_vec = q.WEIGHTS[rid if 0 <= rid < len(q.WEIGHTS) else 0]
+        alloc_row = dict(zip(q.ASSETS, w_vec))
+        alloc_str = " · ".join(f"{k} `{int(round(v * 100))}%`" for k, v in alloc_row.items())
+
+        md_q = [
             f"# 市场状态投研简报 · 增长 × 通胀（{reg['trade_date']}）",
-            f"当前状态：{reg['regime_label']}；增长轴 {reg['growth']:.3f}，通胀轴 {reg['inflation']:.3f}。",
-            f"状态证据权重 {reg['confidence']:.1%}（未校准）。滞胀预警的压力事件基准率 {alert['base_rate']:.1%}，lift {alert['lift']}。",
-            f"全期配置超额夏普 {stats['backtest']['strategy']['excess_sharpe']}，样本外 {stats['backtest']['oos_strategy']['excess_sharpe']}。",
+            "",
+            "## 1. 宏观四象限核心判定与单因子拆解",
+            f"- **当期象限状态**：`{reg['regime_label']}`；增长轴 `{reg['growth']:+.3f}`，通胀轴 `{reg['inflation']:+.3f}`（状态证据权重 **{reg['confidence']:.1%}**，未校准，轴级 ±0.5 滞回防抖）。",
         ]
-        return {"trade_date": reg["trade_date"], "model": model, "markdown": "\n\n".join(text)}
+        if factors:
+            f_str = "；".join(f"[{f['axis']}] {f['name']} (`{f['zscore']:+.2f}σ`)" for f in factors)
+            md_q.append(f"- **核心驱动原语 Top {len(factors)}**：{f_str}。")
+        if stats.get("extended_latest"):
+            el = stats["extended_latest"]
+            md_q.append(
+                f"- **外部月频延伸跟踪（截至 {stats.get('extended_as_of')}）**：`{el['regime_label']}`（增长 `{float(el['growth']):+.2f}` / 通胀 `{float(el['inflation']):+.2f}`）。"
+            )
+        md_q.extend(["", "## 2. 马尔可夫多周期象限转移预测"])
+        if mf_q:
+            for lbl, p0, p5, p20 in zip(mf_q["labels"], mf_q["t0"], mf_q["t5"], mf_q["t20"]):
+                md_q.append(f"- **{lbl}**：T+0 `{p0}%` → T+5日 `{p5}%` → T+20日 `{p20}%`")
+        md_q.extend(
+            [
+                "",
+                "## 3. 大类资产配置建议与回测绩效",
+                f"- **当期象限基准配置权重**：{alloc_str}（单边换手成本 `10 bps`，严格以 `t-1` 收盘信号定权）。",
+                f"- **回测超额夏普表现**：全期配置超额夏普 **`{bt_q['strategy']['excess_sharpe']}`**，样本外（2022–2026）超额夏普 **`{bt_q['oos_strategy']['excess_sharpe']}`**（同期 60/40 基准 `{bt_q['oos_benchmark']['excess_sharpe']}`）。",
+                f"- **滞胀风险提前预警验证**：20 日内权益回撤 ≥3% 基准率 `{alert['base_rate']:.1%}`，滞胀状态命中增益 Lift **`{alert['lift']}×`**。",
+                "",
+                "## 4. 五类数据治理健康度与近期预警",
+                f"- **数仓质量门禁**：{dq['summary'].get('denominator_note', '')}，完整率 `{dq['summary']['overall_completeness_pct']}%`，时效率 `{dq['summary'].get('overall_timeliness_pct', 100.0)}%`。",
+                f"- **近期触发预警（Top 3）**：" + ("；".join(a["title"] for a in alerts[:3]) if alerts else "当前无未处置高危预警"),
+            ]
+        )
+        return {"trade_date": reg["trade_date"], "model": model, "markdown": "\n".join(md_q)}
 
     ex = diag.get("explainability", {})
     mf = diag.get("markov_forecast", {})
@@ -811,6 +853,29 @@ async def gw_regime_simulate(req: feature_svc.WhatIfRequest):
     return await _rpc_mutate("POST", FEATURE_SERVICE_URL, "/regimes/simulate", req.model_dump(), lambda: feature_svc.simulate_regime(req))
 
 
+@app.get("/api/v1/regimes/snapshot")
+async def gw_regime_snapshot(trade_date: Optional[str] = None):
+    return await _rpc_get(
+        FEATURE_SERVICE_URL,
+        "/regimes/snapshot",
+        {"trade_date": trade_date},
+        lambda: feature_svc.get_regime_snapshot(trade_date),
+        cache_key=f"regime:v2:snapshot:{trade_date or 'latest'}",
+        ttl=120.0,
+    )
+
+
+@app.post("/api/v1/regimes/backtest-custom")
+async def gw_regime_backtest_custom(req: feature_svc.CustomBacktestRequest):
+    return await _rpc_mutate(
+        "POST",
+        FEATURE_SERVICE_URL,
+        "/regimes/backtest-custom",
+        req.model_dump(),
+        lambda: feature_svc.run_custom_backtest(req),
+    )
+
+
 @app.get("/api/v1/system/services")
 async def gw_service_registry() -> Dict[str, Any]:
     """Service Governance Registry: honest LOCAL_IN_PROCESS in local mode, real HTTP /health probe in docker mode."""
@@ -943,21 +1008,25 @@ async def gw_list_dispatches(limit: int = 30, user: Dict[str, Any] = Depends(req
 
 
 @app.post("/api/v1/alerts/notify/test")
-async def gw_test_email(req: alert_svc.TestEmailRequest, user: Dict[str, Any] = Depends(require_admin)):
-    return await _rpc_mutate("POST", ALERT_SERVICE_URL, "/notify/test", req.model_dump(), lambda: alert_svc.send_test_email(req))
+async def gw_test_notify(req: alert_svc.TestNotifyRequest, user: Dict[str, Any] = Depends(require_admin)):
+    return await _rpc_mutate("POST", ALERT_SERVICE_URL, "/notify/test", req.model_dump(), lambda: alert_svc.send_test_notify(req))
 
 
 @app.post("/api/v1/alerts/stream/simulate", dependencies=STREAM_WRITE)
 async def gw_stream_simulate(req: alert_svc.StreamTickRequest):
     """Ingest a real-time tick, compute O(1) features + online Regime + CEP, and push via WebSocket in <10ms."""
     try:
-        return await stream_engine.ingest_and_push(
+        ev = await stream_engine.ingest_and_push(
             req.asset_code,
             req.trade_date,
             req.value,
             source="api_tick",
             bar_freq=req.bar_freq,
         )
+        if ev.get("cep_alert"):
+            cache.invalidate_prefix("alert:")
+            json_cache.invalidate_prefix("alert:")
+        return ev
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except (TimeoutError, RuntimeError) as exc:
@@ -1057,7 +1126,7 @@ def serve_spa():
 _READ_PATH_RE = re.compile(
     r"^("
     r"/health"
-    r"|/api/v1/regimes/(current|history|macro|export\.csv)"
+    r"|/api/v1/regimes/(current|history|macro|snapshot|export\.csv)"
     r"|/api/v1/data/(overview|assets|assets/[^/]+/series|derived/(sheets|series)|calendar|sentiment/(daily|feed|search)|reports|reports/\d+|quality|quality/quarantine|lineage|asset-extensions)"
     r"|/api/v1/features/(registry|versions|series|diagnostics)"
     r"|/api/v1/reports/daily-brief"

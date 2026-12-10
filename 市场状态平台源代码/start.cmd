@@ -22,6 +22,12 @@ if /i "%~1"=="--build" (
     docker compose up -d --wait || goto failed
 )
 echo Dashboard ready at http://127.0.0.1:3100
+if exist ".env" (
+    for /f "tokens=1,2 delims==" %%A in (.env) do (
+        if "%%A"=="ADMIN_DEFAULT_PASSWORD" echo [JWT Admin Login]   username: admin   password: %%B
+        if "%%A"=="ANALYST_DEFAULT_PASSWORD" echo [JWT Analyst Login] username: analyst password: %%B
+    )
+)
 if /i not "%~1"=="--no-browser" start "" "http://127.0.0.1:3100"
 popd
 exit /b 0

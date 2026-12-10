@@ -1,15 +1,43 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TopControlBar from "./components/TopControlBar";
 import GovernanceInspector from "./components/GovernanceInspector";
 
+const STATIC_COMMANDS = [
+  { id: "tab-cockpit", kind: "模块导航", title: "1. 全景驾驶舱 (Executive Cockpit)", sub: "拖拽 KPI、A股分时、双模型归因、另类情绪", action: { type: "NAV_TAB", tab: "cockpit" } },
+  { id: "tab-datahub", kind: "模块导航", title: "2. 五类全量数据看板 (5-Source Data Hub)", sub: "跨资产比价、32衍生表、18.5万宏观日历、95万舆情检索、1000篇研报", action: { type: "NAV_TAB", tab: "datahub" } },
+  { id: "tab-regime", kind: "模块导航", title: "3. 市场状态工作室 (Market Regime Studio)", sub: "双模型热力图、What-If黑天鹅推演、自定义权重回测沙盒", action: { type: "NAV_TAB", tab: "regime" } },
+  { id: "tab-features", kind: "模块导航", title: "4. 特征工程与防过拟合 (Feature Lab)", sub: "22维特征表、单因子双轴Z分走势图、PCA与条件相关性矩阵", action: { type: "NAV_TAB", tab: "features" } },
+  { id: "tab-alerts", kind: "模块导航", title: "5. 实时流与智能预警 (Real-Time Stream & CEP)", sub: "危机回放、10万条压测、告警一键确认(Ack)、飞书机器人通知", action: { type: "NAV_TAB", tab: "alerts" } },
+  { id: "tab-governance", kind: "模块导航", title: "6. 数据治理与血缘 (Governance & Lineage)", sub: "六层血缘拓扑、77文件SHA256审计、RBAC隔离样本解敏", action: { type: "NAV_TAB", tab: "governance" } },
+  { id: "view-inspector", kind: "架构与接口", title: "架构与接口中心 (System · RBAC · OpenAPI · GraphQL)", sub: "微服务探针、五类数据时效性、RBAC权限矩阵、OpenAPI / GraphQL 在线调试", action: { type: "VIEW_INSPECTOR" } },
+  { id: "cmd-brief", kind: "投研工具", title: "📄 生成今日市场状态投研晨报 (支持打印 / 导出 PDF)", sub: "自动汇总当前双模型判定、核心归因与跨资产配置建议", action: { type: "DAILY_BRIEF" } },
+  { id: "tm-2008", kind: "时光机锚点", title: "🕰 时光机：2008-10-15 雷曼破产全球金融危机", sub: "回溯 2008 GFC 当日双模型判定、极端因子 Z 分、宏观日历与新闻", action: { type: "TIME_MACHINE", date: "2008-10-15" } },
+  { id: "tm-2015", kind: "时光机锚点", title: "🕰 时光机：2015-07-08 A股高杠杆流动性冲击", sub: "回溯 2015 异常波动期间波动率因子与避险资产表现", action: { type: "TIME_MACHINE", date: "2015-07-08" } },
+  { id: "tm-2020", kind: "时光机锚点", title: "🕰 时光机：2020-03-16 新冠疫情全球熔断冲击", sub: "回溯美股熔断当日股债金相关性、宏观预期差与舆情", action: { type: "TIME_MACHINE", date: "2020-03-16" } },
+  { id: "tm-2022", kind: "时光机锚点", title: "🕰 时光机：2022-06-15 美联储激进加息 75bp (样本外)", sub: "回溯 2022 高通胀滞胀/紧缩周期股债双杀切面", action: { type: "TIME_MACHINE", date: "2022-06-15" } },
+  { id: "tm-2024", kind: "时光机锚点", title: "🕰 时光机：2024-09-26 全球降息周期与政策转向 (样本外)", sub: "回溯 2024 秋季跨资产反弹与情绪修复切面", action: { type: "TIME_MACHINE", date: "2024-09-26" } },
+];
+
 export default function App() {
+  const iframeRef = useRef(null);
+  const cmdInputRef = useRef(null);
+  const pendingPostRef = useRef(null);
+
   const [activeView, setActiveView] = useState("workspace");
-  const [model, setModel] = useState("2x2");
+  const [model, setModelState] = useState("2x2");
+  const initialIframeModelRef = useRef("2x2");
+  const [theme, setThemeState] = useState(() => {
+    try {
+      return localStorage.getItem("platform_theme") === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  });
   const [regime, setRegime] = useState(null);
   const [permInfo, setPermInfo] = useState(null);
   const [wsStatus, setWsStatus] = useState("CONNECTING");
   const [lastTick, setLastTick] = useState(null);
-  const [token, setToken] = useState(() => localStorage.getItem("fintech_jwt") || "");
+  const [token, setToken] = useState(() => localStorage.getItem("fintech_jwt") || localStorage.getItem("jwt_token") || "");
   const [authUser, setAuthUser] = useState(() => {
     try {
       const raw = localStorage.getItem("fintech_user");
@@ -18,10 +46,53 @@ export default function App() {
       return null;
     }
   });
+
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [loginUsername, setLoginUsername] = useState("admin");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginErr, setLoginErr] = useState("");
+
+  // Ctrl+K global command palette state
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
+  const [cmdIdx, setCmdIdx] = useState(0);
+  const [searchCatalog, setSearchCatalog] = useState([]);
+
+  // Sync both localStorage keys on startup if one exists
+  useEffect(() => {
+    if (token) {
+      localStorage.setItem("fintech_jwt", token);
+      localStorage.setItem("jwt_token", token);
+    }
+  }, [token]);
+
+  const postToWorkspace = useCallback((payload) => {
+    const win = iframeRef.current?.contentWindow;
+    if (win) {
+      win.postMessage(payload, "*");
+    } else {
+      pendingPostRef.current = payload;
+    }
+  }, []);
+
+  const setModel = useCallback(
+    (nextModel) => {
+      setModelState(nextModel);
+      postToWorkspace({ type: "SET_MODEL", model: nextModel });
+    },
+    [postToWorkspace]
+  );
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => {
+      const next = prev === "light" ? "dark" : "light";
+      try {
+        localStorage.setItem("platform_theme", next);
+      } catch {}
+      postToWorkspace({ type: "SET_THEME", theme: next });
+      return next;
+    });
+  }, [postToWorkspace]);
 
   const refreshState = useCallback(async () => {
     const hdrs = token ? { Authorization: `Bearer ${token}` } : {};
@@ -31,7 +102,19 @@ export default function App() {
         fetch("/api/v1/auth/permissions", { headers: hdrs }),
       ]);
       if (regRes.ok) setRegime(await regRes.json());
-      if (permRes.ok) setPermInfo(await permRes.json());
+      if (permRes.ok) {
+        const pData = await permRes.json();
+        setPermInfo(pData);
+        // Auto-clear expired/stale JWT so UI never shows a zombie logged-in state
+        if (token && pData?.effective_role === "viewer") {
+          localStorage.removeItem("fintech_jwt");
+          localStorage.removeItem("jwt_token");
+          localStorage.removeItem("fintech_user");
+          setToken("");
+          setAuthUser(null);
+          postToWorkspace({ type: "AUTH_SYNC", token: "", user: null });
+        }
+      }
     } catch {
       // keep existing UI state on transient errors
     }
@@ -41,40 +124,170 @@ export default function App() {
     refreshState();
   }, [refreshState]);
 
+  // Preload lightweight catalog for Ctrl+K global search (39 assets + 22 features + 32 derived sheets)
   useEffect(() => {
-    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${proto}//${window.location.host}/ws/realtime`;
-    let ws = null;
-    let retryTimer = null;
-    let unmounted = false;
-
-    const connect = () => {
-      if (unmounted) return;
-      ws = new WebSocket(wsUrl);
-      ws.onopen = () => setWsStatus("CONNECTED");
-      ws.onmessage = (ev) => {
-        try {
-          const msg = JSON.parse(ev.data);
-          if (msg.type === "stream_tick") {
-            setLastTick(msg);
-          }
-        } catch {
-          // ignore non-json frames
-        }
-      };
-      ws.onclose = () => {
-        setWsStatus("DISCONNECTED");
-        if (!unmounted) retryTimer = setTimeout(connect, 3000);
-      };
-    };
-    connect();
-
-    return () => {
-      unmounted = true;
-      if (retryTimer) clearTimeout(retryTimer);
-      if (ws) ws.close();
-    };
+    Promise.all([
+      fetch("/api/v1/data/assets").then((r) => (r.ok ? r.json() : [])),
+      fetch("/api/v1/features/registry").then((r) => (r.ok ? r.json() : [])),
+      fetch("/api/v1/data/derived/sheets").then((r) => (r.ok ? r.json() : [])),
+    ])
+      .then(([assets, feats, sheets]) => {
+        const items = [];
+        (assets || []).forEach((a) => {
+          items.push({
+            id: `asset-${a.asset_code}`,
+            kind: "目标资产",
+            title: `${a.asset_name} (${a.asset_code})`,
+            sub: `${a.asset_class} · ${a.field_type} · ${a.start_date || ""}~${a.end_date || ""} (${a.record_count}条)`,
+            action: { type: "OPEN_ASSET", asset_code: a.asset_code, asset_class: a.asset_class },
+          });
+        });
+        (feats || []).forEach((f) => {
+          items.push({
+            id: `feat-${f.feature_code}`,
+            kind: "22维特征",
+            title: `${f.feature_name} [${f.feature_code}]`,
+            sub: `分组: ${f.feature_group} · 公式: ${f.formula_desc} · 重要性 ${(Number(f.importance_score || 0) * 100).toFixed(2)}%`,
+            action: { type: "OPEN_FEATURE", feature_code: f.feature_code },
+          });
+        });
+        (sheets || []).forEach((s) => {
+          items.push({
+            id: `drv-${s.sheet_name}-${s.series_name}`,
+            kind: "衍生指标",
+            title: `${s.sheet_name} · ${s.series_name}`,
+            sub: `${s.rows_count} 行 · ${s.start_date}~${s.end_date}`,
+            action: { type: "OPEN_DERIVED", key: `${s.sheet_name}|${s.series_name}` },
+          });
+        });
+        setSearchCatalog(items);
+      })
+      .catch(() => {});
   }, []);
+
+  // Listen to messages from embedded standalone.html (single WebSocket source, login request, model/theme sync, Ctrl+K)
+  useEffect(() => {
+    const onMessage = (ev) => {
+      const msg = ev.data;
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "OPEN_LOGIN") {
+        setShowLoginModal(true);
+      } else if (msg.type === "OPEN_CMD_K") {
+        setCmdOpen(true);
+        setCmdQuery("");
+        setCmdIdx(0);
+      } else if (msg.type === "MODEL_CHANGED" && (msg.model === "2x2" || msg.model === "gmm")) {
+        setModelState(msg.model);
+      } else if (msg.type === "THEME_CHANGED" && (msg.theme === "light" || msg.theme === "dark")) {
+        setThemeState(msg.theme);
+      } else if (msg.type === "WS_STATUS") {
+        setWsStatus(msg.status);
+      } else if (msg.type === "WS_TICK") {
+        setWsStatus("CONNECTED");
+        setLastTick(msg.tick);
+      } else if (msg.type === "WORKSPACE_READY") {
+        postToWorkspace({ type: "AUTH_SYNC", token, user: authUser });
+        postToWorkspace({ type: "SET_THEME", theme });
+        if (pendingPostRef.current) {
+          const p = pendingPostRef.current;
+          pendingPostRef.current = null;
+          setTimeout(() => postToWorkspace(p), 120);
+        }
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [authUser, postToWorkspace, theme, token]);
+
+  // Fallback WS only when user switches to GovernanceInspector (iframe unmounted)
+  useEffect(() => {
+    if (activeView === "workspace") return;
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${proto}//${window.location.host}/ws/realtime`);
+    ws.onopen = () => setWsStatus("CONNECTED");
+    ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "stream_tick") setLastTick(msg);
+      } catch {}
+    };
+    ws.onclose = () => setWsStatus("DISCONNECTED");
+    return () => ws.close();
+  }, [activeView]);
+
+  // Global Ctrl+K / Cmd+K shortcut
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+        setCmdQuery("");
+        setCmdIdx(0);
+      } else if (e.key === "Escape") {
+        setCmdOpen(false);
+        setShowLoginModal(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (cmdOpen) {
+      setTimeout(() => cmdInputRef.current?.focus(), 30);
+    }
+  }, [cmdOpen]);
+
+  const filteredCommands = useMemo(() => {
+    const all = [...STATIC_COMMANDS, ...searchCatalog];
+    const q = cmdQuery.trim().toLowerCase();
+    if (!q) return all.slice(0, 18);
+    return all
+      .filter((item) => `${item.kind} ${item.title} ${item.sub}`.toLowerCase().includes(q))
+      .slice(0, 24);
+  }, [cmdQuery, searchCatalog]);
+
+  const executeCommand = useCallback(
+    (item) => {
+      if (!item) return;
+      setCmdOpen(false);
+      const act = item.action;
+      if (act.type === "VIEW_INSPECTOR") {
+        setActiveView("inspector");
+        return;
+      }
+      if (activeView !== "workspace") {
+        pendingPostRef.current = { type: "CMD_EXEC", action: act };
+        setActiveView("workspace");
+      } else {
+        postToWorkspace({ type: "CMD_EXEC", action: act });
+      }
+    },
+    [activeView, postToWorkspace]
+  );
+
+  const openDailyBrief = useCallback(() => {
+    const payload = { type: "CMD_EXEC", action: { type: "DAILY_BRIEF" } };
+    if (activeView !== "workspace") {
+      pendingPostRef.current = payload;
+      setActiveView("workspace");
+    } else {
+      postToWorkspace(payload);
+    }
+  }, [activeView, postToWorkspace]);
+
+  const openTimeMachine = useCallback(
+    (tradeDate) => {
+      const payload = { type: "CMD_EXEC", action: { type: "TIME_MACHINE", date: tradeDate } };
+      if (activeView !== "workspace") {
+        pendingPostRef.current = payload;
+        setActiveView("workspace");
+      } else {
+        postToWorkspace(payload);
+      }
+    },
+    [activeView, postToWorkspace]
+  );
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -91,12 +304,14 @@ export default function App() {
         return;
       }
       localStorage.setItem("fintech_jwt", data.access_token);
+      localStorage.setItem("jwt_token", data.access_token);
       const usr = { username: data.username, role: data.role };
       localStorage.setItem("fintech_user", JSON.stringify(usr));
       setToken(data.access_token);
       setAuthUser(usr);
       setLoginPassword("");
       setShowLoginModal(false);
+      postToWorkspace({ type: "AUTH_SYNC", token: data.access_token, user: usr });
     } catch (err) {
       setLoginErr(String(err));
     }
@@ -104,18 +319,36 @@ export default function App() {
 
   const handleLogout = () => {
     localStorage.removeItem("fintech_jwt");
+    localStorage.removeItem("jwt_token");
     localStorage.removeItem("fintech_user");
     setToken("");
     setAuthUser(null);
+    postToWorkspace({ type: "AUTH_SYNC", token: "", user: null });
   };
 
+  const isLight = theme === "light";
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100vh", width: "100vw", overflow: "hidden", background: "#020617" }}>
+    <div
+      className="app-shell"
+      style={{
+        background: isLight ? "#f5f5f7" : "#020617",
+      }}
+    >
       <TopControlBar
         activeView={activeView}
         setActiveView={setActiveView}
         model={model}
         setModel={setModel}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onOpenCmdK={() => {
+          setCmdOpen(true);
+          setCmdQuery("");
+          setCmdIdx(0);
+        }}
+        onOpenTimeMachine={openTimeMachine}
+        onOpenDailyBrief={openDailyBrief}
         regime={regime}
         wsStatus={wsStatus}
         lastTick={lastTick}
@@ -127,21 +360,134 @@ export default function App() {
 
       {activeView === "workspace" ? (
         <iframe
-          key={model}
+          ref={iframeRef}
+          className="app-workspace-frame"
           title="Market Regime Full Research Workspace"
-          src={`/static/standalone.html?model=${encodeURIComponent(model)}`}
-          style={{ flex: 1, width: "100%", border: "none", display: "block" }}
+          src={`/static/standalone.html?embed=1&v=20261210f&model=${encodeURIComponent(initialIframeModelRef.current)}`}
         />
       ) : (
-        <GovernanceInspector model={model} token={token} permInfo={permInfo} />
+        <GovernanceInspector model={model} token={token} permInfo={permInfo} theme={theme} />
       )}
 
+      {/* Global Ctrl+K Command Palette */}
+      {cmdOpen && (
+        <div
+          onClick={() => setCmdOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(2,6,23,0.62)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "flex-start",
+            justifyContent: "center",
+            paddingTop: "10vh",
+            zIndex: 9998,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "92%",
+              maxWidth: 620,
+              background: isLight ? "#ffffff" : "#0f172a",
+              border: `1px solid ${isLight ? "#cbd5e1" : "#334155"}`,
+              borderRadius: 14,
+              boxShadow: "0 20px 50px rgba(0,0,0,0.45)",
+              overflow: "hidden",
+              color: isLight ? "#0f172a" : "#f8fafc",
+              fontFamily: "system-ui, -apple-system, sans-serif",
+            }}
+          >
+            <div style={{ padding: "12px 16px", borderBottom: `1px solid ${isLight ? "#e2e8f0" : "#1e293b"}`, display: "flex", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: 16 }}>🔍</span>
+              <input
+                ref={cmdInputRef}
+                value={cmdQuery}
+                onChange={(e) => {
+                  setCmdQuery(e.target.value);
+                  setCmdIdx(0);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setCmdIdx((i) => Math.min(i + 1, Math.max(0, filteredCommands.length - 1)));
+                  } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setCmdIdx((i) => Math.max(i - 1, 0));
+                  } else if (e.key === "Enter" && filteredCommands[cmdIdx]) {
+                    e.preventDefault();
+                    executeCommand(filteredCommands[cmdIdx]);
+                  }
+                }}
+                placeholder="输入资产名/代码 (如 沪深300 / 黄金)、特征名 (如 股债相关)、X01 或历史年份 (如 2008 / 2020)..."
+                style={{
+                  flex: 1,
+                  border: "none",
+                  outline: "none",
+                  background: "transparent",
+                  color: isLight ? "#0f172a" : "#f8fafc",
+                  fontSize: 14,
+                }}
+              />
+              <kbd style={{ fontSize: 11, padding: "2px 6px", borderRadius: 4, background: isLight ? "#f1f5f9" : "#1e293b", color: "#64748b" }}>ESC</kbd>
+            </div>
+            <div style={{ maxHeight: 380, overflowY: "auto", padding: 6 }}>
+              {filteredCommands.length === 0 ? (
+                <div style={{ padding: 20, textAlign: "center", color: "#64748b", fontSize: 13 }}>未找到匹配项</div>
+              ) : (
+                filteredCommands.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    onMouseEnter={() => setCmdIdx(idx)}
+                    onClick={() => executeCommand(item)}
+                    style={{
+                      padding: "8px 12px",
+                      borderRadius: 8,
+                      cursor: "pointer",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 10,
+                      background: idx === cmdIdx ? (isLight ? "#eff6ff" : "rgba(37,99,235,0.25)") : "transparent",
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {item.title}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: isLight ? "#64748b" : "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {item.sub}
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        padding: "2px 8px",
+                        borderRadius: 999,
+                        background: isLight ? "#f1f5f9" : "#1e293b",
+                        color: isLight ? "#334155" : "#93c5fd",
+                        fontWeight: 600,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {item.kind}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Unified JWT Login Modal */}
       {showLoginModal && (
         <div
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(2,6,23,0.75)",
+            background: "rgba(2,6,23,0.72)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -151,34 +497,39 @@ export default function App() {
           <form
             onSubmit={handleLogin}
             style={{
-              background: "#0f172a",
-              border: "1px solid #334155",
-              borderRadius: 12,
+              background: isLight ? "#ffffff" : "#0f172a",
+              border: `1px solid ${isLight ? "#cbd5e1" : "#334155"}`,
+              borderRadius: 16,
               padding: 22,
-              width: 340,
-              color: "#f8fafc",
+              width: "calc(100% - 24px)",
+              maxWidth: 360,
+              color: isLight ? "#0f172a" : "#f8fafc",
               fontFamily: "system-ui, sans-serif",
+              boxShadow: "0 20px 45px rgba(0,0,0,0.4)",
             }}
           >
-            <h3 style={{ margin: "0 0 12px 0", fontSize: 16 }}>JWT 角色认证与数据权限解锁</h3>
+            <h3 style={{ margin: "0 0 8px 0", fontSize: 16 }}>JWT 角色认证（全站单点生效）</h3>
+            <p style={{ margin: "0 0 12px 0", fontSize: 12, color: isLight ? "#64748b" : "#94a3b8", lineHeight: 1.5 }}>
+              登录一次即同时解锁「模块 5 实时流与告警处置」「模块 6 异常隔离样本原值解敏」与「治理中心角色矩阵」。
+            </p>
             <div style={{ marginBottom: 10 }}>
-              <label style={{ display: "block", fontSize: 12, color: "#94a3b8", marginBottom: 4 }}>账号 (admin / analyst)</label>
+              <label style={{ display: "block", fontSize: 12, color: isLight ? "#475569" : "#94a3b8", marginBottom: 4 }}>账号 (admin / analyst)</label>
               <input
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
                 style={{
                   width: "100%",
                   boxSizing: "border-box",
-                  background: "#1e293b",
-                  border: "1px solid #475569",
+                  background: isLight ? "#f8fafc" : "#1e293b",
+                  border: `1px solid ${isLight ? "#cbd5e1" : "#475569"}`,
                   borderRadius: 6,
-                  padding: "6px 10px",
-                  color: "#fff",
+                  padding: "7px 10px",
+                  color: isLight ? "#0f172a" : "#fff",
                 }}
               />
             </div>
             <div style={{ marginBottom: 12 }}>
-              <label style={{ display: "block", fontSize: 12, color: "#94a3b8", marginBottom: 4 }}>密码 (.env 或运行时密钥)</label>
+              <label style={{ display: "block", fontSize: 12, color: isLight ? "#475569" : "#94a3b8", marginBottom: 4 }}>密码 (本地 .env 或运行时密钥)</label>
               <input
                 type="password"
                 value={loginPassword}
@@ -186,25 +537,25 @@ export default function App() {
                 style={{
                   width: "100%",
                   boxSizing: "border-box",
-                  background: "#1e293b",
-                  border: "1px solid #475569",
+                  background: isLight ? "#f8fafc" : "#1e293b",
+                  border: `1px solid ${isLight ? "#cbd5e1" : "#475569"}`,
                   borderRadius: 6,
-                  padding: "6px 10px",
-                  color: "#fff",
+                  padding: "7px 10px",
+                  color: isLight ? "#0f172a" : "#fff",
                 }}
               />
             </div>
-            {loginErr && <div style={{ color: "#f87171", fontSize: 12, marginBottom: 10 }}>{loginErr}</div>}
+            {loginErr && <div style={{ color: "#ef4444", fontSize: 12, marginBottom: 10 }}>{loginErr}</div>}
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
               <button
                 type="button"
                 onClick={() => setShowLoginModal(false)}
                 style={{
                   background: "transparent",
-                  color: "#94a3b8",
-                  border: "1px solid #334155",
+                  color: isLight ? "#475569" : "#94a3b8",
+                  border: `1px solid ${isLight ? "#cbd5e1" : "#334155"}`,
                   borderRadius: 6,
-                  padding: "5px 12px",
+                  padding: "6px 12px",
                   cursor: "pointer",
                 }}
               >
@@ -217,7 +568,7 @@ export default function App() {
                   color: "#fff",
                   border: "none",
                   borderRadius: 6,
-                  padding: "5px 14px",
+                  padding: "6px 14px",
                   fontWeight: 600,
                   cursor: "pointer",
                 }}

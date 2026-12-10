@@ -16,6 +16,9 @@
     "#f59e0b": "#ff9500",
     "#ef4444": "#ff3b30",
     "#a78bfa": "#5856d6",
+    "#0b1324": "#eef2f6",
+    "#0f172a": "#eef2f6",
+    "#1e293b": "#f1f5f9",
     "rgba(51,65,85,0.4)": "rgba(0,0,0,0.06)",
     "rgba(51, 65, 85, 0.4)": "rgba(0,0,0,0.06)",
     "rgba(148,163,184,0.2)": "rgba(0,0,0,0.06)",
@@ -80,18 +83,26 @@
     }
   }
 
-  window.toggleAppleTheme = function () {
-    document.body.classList.toggle("apple-dark");
-    const isDark = document.body.classList.contains("apple-dark");
-    try { localStorage.setItem("platform_theme", isDark ? "dark" : "light"); } catch (_) {}
+  window.applyAppleTheme = function (mode, notifyParent = false) {
+    const wantDark = mode === "dark";
+    document.body.classList.toggle("apple-dark", wantDark);
+    try { localStorage.setItem("platform_theme", wantDark ? "dark" : "light"); } catch (_) {}
     const btn = document.getElementById("apple-theme-toggle");
-    if (btn) btn.textContent = isDark ? "☀️ Apple 浅色" : "🌙 原版深色";
+    if (btn) btn.textContent = wantDark ? "☀️ Apple 浅色" : "🌙 原版深色";
     _instances.forEach((inst) => {
       if (inst._lastRawOption && !inst.isDisposed()) {
         const optWithZoom = preserveDataZoom(inst, inst._lastRawOption);
         inst.setOption(optWithZoom, true);
       }
     });
+    if (notifyParent && window.parent && window.parent !== window) {
+      try { window.parent.postMessage({ type: "THEME_CHANGED", theme: wantDark ? "dark" : "light" }, "*"); } catch (_) {}
+    }
+  };
+
+  window.toggleAppleTheme = function () {
+    const nextMode = document.body.classList.contains("apple-dark") ? "light" : "dark";
+    window.applyAppleTheme(nextMode, true);
   };
 
   window.addEventListener("DOMContentLoaded", () => {

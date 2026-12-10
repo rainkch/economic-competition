@@ -94,3 +94,38 @@ def test_runtime_keys_generation_without_env(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("ADMIN_DEFAULT_PASSWORD", "NewStrongRuntimePass_2026!")
     runtime_keys.main()
     assert "NewStrongRuntimePass_2026!" in (tmp_path / "app").read_text(encoding="utf-8")
+
+
+def test_time_machine_snapshot_and_custom_backtest_sandbox():
+    # 1. Cross-5-dataset Time-Machine snapshot (both primary & read-replica pool)
+    r_snap = reader.get("/api/v1/regimes/snapshot?trade_date=2020-03-16")
+    assert r_snap.status_code == 200
+    snap = r_snap.json()
+    assert snap["trade_date"] <= "2020-03-16"
+    assert snap["quadrant"]["regime_label"] in ("复苏", "过热", "滞胀", "衰退")
+    assert snap["gmm"] is not None
+    assert len(snap["top_features"]) >= 15
+    assert len(snap["asset_moves"]) >= 5
+    assert isinstance(snap["macro_events"], list)
+    assert isinstance(snap["headlines"], list)
+
+    # 2. Major macro surprise pins filter
+    r_cal = reader.get("/api/v1/data/calendar?major_only=true&start_date=2020-01-01&limit=10")
+    assert r_cal.status_code == 200
+    cal_items = r_cal.json()["items"]
+    assert len(cal_items) > 0
+    assert all(item["surprise"] is not None and abs(float(item["surprise"])) > 0 for item in cal_items)
+
+    # 3. Interactive custom allocation backtest sandbox (default GMM @ 10bps matches canonical 0.782 Sharpe)
+    r_bt_def = client.post("/api/v1/regimes/backtest-custom", json={"model": "gmm", "tc_bps": 10.0})
+    assert r_bt_def.status_code == 200
+    bt_def = r_bt_def.json()
+    assert abs(bt_def["strategy_metrics"]["sharpe"] - 0.782) < 0.01
+    assert len(bt_def["dates"]) > 500
+
+    # Higher transaction cost must strictly reduce net annual return
+    r_bt_high_tc = client.post("/api/v1/regimes/backtest-custom", json={"model": "2x2", "tc_bps": 45.0, "preset": "aggressive"})
+    r_bt_zero_tc = client.post("/api/v1/regimes/backtest-custom", json={"model": "2x2", "tc_bps": 0.0, "preset": "aggressive"})
+    assert r_bt_high_tc.status_code == 200 and r_bt_zero_tc.status_code == 200
+    assert r_bt_zero_tc.json()["strategy_metrics"]["ann_return_pct"] >= r_bt_high_tc.json()["strategy_metrics"]["ann_return_pct"]
+

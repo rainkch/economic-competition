@@ -875,7 +875,18 @@ def evaluate_alert_rules(db_path: Path = DB_PATH, only_rule: str | None = None) 
             "INSERT INTO alert_event (rule_code, trade_date, severity, title, detail_json) VALUES (?, ?, ?, ?, ?)",
             events_to_insert,
         )
-    return {"generated": len(events_to_insert)}
+    latest_event = None
+    if events_to_insert:
+        top = max(events_to_insert, key=lambda x: x[1])
+        d_obj = json.loads(top[4])
+        latest_event = {
+            "rule_code": top[0],
+            "trade_date": top[1],
+            "severity": top[2],
+            "title": top[3],
+            "summary": f"{d_obj.get('metric')}={d_obj.get('value')} (阈值 {d_obj.get('threshold')}, 状态: {d_obj.get('regime_label')})",
+        }
+    return {"generated": len(events_to_insert), "latest_event": latest_event}
 
 
 if __name__ == "__main__":

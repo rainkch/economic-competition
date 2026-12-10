@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import RegimeChartCard from "./RegimeChartCard";
 
-const DEFAULT_GQL = `{
-  currentRegime(model: "2x2") {
+const buildDefaultGql = (mode) => `{
+  currentRegime(model: "${mode}") {
     tradeDate
     regimeId
     regimeLabel
@@ -14,7 +14,7 @@ const DEFAULT_GQL = `{
     assetName
     recordCount
   }
-  recentAlerts(limit: 4) {
+  recentAlerts(limit: 4, model: "${mode}") {
     id
     ruleCode
     tradeDate
@@ -23,38 +23,42 @@ const DEFAULT_GQL = `{
   }
 }`;
 
-export default function GovernanceInspector({ model, token, permInfo }) {
+export default function GovernanceInspector({ model, token, permInfo, theme = "dark" }) {
+  const isLight = theme === "light";
   const [sysInfo, setSysInfo] = useState(null);
   const [quality, setQuality] = useState(null);
   const [quarantine, setQuarantine] = useState([]);
   const [versions, setVersions] = useState(null);
   const [history, setHistory] = useState([]);
-  const [gqlQuery, setGqlQuery] = useState(DEFAULT_GQL);
+  const [gqlQuery, setGqlQuery] = useState(() => buildDefaultGql(model));
+  const [gqlDirty, setGqlDirty] = useState(false);
   const [gqlResult, setGqlResult] = useState(null);
   const [gqlMs, setGqlMs] = useState(null);
+  const [apiTab, setApiTab] = useState("graphql"); // "graphql" | "openapi"
 
   useEffect(() => {
     const hdrs = token ? { Authorization: `Bearer ${token}` } : {};
-    fetch("/api/v1/system/services").then((r) => r.json()).then(setSysInfo).catch(() => {});
-    fetch("/api/v1/data/quality").then((r) => r.json()).then(setQuality).catch(() => {});
+    fetch("/api/v1/system/services").then((r) => (r.ok ? r.json() : null)).then(setSysInfo).catch(() => {});
+    fetch("/api/v1/data/quality").then((r) => (r.ok ? r.json() : null)).then(setQuality).catch(() => {});
     fetch("/api/v1/data/quality/quarantine?limit=10", { headers: hdrs })
-      .then((r) => r.json())
-      .then(setQuarantine)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setQuarantine(Array.isArray(d) ? d : []))
       .catch(() => {});
-    fetch("/api/v1/features/versions").then((r) => r.json()).then(setVersions).catch(() => {});
+    fetch("/api/v1/features/versions").then((r) => (r.ok ? r.json() : null)).then(setVersions).catch(() => {});
     fetch(`/api/v1/regimes/history?limit=600&model=${model}`)
-      .then((r) => r.json())
-      .then(setHistory)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setHistory(Array.isArray(d) ? d : []))
       .catch(() => {});
   }, [model, token]);
 
-  const runGraphql = async () => {
+  const runGraphql = async (queryOverride) => {
+    const qText = typeof queryOverride === "string" ? queryOverride : gqlQuery;
     const t0 = performance.now();
     try {
       const resp = await fetch("/graphql", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: gqlQuery }),
+        body: JSON.stringify({ query: qText }),
       });
       const body = await resp.json();
       setGqlMs((performance.now() - t0).toFixed(2));
@@ -65,74 +69,80 @@ export default function GovernanceInspector({ model, token, permInfo }) {
   };
 
   useEffect(() => {
-    runGraphql();
-  }, []);
+    if (!gqlDirty) {
+      const nextQ = buildDefaultGql(model);
+      setGqlQuery(nextQ);
+      runGraphql(nextQ);
+    }
+  }, [model]);
 
   const qSum = quality?.summary || {};
   const matrix = permInfo?.matrix || {};
+  const cardBg = isLight ? "#ffffff" : "#0f172a";
+  const borderCol = isLight ? "#e2e8f0" : "#1e293b";
+  const subBg = isLight ? "#f8fafc" : "#1e293b";
+  const textMain = isLight ? "#0f172a" : "#f8fafc";
+  const textMuted = isLight ? "#64748b" : "#94a3b8";
 
   return (
     <div
+      className="gov-inspector"
       style={{
-        padding: 20,
-        overflowY: "auto",
-        height: "calc(100vh - 48px)",
-        background: "#020617",
-        color: "#e2e8f0",
+        background: isLight ? "#f5f5f7" : "#020617",
+        color: textMain,
         fontFamily: "system-ui, -apple-system, sans-serif",
-        boxSizing: "border-box",
       }}
     >
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginBottom: 16 }}>
-        <div style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 10, padding: 14 }}>
-          <div style={{ color: "#94a3b8", fontSize: 12 }}>数据质量 · 完整性 (Completeness)</div>
+      <div className="gov-kpi-grid">
+        <div style={{ background: cardBg, border: `1px solid ${borderCol}`, borderRadius: 14, padding: 14, minWidth: 0 }}>
+          <div style={{ color: textMuted, fontSize: 12 }}>数据质量 · 完整性 (Completeness)</div>
           <div style={{ fontSize: 22, fontWeight: 700, color: "#10b981", marginTop: 4 }}>
             {qSum.overall_completeness_pct ?? "--"}%
           </div>
-          <div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>{qSum.denominator_note || "77 个源文件审计"}</div>
+          <div style={{ color: textMuted, fontSize: 11, marginTop: 4 }}>{qSum.denominator_note || "77 个源文件审计"}</div>
         </div>
-        <div style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 10, padding: 14 }}>
-          <div style={{ color: "#94a3b8", fontSize: 12 }}>数据质量 · 一致性 (Consistency)</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: "#38bdf8", marginTop: 4 }}>
+        <div style={{ background: cardBg, border: `1px solid ${borderCol}`, borderRadius: 14, padding: 14, minWidth: 0 }}>
+          <div style={{ color: textMuted, fontSize: 12 }}>数据质量 · 一致性 (Consistency)</div>
+          <div style={{ fontSize: 22, fontWeight: 700, color: "#0284c7", marginTop: 4 }}>
             {qSum.overall_consistency_pct ?? "--"}%
           </div>
-          <div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>
+          <div style={{ color: textMuted, fontSize: 11, marginTop: 4 }}>
             冲突/异常隔离 {qSum.total_quarantined_rows ?? 0} 行 · 重复剔除 {qSum.total_duplicate_rows ?? 0} 行
           </div>
         </div>
-        <div style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 10, padding: 14 }}>
-          <div style={{ color: "#94a3b8", fontSize: 12 }}>数据质量 · 时效性 (Timeliness)</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: "#a78bfa", marginTop: 4 }}>
+        <div style={{ background: cardBg, border: `1px solid ${borderCol}`, borderRadius: 14, padding: 14, minWidth: 0 }}>
+          <div style={{ color: textMuted, fontSize: 12 }}>数据质量 · 时效性 (Timeliness)</div>
+          <div style={{ fontSize: 22, fontWeight: 700, color: "#7c3aed", marginTop: 4 }}>
             {qSum.overall_timeliness_pct ?? "--"}%
           </div>
-          <div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>
+          <div style={{ color: textMuted, fontSize: 11, marginTop: 4 }}>
             五类数据源最新截止日全部对齐准点 (ON_TIME)
           </div>
         </div>
-        <div style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 10, padding: 14 }}>
-          <div style={{ color: "#94a3b8", fontSize: 12 }}>二级缓存与特征注册版本</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: "#f59e0b", marginTop: 4 }}>
+        <div style={{ background: cardBg, border: `1px solid ${borderCol}`, borderRadius: 14, padding: 14, minWidth: 0 }}>
+          <div style={{ color: textMuted, fontSize: 12 }}>二级缓存与特征注册版本</div>
+          <div style={{ fontSize: 22, fontWeight: 700, color: "#d97706", marginTop: 4 }}>
             {versions?.active_version || "v1.2"} · {sysInfo?.cache?.hit_rate_pct ?? 0}% 命中
           </div>
-          <div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>
+          <div style={{ color: textMuted, fontSize: 11, marginTop: 4 }}>
             {sysInfo?.cache?.backend || "L1_LOCAL"} · 注册特征 {versions?.registered_features_count ?? 22} 项
           </div>
         </div>
       </div>
 
       <div style={{ marginBottom: 16 }}>
-        <RegimeChartCard history={history} model={model} />
+        <RegimeChartCard history={history} model={model} theme={theme} />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
-        {/* Left: Microservices & Middleware + Timeliness Breakdown */}
-        <div style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 10, padding: 16 }}>
-          <h3 style={{ margin: "0 0 10px 0", fontSize: 14, color: "#f8fafc" }}>
+      <div className="gov-two-col">
+        <div style={{ background: cardBg, border: `1px solid ${borderCol}`, borderRadius: 14, padding: 16, minWidth: 0 }}>
+          <h3 style={{ margin: "0 0 10px 0", fontSize: 14, color: textMain }}>
             微服务网关与五类数据源时效性监控（MySQL + ClickHouse + Redis + MinIO + Kafka）
           </h3>
+          <div className="gov-table-scroll">
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginBottom: 12 }}>
             <thead>
-              <tr style={{ color: "#94a3b8", borderBottom: "1px solid #1e293b", textAlign: "left" }}>
+              <tr style={{ color: textMuted, borderBottom: `1px solid ${borderCol}`, textAlign: "left" }}>
                 <th style={{ padding: "6px 4px" }}>组件/服务</th>
                 <th style={{ padding: "6px 4px" }}>职责与协议</th>
                 <th style={{ padding: "6px 4px" }}>状态</th>
@@ -140,46 +150,47 @@ export default function GovernanceInspector({ model, token, permInfo }) {
             </thead>
             <tbody>
               {(sysInfo?.services || []).map((s) => (
-                <tr key={s.name} style={{ borderBottom: "1px solid #1e293b" }}>
+                <tr key={s.name} style={{ borderBottom: `1px solid ${borderCol}` }}>
                   <td style={{ padding: "6px 4px", fontWeight: 600 }}>{s.name} (:{s.port})</td>
-                  <td style={{ padding: "6px 4px", color: "#94a3b8" }}>{s.protocol}</td>
+                  <td style={{ padding: "6px 4px", color: textMuted }}>{s.protocol}</td>
                   <td style={{ padding: "6px 4px", color: "#10b981", fontWeight: 600 }}>{s.status}</td>
                 </tr>
               ))}
               {(sysInfo?.middleware?.components || []).map((m) => (
-                <tr key={m.name} style={{ borderBottom: "1px solid #1e293b" }}>
+                <tr key={m.name} style={{ borderBottom: `1px solid ${borderCol}` }}>
                   <td style={{ padding: "6px 4px" }}>{m.name}</td>
-                  <td style={{ padding: "6px 4px", color: "#94a3b8" }}>{m.role}</td>
-                  <td style={{ padding: "6px 4px", color: m.status === "UP" || m.status === "ACTIVE" ? "#10b981" : "#f59e0b" }}>
+                  <td style={{ padding: "6px 4px", color: textMuted }}>{m.role}</td>
+                  <td style={{ padding: "6px 4px", color: m.status === "UP" || m.status === "ACTIVE" ? "#10b981" : "#d97706" }}>
                     {m.status}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
 
-          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: "#cbd5e1" }}>
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: textMain }}>
             五类数据集时效性核查 (Timeliness Audit)
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
+          <div className="gov-time-grid">
             {(qSum.timeliness_by_category || []).map((t) => (
-              <div key={t.dataset_category} style={{ background: "#1e293b", borderRadius: 6, padding: 8, fontSize: 11 }}>
-                <div style={{ fontWeight: 700, color: "#f8fafc" }}>{t.dataset_category}</div>
-                <div style={{ color: "#94a3b8", marginTop: 2 }}>{t.latest_date}</div>
-                <div style={{ color: "#34d399", marginTop: 2 }}>{t.timeliness_status} (滞后 {t.lag_days}d)</div>
+              <div key={t.dataset_category} style={{ background: subBg, border: `1px solid ${borderCol}`, borderRadius: 6, padding: 8, fontSize: 11 }}>
+                <div style={{ fontWeight: 700, color: textMain }}>{t.dataset_category}</div>
+                <div style={{ color: textMuted, marginTop: 2 }}>{t.latest_date}</div>
+                <div style={{ color: "#10b981", marginTop: 2, fontWeight: 600 }}>{t.timeliness_status} (滞后 {t.lag_days}d)</div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Right: Feature Versioning & RBAC Data Permission Matrix */}
-        <div style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 10, padding: 16 }}>
-          <h3 style={{ margin: "0 0 10px 0", fontSize: 14, color: "#f8fafc" }}>
+        <div style={{ background: cardBg, border: `1px solid ${borderCol}`, borderRadius: 14, padding: 16, minWidth: 0 }}>
+          <h3 style={{ margin: "0 0 10px 0", fontSize: 14, color: textMain }}>
             特征版本管理谱系 & RBAC 角色级数据权限控制
           </h3>
+          <div className="gov-table-scroll">
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginBottom: 14 }}>
             <thead>
-              <tr style={{ color: "#94a3b8", borderBottom: "1px solid #1e293b", textAlign: "left" }}>
+              <tr style={{ color: textMuted, borderBottom: `1px solid ${borderCol}`, textAlign: "left" }}>
                 <th style={{ padding: "6px 4px" }}>版本</th>
                 <th style={{ padding: "6px 4px" }}>发布日期</th>
                 <th style={{ padding: "6px 4px" }}>状态</th>
@@ -188,45 +199,46 @@ export default function GovernanceInspector({ model, token, permInfo }) {
             </thead>
             <tbody>
               {(versions?.versions || []).map((v) => (
-                <tr key={v.version} style={{ borderBottom: "1px solid #1e293b" }}>
+                <tr key={v.version} style={{ borderBottom: `1px solid ${borderCol}` }}>
                   <td style={{ padding: "6px 4px", fontWeight: 700 }}>{v.version}</td>
-                  <td style={{ padding: "6px 4px", color: "#94a3b8" }}>{v.released_at}</td>
-                  <td style={{ padding: "6px 4px", color: v.status === "ACTIVE" ? "#10b981" : "#94a3b8" }}>{v.status}</td>
-                  <td style={{ padding: "6px 4px", color: "#cbd5e1" }}>{v.changelog}</td>
+                  <td style={{ padding: "6px 4px", color: textMuted }}>{v.released_at}</td>
+                  <td style={{ padding: "6px 4px", color: v.status === "ACTIVE" ? "#10b981" : textMuted, fontWeight: 600 }}>{v.status}</td>
+                  <td style={{ padding: "6px 4px" }}>{v.changelog}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
 
-          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: "#cbd5e1" }}>
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: textMain }}>
             三级角色数据权限与隔离区敏感原值脱敏实测（当前角色：{permInfo?.effective_role || "viewer"}）
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 10 }}>
+          <div className="gov-rbac-grid">
             {Object.entries(matrix).map(([rk, rv]) => (
               <div
                 key={rk}
                 style={{
-                  background: permInfo?.effective_role === rk ? "rgba(37,99,235,0.2)" : "#1e293b",
-                  border: permInfo?.effective_role === rk ? "1px solid #3b82f6" : "1px solid transparent",
+                  background: permInfo?.effective_role === rk ? "rgba(37,99,235,0.14)" : subBg,
+                  border: permInfo?.effective_role === rk ? "1px solid #3b82f6" : `1px solid ${borderCol}`,
                   borderRadius: 6,
                   padding: 8,
                   fontSize: 11,
                 }}
               >
                 <div style={{ fontWeight: 700 }}>{rv.label}</div>
-                <div style={{ color: "#94a3b8", marginTop: 3 }}>
+                <div style={{ color: textMuted, marginTop: 3 }}>
                   隔离原值：{rv.unmasked_quarantine_raw ? "完整可见" : "自动脱敏"}
                 </div>
-                <div style={{ color: "#94a3b8" }}>
+                <div style={{ color: textMuted }}>
                   规则与流控：{rv.can_manage_rules_and_stream ? "读写授权" : "只读保护"}
                 </div>
               </div>
             ))}
           </div>
           {quarantine.length > 0 && (
-            <div style={{ background: "#020617", border: "1px solid #1e293b", borderRadius: 6, padding: 8, fontSize: 11 }}>
+            <div style={{ background: subBg, border: `1px solid ${borderCol}`, borderRadius: 6, padding: 8, fontSize: 11 }}>
               隔离样本实时读取示例：文件 <code>{quarantine[0].source_file}</code> ｜ 原始值：
-              <code style={{ color: quarantine[0].masked_by_rbac ? "#f59e0b" : "#34d399", marginLeft: 6 }}>
+              <code style={{ color: quarantine[0].masked_by_rbac ? "#d97706" : "#10b981", marginLeft: 6, fontWeight: 700 }}>
                 {quarantine[0].raw_value}
               </code>
             </div>
@@ -234,61 +246,133 @@ export default function GovernanceInspector({ model, token, permInfo }) {
         </div>
       </div>
 
-      {/* GraphQL Interactive Explorer */}
-      <div style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 10, padding: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <h3 style={{ margin: 0, fontSize: 14, color: "#f8fafc" }}>
-            Strawberry GraphQL 交互式查询终端 (POST /graphql {gqlMs ? `· 耗时 ${gqlMs} ms` : ""})
-          </h3>
-          <button
-            type="button"
-            onClick={runGraphql}
-            style={{
-              background: "#2563eb",
-              color: "#fff",
-              border: "none",
-              borderRadius: 6,
-              padding: "5px 14px",
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
-          >
-            执行 GraphQL 查询
-          </button>
+      <div style={{ background: cardBg, border: `1px solid ${borderCol}`, borderRadius: 14, padding: 16, minWidth: 0 }}>
+        <div className="gov-gql-head">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <h3 style={{ margin: 0, fontSize: 14, color: textMain }}>
+              开发者接口交互中心
+            </h3>
+            <div
+              className="top-view-pill"
+              style={{
+                background: isLight ? "rgba(229,229,234,0.76)" : "#1e293b",
+                border: `1px solid ${borderCol}`,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setApiTab("graphql")}
+                style={{
+                  background: apiTab === "graphql" ? (isLight ? "#ffffff" : "#2563eb") : "transparent",
+                  color: apiTab === "graphql" ? (isLight ? "#0f172a" : "#ffffff") : textMuted,
+                }}
+              >
+                ⚡ GraphQL 查询台 {gqlMs && apiTab === "graphql" ? `(${gqlMs}ms)` : ""}
+              </button>
+              <button
+                type="button"
+                onClick={() => setApiTab("openapi")}
+                style={{
+                  background: apiTab === "openapi" ? (isLight ? "#ffffff" : "#2563eb") : "transparent",
+                  color: apiTab === "openapi" ? (isLight ? "#0f172a" : "#ffffff") : textMuted,
+                }}
+              >
+                📖 OpenAPI / Swagger (/docs)
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <a
+              href={apiTab === "graphql" ? "/graphql" : "/docs"}
+              target="_blank"
+              rel="noreferrer"
+              style={{
+                color: textMuted,
+                border: `1px solid ${borderCol}`,
+                borderRadius: 999,
+                padding: "4px 11px",
+                fontSize: 12,
+                textDecoration: "none",
+                fontWeight: 500,
+              }}
+            >
+              新标签页打开 ↗
+            </a>
+            {apiTab === "graphql" && (
+              <button
+                type="button"
+                onClick={() => runGraphql()}
+                style={{
+                  background: isLight ? "#1d1d1f" : "#2563eb",
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: 999,
+                  padding: "5px 14px",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                执行查询
+              </button>
+            )}
+          </div>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-          <textarea
-            value={gqlQuery}
-            onChange={(e) => setGqlQuery(e.target.value)}
-            rows={11}
+
+        {apiTab === "graphql" ? (
+          <div className="gov-gql-grid">
+            <textarea
+              value={gqlQuery}
+              onChange={(e) => {
+                setGqlDirty(true);
+                setGqlQuery(e.target.value);
+              }}
+              rows={11}
+              style={{
+                width: "100%",
+                minWidth: 0,
+                background: isLight ? "#f8fafc" : "#020617",
+                color: textMain,
+                border: `1px solid ${borderCol}`,
+                borderRadius: 10,
+                padding: 10,
+                fontFamily: "monospace",
+                fontSize: 12,
+                resize: "vertical",
+              }}
+            />
+            <pre
+              style={{
+                margin: 0,
+                width: "100%",
+                minWidth: 0,
+                background: isLight ? "#0f172a" : "#020617",
+                color: "#6ee7b7",
+                border: `1px solid ${borderCol}`,
+                borderRadius: 10,
+                padding: 10,
+                fontSize: 12,
+                maxHeight: 230,
+                overflow: "auto",
+              }}
+            >
+              {gqlResult ? JSON.stringify(gqlResult, null, 2) : "点击执行查询..."}
+            </pre>
+          </div>
+        ) : (
+          <iframe
+            title="OpenAPI Swagger Documentation"
+            src="/docs"
             style={{
-              background: "#020617",
-              color: "#e2e8f0",
-              border: "1px solid #334155",
-              borderRadius: 8,
-              padding: 10,
-              fontFamily: "monospace",
-              fontSize: 12,
-              resize: "vertical",
+              width: "100%",
+              height: 460,
+              border: `1px solid ${borderCol}`,
+              borderRadius: 10,
+              background: "#ffffff",
             }}
           />
-          <pre
-            style={{
-              margin: 0,
-              background: "#020617",
-              color: "#6ee7b7",
-              border: "1px solid #334155",
-              borderRadius: 8,
-              padding: 10,
-              fontSize: 12,
-              maxHeight: 230,
-              overflow: "auto",
-            }}
-          >
-            {gqlResult ? JSON.stringify(gqlResult, null, 2) : "点击执行查询..."}
-          </pre>
-        </div>
+        )}
       </div>
     </div>
   );

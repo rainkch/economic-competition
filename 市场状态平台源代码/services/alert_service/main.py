@@ -28,15 +28,14 @@ class RuleCreateRequest(BaseModel):
 
 class RecipientCreateRequest(BaseModel):
     name: str
-    email: str
-    feishu_webhook: str = ""
+    feishu_webhook: str
+    feishu_secret: str = ""
     min_severity: str = "WARNING"
     enabled: bool = True
 
 
-class TestEmailRequest(BaseModel):
-    email: str | None = None
-    channel: str = "all"  # all | email | feishu
+class TestNotifyRequest(BaseModel):
+    target_id: int | None = None
     severity: str = "WARNING"
     title: str = "测试预警：市场波动率突破阈值"
 
@@ -201,6 +200,20 @@ def trigger_evaluation() -> Dict[str, Any]:
                 ).fetchall()
             ]
         sync_metadata_to_mysql(dim_rows, db_path=DB_PATH)
+    latest_ev = res.get("latest_event")
+    if res.get("generated", 0) > 0 and isinstance(latest_ev, dict):
+        notifier.dispatch_alert_async(
+            alert_code=latest_ev["rule_code"],
+            severity=latest_ev["severity"],
+            title=latest_ev["title"],
+            detail={
+                "触发方式": "JSON 规则引擎批量评估",
+                "本次新增命中数": f"{res['generated']} 条",
+                "交易日期": latest_ev.get("trade_date", "--"),
+                "触发详情": latest_ev.get("summary", ""),
+            },
+            db_path=DB_PATH,
+        )
     return res
 
 
@@ -218,7 +231,14 @@ def list_recipients() -> Dict[str, Any]:
 @app.post("/recipients")
 def create_recipient(req: RecipientCreateRequest) -> Dict[str, Any]:
     try:
-        return notifier.upsert_recipient(req.name, req.email, req.min_severity, req.enabled, req.feishu_webhook, DB_PATH)
+        return notifier.upsert_recipient(
+            req.name,
+            req.feishu_webhook,
+            req.min_severity,
+            req.enabled,
+            req.feishu_secret,
+            DB_PATH,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -237,15 +257,14 @@ def list_dispatches(limit: int = 30) -> List[Dict[str, Any]]:
 
 
 @app.post("/notify/test")
-def send_test_email(req: TestEmailRequest) -> Dict[str, Any]:
+def send_test_notify(req: TestNotifyRequest) -> Dict[str, Any]:
     results = notifier.dispatch_alert_sync(
-        alert_code="TEST_NOTIFY_ALERT",
+        alert_code="TEST_FEISHU_ALERT",
         severity=req.severity,
         title=req.title,
-        detail={"触发方式": "人工一键测试", "渠道": req.channel, "来源": "Market Regime Platform"},
+        detail={"触发方式": "人工一键测发飞书", "渠道": "飞书群自定义机器人 Webhook", "来源": "Market Regime Platform"},
         bypass_cooldown=True,
-        target_email=req.email,
-        channel=req.channel,
+        target_id=req.target_id,
         db_path=DB_PATH,
     )
-    return {"smtp": notifier.smtp_status(), "feishu": notifier.feishu_status(), "dispatched": len(results), "results": results}
+    return {"feishu": notifier.feishu_status(DB_PATH), "dispatched": len(results), "results": results}

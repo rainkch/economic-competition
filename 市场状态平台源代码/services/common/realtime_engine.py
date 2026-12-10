@@ -105,6 +105,7 @@ class RealtimeStreamEngine:
         self._quadrant_cache = None
         self.kafka = None
         self.series = "market"
+        self.on_alert_persisted = None
 
         # Online Regime model parameters (loaded lazily from warehouse)
         self._model_loaded = False
@@ -114,6 +115,7 @@ class RealtimeStreamEngine:
         self._scale: Optional[np.ndarray] = None
         self._centroids: Optional[np.ndarray] = None
         self._smooth_probs: np.ndarray = np.array([0.25, 0.25, 0.25, 0.25], dtype=float)
+        self._ref_closes: Dict[str, float] = {}
 
         # Feed task state
         self._feed_task: Optional[asyncio.Task] = None
@@ -137,8 +139,14 @@ class RealtimeStreamEngine:
             reg = conn.execute(
                 "SELECT prob_r0, prob_r1, prob_r2, prob_r3 FROM ads_market_regime ORDER BY trade_date DESC LIMIT 1"
             ).fetchone()
+            ref_rows = conn.execute(
+                "SELECT p.asset_code, p.value FROM dwd_asset_price p "
+                "INNER JOIN (SELECT asset_code, MAX(trade_date) AS md FROM dwd_asset_price GROUP BY asset_code) m "
+                "ON p.asset_code = m.asset_code AND p.trade_date = m.md"
+            ).fetchall()
         finally:
             conn.close()
+        self._ref_closes = {r["asset_code"]: float(r["value"]) for r in ref_rows if r["value"] and float(r["value"]) > 0}
         if row:
             p = json.loads(row["payload_json"])
             self._core_cols = p["core_cols"]
@@ -231,15 +239,54 @@ class RealtimeStreamEngine:
         risk = dict(self._infer_online_regime(asset, row), model="gmm")
         bar_freq = self._normalize_bar_freq(tick.get("bar_freq"), tick.get("source", "kafka"))
         tick_vol_bps = None
+        tick_zscore = None
         if bar_freq == "tick":
             key = (tick.get("series", "market"), asset, bar_freq)
             state = self.states.setdefault(key, AssetWindowState(window=20))
-            tick_vol_bps = state.update(float(tick["value"]), bar_freq="tick")["tick_vol_bps"]
+            t_feat = state.update(float(tick["value"]), bar_freq="tick")
+            tick_vol_bps = t_feat["tick_vol_bps"]
+            tick_zscore = t_feat["ret_zscore"]
         context = self._daily_regime(day) if quadrant.DEFAULT == "2x2" else risk
         self.events_processed += 1
         alert = row.get("cep_alert")
         if alert:
             alert = dict(alert, message=f"{asset} 交易日波动异常", event_id=tick.get("event_id"))
+        elif bar_freq == "tick" and (
+            (tick_vol_bps is not None and tick_vol_bps > 45.0)
+            or (tick_zscore is not None and abs(tick_zscore) > 2.8)
+        ):
+            now_m = time.monotonic()
+            ckey = ("INTRADAY_TICK_CEP", asset)
+            if now_m - self._last_cep.get(ckey, -float("inf")) >= 300:
+                self._last_cep[ckey] = now_m
+                sev = "CRITICAL" if (tick_zscore is not None and abs(tick_zscore) > 3.5) else "WARNING"
+                alert = {
+                    "rule_code": "INTRADAY_TICK_CEP",
+                    "asset_code": asset,
+                    "trade_date": day,
+                    "severity": sev,
+                    "tick_vol_bps": round(tick_vol_bps or 0.0, 2),
+                    "ret_zscore": round(tick_zscore or 0.0, 3),
+                    "message": f"{asset} 盘中Tick尾部异动 (TickVol={round(tick_vol_bps or 0.0, 1)}bps)",
+                    "event_id": tick.get("event_id"),
+                }
+        elif tick.get("source") == "api_tick":
+            ref_px = self._ref_closes.get(asset)
+            cur_px = float(tick["value"])
+            if ref_px and ref_px > 0:
+                jump = (cur_px - ref_px) / ref_px
+                if abs(jump) >= 0.05:
+                    sev = "CRITICAL" if abs(jump) >= 0.08 else "WARNING"
+                    alert = {
+                        "rule_code": "MANUAL_TICK_SHOCK_CEP",
+                        "asset_code": asset,
+                        "trade_date": day,
+                        "severity": sev,
+                        "jump_pct": round(jump * 100.0, 2),
+                        "message": f"{asset} 单条注入价格极端跳变 ({jump * 100.0:+.2f}%, 基准 {ref_px})",
+                        "event_id": tick.get("event_id"),
+                    }
+        if alert:
             self.cep_alerts_total += 1
             self.recent_cep_alerts.appendleft(alert)
         event = {
@@ -299,6 +346,11 @@ class RealtimeStreamEngine:
                 "INSERT INTO alert_event (rule_code, trade_date, severity, title, detail_json) VALUES (%s, %s, %s, %s, %s)",
                 (alert["rule_code"], str(alert["trade_date"])[:10], alert["severity"], alert["message"], json.dumps(alert, ensure_ascii=False)),
             )
+        if ok and callable(self.on_alert_persisted):
+            try:
+                self.on_alert_persisted()
+            except Exception:
+                pass
         return ok
 
     @staticmethod
@@ -347,9 +399,14 @@ class RealtimeStreamEngine:
         vol_metric_label = f"Vol={round((ann_vol or 0)*100,1)}%" if bar_freq == "1d" else f"TickVol={round(tick_vol_bps or 0,1)}bps"
         anomaly = (ann_vol is not None and ann_vol > 0.28) or (zscore is not None and abs(zscore) > 2.5) or drift_detected
         rule = "RIVER_DRIFT_CEP" if drift_detected else "REALTIME_CEP_ANOMALY"
+        if not anomaly and source == "api_tick":
+            ref_px = self._ref_closes.get(asset_code)
+            if ref_px and ref_px > 0 and abs((float(value) - ref_px) / ref_px) >= 0.05:
+                anomaly = True
+                rule = "MANUAL_TICK_SHOCK_CEP"
         key = (rule, asset_code)
         now = time.monotonic()
-        if anomaly and now - self._last_cep.get(key, -float("inf")) >= 300:
+        if anomaly and (source == "api_tick" or now - self._last_cep.get(key, -float("inf")) >= 300):
             self._last_cep[key] = now
             sev = "CRITICAL" if (zscore is not None and abs(zscore) > 3.0) or drift_detected or (ann_vol is not None and ann_vol > 0.42) else "WARNING"
             reason_tag = "River ADWIN 概念漂移" if drift_detected else ("盘中Tick尾部异动" if bar_freq == "tick" else "日频波动/尾部异动")
