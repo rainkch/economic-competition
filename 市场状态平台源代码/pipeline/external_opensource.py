@@ -420,6 +420,8 @@ def fetch_live_cls_corpus(keyword: Optional[str] = None, limit: int = 50) -> Dic
         }
         for h, vals in sorted(buckets.items())
     ]
+    from pipeline.sentiment_nlp import summarize_financial_narratives
+
     return {
         "status": status,
         "fetched_at": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -427,6 +429,7 @@ def fetch_live_cls_corpus(keyword: Optional[str] = None, limit: int = 50) -> Dic
         "page": 1,
         "page_size": limit,
         "daily": daily,
+        "narrative_summary": summarize_financial_narratives(filtered[:limit], top_k_evidence=3),
         "items": filtered[:limit],
     }
 

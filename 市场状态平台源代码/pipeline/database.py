@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 WAREHOUSE_DIR = DATA_DIR / "warehouse"
-MINIO_MIRROR_DIR = DATA_DIR / "minio" / "research-reports"
+MINIO_MIRROR_DIR = Path(os.getenv("LOCAL_MINIO_DIR", str(DATA_DIR / "minio" / "research-reports")))
 DB_PATH = Path(os.getenv("LOCAL_DB_PATH", str(WAREHOUSE_DIR / "fintech_platform.db")))
 
 

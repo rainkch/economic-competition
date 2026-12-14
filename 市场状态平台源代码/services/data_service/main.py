@@ -472,6 +472,137 @@ def search_sentiment_corpus(
         conn.close()
 
 
+class SentimentAnalyzeRequest(BaseModel):
+    texts: Optional[List[str]] = None
+    documents: Optional[List[Dict[str, Any]]] = None
+    lang: str = "zh"
+    top_k_evidence: int = 4
+
+
+@app.get("/sentiment/narrative-summary")
+def get_sentiment_narrative_summary(
+    keyword: Optional[str] = None,
+    source_type: str = Query(default="all", pattern="^(all|news|wechat|reports|tech_x)$"),
+    limit: int = Query(default=120, ge=10, le=500),
+) -> Dict[str, Any]:
+    """Multi-source syntactic sentiment & extractive MMR narrative digest across News, WeChat, Reports & X."""
+    from pathlib import Path
+    from pipeline.sentiment_nlp import summarize_financial_narratives
+
+    conn = get_connection(DB_PATH)
+    docs: List[Dict[str, Any]] = []
+    kw = (keyword or "").strip()
+    like = f"%{kw}%"
+    fallback_minio = Path(r"C:\Users\admin\.gemini\antigravity\scratch\shanghaitech-fintech-platform\data\minio\research-reports")
+    eff_minio = MINIO_MIRROR_DIR if MINIO_MIRROR_DIR.exists() else (fallback_minio if fallback_minio.exists() else MINIO_MIRROR_DIR)
+
+    try:
+        if source_type in ("all", "news"):
+            n_lim = limit if source_type == "news" else max(40, int(limit * 0.55))
+            has_full = conn.execute("SELECT COUNT(*) FROM dwd_news_full").fetchone()[0] > 0
+            tbl = "dwd_news_full" if has_full else "dwd_news_sample"
+            c_expr = "substr(content, 1, 320)" if has_full else "''"
+            if kw:
+                w_sql = "WHERE (title LIKE ? OR content LIKE ?)" if has_full else "WHERE title LIKE ?"
+                p_args = [like, like, n_lim] if has_full else [like, n_lim]
+                rows = conn.execute(
+                    f"SELECT publish_date, source, title, {c_expr} AS body FROM {tbl} {w_sql} ORDER BY publish_date DESC LIMIT ?",
+                    p_args,
+                ).fetchall()
+            else:
+                src_clause = "WHERE source = '财联社'" if has_full else ""
+                rows = conn.execute(
+                    f"SELECT publish_date, source, title, {c_expr} AS body FROM {tbl} {src_clause} ORDER BY publish_date DESC LIMIT ?",
+                    (n_lim,),
+                ).fetchall()
+            for r in rows:
+                docs.append({"date": r["publish_date"], "source": r["source"] or "财联社", "title": r["title"], "content": r["body"], "lang": "zh"})
+
+        if source_type in ("all", "wechat"):
+            w_lim = limit if source_type == "wechat" else max(20, int(limit * 0.25))
+            if kw:
+                rows = conn.execute(
+                    "SELECT publish_date, account_name, title FROM dwd_wechat_articles WHERE title LIKE ? ORDER BY publish_date DESC LIMIT ?",
+                    (like, w_lim),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT publish_date, account_name, title FROM dwd_wechat_articles ORDER BY publish_date DESC LIMIT ?",
+                    (w_lim,),
+                ).fetchall()
+            for r in rows:
+                docs.append({"date": r["publish_date"], "source": f"首席宏观·{r['account_name']}", "title": r["title"], "content": "", "lang": "zh"})
+
+        if source_type in ("all", "reports"):
+            r_lim = limit if source_type == "reports" else max(15, int(limit * 0.20))
+            if kw:
+                rows = conn.execute(
+                    "SELECT report_date, institution, title, object_key, summary_preview FROM dwd_research_reports "
+                    "WHERE title LIKE ? OR summary_preview LIKE ? ORDER BY report_date DESC LIMIT ?",
+                    (like, like, r_lim),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT report_date, institution, title, object_key, summary_preview FROM dwd_research_reports ORDER BY report_date DESC LIMIT ?",
+                    (r_lim,),
+                ).fetchall()
+            for r in rows:
+                body = read_report_object(r["object_key"], eff_minio) or r["summary_preview"] or ""
+                docs.append({"date": r["report_date"], "source": f"机构研报·{r['institution']}", "title": r["title"], "content": body[:500], "lang": "zh"})
+
+        if source_type == "tech_x":
+            has_tf = conn.execute("SELECT COUNT(*) FROM dwd_tech_full").fetchone()[0] > 0
+            ttbl = "dwd_tech_full" if has_tf else "dwd_tech_sample"
+            if kw:
+                rows = conn.execute(
+                    f"SELECT publish_date, author, text FROM {ttbl} WHERE text LIKE ? OR author LIKE ? ORDER BY view_count DESC LIMIT ?",
+                    (like, like, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    f"SELECT publish_date, author, text FROM {ttbl} ORDER BY publish_date DESC, view_count DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
+            for r in rows:
+                docs.append({"date": r["publish_date"], "source": f"X·{r['author']}", "title": str(r["text"] or "")[:110], "content": r["text"], "lang": "en"})
+    finally:
+        conn.close()
+
+    digest = summarize_financial_narratives(docs, top_k_evidence=4)
+    digest["query"] = {"source_type": source_type, "keyword": kw, "requested_limit": limit}
+    return digest
+
+
+@app.post("/sentiment/analyze")
+def analyze_custom_texts(req: SentimentAnalyzeRequest) -> Dict[str, Any]:
+    """Run clause-level syntactic scoring + MMR narrative summarization on user-supplied texts or document objects."""
+    from pipeline.sentiment_nlp import score_clause_syntactic_en, score_clause_syntactic_zh, summarize_financial_narratives
+
+    raw_docs: List[Dict[str, Any]] = []
+    if req.documents:
+        raw_docs.extend(req.documents[:300])
+    if req.texts:
+        for t in req.texts[:300]:
+            raw_docs.append({"title": str(t)[:120], "content": str(t), "lang": req.lang})
+
+    per_doc: List[Dict[str, Any]] = []
+    for idx_d, d in enumerate(raw_docs):
+        txt = f"{d.get('title', '')} {d.get('content', '')}".strip()
+        lg = str(d.get("lang") or req.lang)
+        if lg == "en":
+            pol, pan = score_clause_syntactic_en(txt)
+            per_doc.append({"index": idx_d, "polarity_score": pol, "panic_hits": pan, "policy_net": 0.0, "corp_breadth": 0.0, "epistemic_uncertainty": 0.0})
+        else:
+            pol, pan, pnet, corp, unc = score_clause_syntactic_zh(txt)
+            per_doc.append({"index": idx_d, "polarity_score": pol, "panic_hits": pan, "policy_net": pnet, "corp_breadth": corp, "epistemic_uncertainty": unc})
+
+    return {
+        "count": len(per_doc),
+        "items": per_doc,
+        "narrative_summary": summarize_financial_narratives(raw_docs, top_k_evidence=max(1, min(req.top_k_evidence, 8))),
+    }
+
+
 @app.get("/reports")
 def list_reports(
     keyword: Optional[str] = None,
@@ -514,7 +645,10 @@ def get_report_detail(report_id: int) -> Dict[str, Any]:
             raise HTTPException(status_code=404, detail="研报不存在")
         d = dict(row)
         d["topics"] = json.loads(d.pop("topics_json") or "[]")
-        content = read_report_object(d["object_key"], MINIO_MIRROR_DIR)
+        from pathlib import Path
+        fallback_minio = Path(r"C:\Users\admin\.gemini\antigravity\scratch\shanghaitech-fintech-platform\data\minio\research-reports")
+        eff_minio = MINIO_MIRROR_DIR if MINIO_MIRROR_DIR.exists() else (fallback_minio if fallback_minio.exists() else MINIO_MIRROR_DIR)
+        content = read_report_object(d["object_key"], eff_minio)
         d["content_markdown"] = content if content is not None else d["summary_preview"]
         return d
     finally:

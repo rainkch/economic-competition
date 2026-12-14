@@ -569,6 +569,33 @@ async def gw_sentiment_search(
     )
 
 
+@app.get("/api/v1/data/sentiment/narrative-summary")
+async def gw_sentiment_narrative_summary(
+    keyword: Optional[str] = None,
+    source_type: str = Query(default="all", pattern="^(all|news|wechat|reports|tech_x)$"),
+    limit: int = Query(default=120, ge=10, le=500),
+):
+    return await _rpc_get(
+        DATA_SERVICE_URL,
+        "/sentiment/narrative-summary",
+        {"keyword": keyword, "source_type": source_type, "limit": limit},
+        lambda: data_svc.get_sentiment_narrative_summary(keyword, source_type, limit),
+        cache_key=f"sent:narrative:{source_type}:{keyword}:{limit}",
+        ttl=60.0,
+    )
+
+
+@app.post("/api/v1/data/sentiment/analyze")
+async def gw_sentiment_analyze(req: data_svc.SentimentAnalyzeRequest):
+    return await _rpc_mutate(
+        "POST",
+        DATA_SERVICE_URL,
+        "/sentiment/analyze",
+        req.model_dump(),
+        lambda: data_svc.analyze_custom_texts(req),
+    )
+
+
 @app.get("/api/v1/data/reports")
 async def gw_reports(keyword: Optional[str] = None, institution: Optional[str] = None, limit: int = 50):
     return await _rpc_get(
@@ -1186,7 +1213,7 @@ _READ_PATH_RE = re.compile(
     r"^("
     r"/health"
     r"|/api/v1/regimes/(current|history|macro|snapshot|allocation-advice|allocation-advice\.csv|export\.csv)"
-    r"|/api/v1/data/(overview|assets|assets/[^/]+/series|derived/(sheets|series)|calendar|sentiment/(daily|feed|search)|reports|reports/\d+|quality|quality/quarantine|lineage|asset-extensions)"
+    r"|/api/v1/data/(overview|assets|assets/[^/]+/series|derived/(sheets|series)|calendar|sentiment/(daily|feed|search|narrative-summary)|reports|reports/\d+|quality|quality/quarantine|lineage|asset-extensions)"
     r"|/api/v1/features/(registry|versions|series|diagnostics|multimodal-ablation)"
     r"|/api/v1/reports/daily-brief"
     r")$"
