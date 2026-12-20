@@ -375,8 +375,7 @@ def fetch_live_cls_corpus(keyword: Optional[str] = None, limit: int = 50) -> Dic
             time_col = next((c for c in df.columns if "时间" in str(c) or "time" in str(c).lower()), None)
 
             top = df.head(80).copy()
-            texts = top[title_col].fillna("").astype(str) + " " + top[content_col].fillna("").astype(str)
-            scores = score_sentiment_series(texts, lang="zh")
+            from pipeline.sentiment_nlp import annotate_sentiment_doc
             today_str = time.strftime("%Y-%m-%d")
             fresh: List[Dict[str, Any]] = []
             for idx, (_, r) in enumerate(top.iterrows()):
@@ -387,6 +386,7 @@ def fetch_live_cls_corpus(keyword: Optional[str] = None, limit: int = 50) -> Dic
                 content = str(r.get(content_col, "") or "").strip()
                 if not title:
                     title = content[:70]
+                ann = annotate_sentiment_doc(title, content, lang="zh")
                 fresh.append(
                     {
                         "publish_date": pub,
@@ -394,7 +394,9 @@ def fetch_live_cls_corpus(keyword: Optional[str] = None, limit: int = 50) -> Dic
                         "source": "财联社 7×24 实时电报",
                         "title": title[:180],
                         "content": content[:500],
-                        "sentiment_score": round(float(scores[idx]), 3),
+                        "sentiment_score": ann["sentiment_score"],
+                        "sentiment_label": ann["sentiment_label"],
+                        "signal_tags": ann["signal_tags"],
                     }
                 )
             items = fresh

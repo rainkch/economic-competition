@@ -142,6 +142,7 @@ CREATE TABLE IF NOT EXISTS dwd_news_full (
     sentiment_score REAL DEFAULT 0.0
 );
 CREATE INDEX IF NOT EXISTS idx_news_full_date ON dwd_news_full(publish_date DESC);
+CREATE INDEX IF NOT EXISTS idx_news_full_src_date ON dwd_news_full(source, publish_date DESC, id DESC);
 CREATE VIRTUAL TABLE IF NOT EXISTS dwd_news_fts USING fts5(
     title,
     content,

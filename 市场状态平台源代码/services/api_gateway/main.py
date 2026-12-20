@@ -511,13 +511,23 @@ async def gw_calendar(
     end_date: Optional[str] = None,
     limit: int = 100,
     major_only: bool = False,
+    released_only: bool = False,
+    surprise_only: bool = False,
 ):
-    ck = f"data:cal:{keyword}:{start_date}:{end_date}:{limit}" if not major_only else f"data:cal:maj:{keyword}:{start_date}:{end_date}:{limit}"
+    ck = f"data:cal:{keyword}:{start_date}:{end_date}:{limit}:{int(major_only)}:{int(released_only)}:{int(surprise_only)}"
     return await _rpc_get(
         DATA_SERVICE_URL,
         "/calendar",
-        {"keyword": keyword, "start_date": start_date, "end_date": end_date, "limit": limit, "major_only": major_only},
-        lambda: data_svc.query_macro_calendar(keyword, start_date, end_date, limit, major_only),
+        {
+            "keyword": keyword,
+            "start_date": start_date,
+            "end_date": end_date,
+            "limit": limit,
+            "major_only": major_only,
+            "released_only": released_only,
+            "surprise_only": surprise_only,
+        },
+        lambda: data_svc.query_macro_calendar(keyword, start_date, end_date, limit, major_only, released_only, surprise_only),
         cache_key=ck,
         ttl=60.0,
     )
@@ -558,13 +568,14 @@ async def gw_sentiment_search(
     keyword: Optional[str] = None,
     page: int = Query(default=1, ge=1, le=50000),
     page_size: int = Query(default=25, ge=1, le=200),
+    high_signal_only: bool = Query(default=False),
 ):
     return await _rpc_get(
         DATA_SERVICE_URL,
         "/sentiment/search",
-        {"source_type": source_type, "keyword": keyword, "page": page, "page_size": page_size},
-        lambda: data_svc.search_sentiment_corpus(source_type, keyword, page, page_size),
-        cache_key=f"sent:search:{source_type}:{keyword}:{page}:{page_size}",
+        {"source_type": source_type, "keyword": keyword, "page": page, "page_size": page_size, "high_signal_only": high_signal_only},
+        lambda: data_svc.search_sentiment_corpus(source_type, keyword, page, page_size, high_signal_only),
+        cache_key=f"sent:search:{source_type}:{keyword}:{page}:{page_size}:{int(high_signal_only)}",
         ttl=60.0,
     )
 

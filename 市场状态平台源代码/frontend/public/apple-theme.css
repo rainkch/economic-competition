@@ -549,3 +549,16 @@ body:not(.apple-dark) .dh-metric {
 body:not(.apple-dark) .dh-sub {
   color: #64748b !important;
 }
+body:not(.apple-dark) .sent-digest-bar {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #111827 !important;
+}
+body:not(.apple-dark) .sent-digest-meta {
+  color: #64748b !important;
+}
+body:not(.apple-dark) .sent-tag-chip {
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+  color: #475569 !important;
+}

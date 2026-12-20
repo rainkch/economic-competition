@@ -122,7 +122,7 @@
 
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     th, td { padding: 8px 10px; border-bottom: 1px solid rgba(51, 65, 85, 0.55); text-align: left; }
-    th { color: #94a3b8; font-weight: 600; background: rgba(11, 19, 36, 0.92); position: sticky; top: 0; z-index: 2; }
+    th { color: #94a3b8; font-weight: 600; background: rgba(11, 19, 36, 0.92); position: sticky; top: 0; z-index: 2; white-space: nowrap; }
     tbody tr:hover { background: rgba(56, 189, 248, 0.06); }
     .table-wrap { max-height: 350px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: rgba(7, 13, 25, 0.55); }
 
@@ -671,7 +671,38 @@
       font-size: 11px; color: var(--muted);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+
+    /* Sentiment Workspace Clean Digest & Table Pagination Bars */
+    .sent-digest-bar {
+      padding: 10px 14px; border-radius: 10px; margin-bottom: 12px;
+      background: rgba(15, 23, 42, 0.55); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; line-height: 1.55;
+    }
+    .sent-digest-top {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px;
+    }
+    .sent-digest-meta {
+      font-size: 12px; color: var(--muted);
+    }
+    .sent-table-bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 8px; padding: 8px 2px;
+    }
+    .sent-pager {
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .sent-tag-chip {
+      display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 5px;
+      font-size: 10.5px; font-weight: 500; color: var(--muted);
+      background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(148, 163, 184, 0.24);
+      white-space: nowrap;
+    }
+    .reports-split-grid {
+      display: grid; grid-template-columns: minmax(290px, 0.72fr) minmax(0, 1.58fr);
+      gap: 16px; align-items: start;
+    }
     @media (max-width: 1120px) {
+      .reports-split-grid { grid-template-columns: 1fr; }
       .market-tape { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .market-tape .tape-item:nth-child(4)::before { display: none; }
       .hero-desk { grid-template-columns: 1fr; }
@@ -694,7 +725,7 @@
       .datahub-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
-  <link rel="stylesheet" href="/static/apple-theme.css?v=20261210u" />
+  <link rel="stylesheet" href="/static/apple-theme.css?v=20261216a" />
 </head>
 <body>
 <header>
@@ -999,10 +1030,11 @@
         <label>主标的：<select id="asset-selector" onchange="loadAssetChart()"></select></label>
         <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" onclick="addCurrentAssetToCompare()">＋ 加入比价</button>
         <label>区间：<select id="asset-start-filter" onchange="loadAssetChart()">
-          <option value="">2005 全样本</option>
+          <option value="2005-01-03" selected>2005 至今 (模型对齐)</option>
           <option value="2015-01-01">2015 至今</option>
           <option value="2020-01-01">2020 至今</option>
           <option value="2022-01-01">2022 样本外至今</option>
+          <option value="">全部原始历史 (含2005前)</option>
         </select></label>
         <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;color:var(--muted)">
           <input type="checkbox" id="chk-regime-shade" checked onchange="loadAssetChart()" /> 状态背景色带
@@ -1020,6 +1052,7 @@
         <div id="compare-chips-box" style="display:inline-flex;flex-wrap:wrap;gap:6px"></div>
         <span id="asset-meta-info" class="kpi-sub" style="margin-left:auto"></span>
       </div>
+      <div id="asset-shade-legend" class="kpi-sub" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:6px;font-size:11.5px"></div>
       <div id="chart-asset" class="chart-tall"></div>
       <div class="kpi-sub" style="margin-top:6px">提示：点击走势图任意交易日或宏观事件打点，可直接打开「历史截面还原」对齐当日双模型归因、宏观预期差与新闻研报。</div>
     </div>
@@ -1034,41 +1067,79 @@
 
     <div id="sub-calendar" class="card" style="display:none;margin-bottom:16px">
       <div class="toolbar">
-        <input id="cal-keyword" placeholder="搜索宏观指标，如 CPI / PMI / 非农 / GDP..." style="width:280px" onkeydown="if(event.key==='Enter')loadCalendar()" />
+        <input id="cal-keyword" placeholder="搜索宏观指标，如 CPI / PMI / 非农 / GDP..." style="width:260px" onkeydown="if(event.key==='Enter')loadCalendar()" />
         <button type="button" class="btn" onclick="loadCalendar()">查询宏观日历</button>
-        <span id="cal-total" class="kpi-sub"></span>
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;color:var(--muted)" title="题干日历含 2026-04-25 至 05-23 的未来待公布排期（尚无实际值），默认仅显示已公布记录">
+          <input type="checkbox" id="cal-released-only" checked onchange="loadCalendar()" /> 仅看已公布数据
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;color:var(--muted)" title="仅保留同时具备市场一致预期与实际值的重点指标（7.6万条）">
+          <input type="checkbox" id="cal-surprise-only" onchange="loadCalendar()" /> 仅看含市场预期差
+        </label>
+        <span id="cal-total" class="kpi-sub" style="margin-left:auto"></span>
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>日期</th><th>时间</th><th>国家码</th><th>宏观指标</th><th>前值</th><th>预测值</th><th>实际值</th><th>预期差 (Surprise)</th></tr></thead>
+          <thead>
+            <tr>
+              <th style="width:98px">日期</th>
+              <th style="width:62px">时间</th>
+              <th style="width:82px">国家/地区</th>
+              <th>宏观指标</th>
+              <th style="width:76px;text-align:right">前值</th>
+              <th style="width:76px;text-align:right">预测值</th>
+              <th style="width:76px;text-align:right">实际值</th>
+              <th style="width:96px;text-align:right">预期差</th>
+            </tr>
+          </thead>
           <tbody id="cal-body"></tbody>
         </table>
       </div>
     </div>
 
     <div id="sub-sentiment" class="card" style="display:none;margin-bottom:16px">
-      <div class="toolbar">
-        <label>数据源：<select id="sent-source" onchange="loadSentiment(1)">
-          <option value="news">财经快讯 (90万条历史全量检索)</option>
+      <div class="toolbar" style="margin-bottom:10px">
+        <label>数据源：<select id="sent-source" onchange="onSentimentSourceChange()">
+          <option value="news">财经快讯 (历史全量检索)</option>
           <option value="cls_live">财联社 7×24 实时电报 (在线实时)</option>
           <option value="tech_x">海外 X/Twitter (4.1万条历史检索)</option>
           <option value="wechat">宏观公众号 (7,218篇历史明细)</option>
         </select></label>
-        <input id="sent-keyword" placeholder="输入关键词全量检索正文与标题，如 美联储 / 降息 / 黄金 / 英伟达..." style="width:340px" onkeydown="if(event.key==='Enter')loadSentiment(1)" />
-        <button type="button" class="btn" onclick="loadSentiment(1)">检索舆情</button>
-        <span id="sent-total" class="kpi-sub"></span>
-        <div style="margin-left:auto;display:flex;gap:6px;align-items:center">
-          <button type="button" class="btn btn-ghost" id="sent-prev" onclick="loadSentiment(sentPage - 1)" style="padding:4px 10px">上一页</button>
-          <span id="sent-page-info" class="kpi-sub">1 / 1</span>
-          <button type="button" class="btn btn-ghost" id="sent-next" onclick="loadSentiment(sentPage + 1)" style="padding:4px 10px">下一页</button>
+        <input id="sent-keyword" placeholder="输入关键词检索正文与标题，如 美联储 / 降息 / 黄金 / 英伟达..." style="width:320px" onkeydown="if(event.key==='Enter')loadSentiment(1,false)" />
+        <button type="button" class="btn" onclick="loadSentiment(1,false)">检索舆情</button>
+        <label id="sent-hs-wrap" style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;color:var(--muted)" title="剔除财联社星矿融资余额/大宗交易机器人流水账及互动平台问答，聚焦有效电报；取消勾选可查看全量 90 万条底稿">
+          <input type="checkbox" id="sent-high-signal" checked onchange="loadSentiment(1,false)" /> 过滤流水账与董秘问答
+        </label>
+      </div>
+
+      <div id="sent-digest-bar" class="sent-digest-bar">
+        <div class="sent-digest-meta">正在运行第 3 代句法引擎提取当前视图叙事与多空摘要...</div>
+      </div>
+
+      <div id="chart-sentiment" style="width:100%;height:235px;margin-bottom:10px"></div>
+
+      <div id="sent-table-anchor" class="sent-table-bar">
+        <span id="sent-total" class="kpi-sub">正在加载...</span>
+        <div class="sent-pager">
+          <button type="button" class="btn btn-ghost" id="sent-prev" onclick="changeSentimentPage(sentPage - 1)" style="padding:4px 10px;font-size:12px">上一页</button>
+          <span id="sent-page-info" class="kpi-sub" style="font-variant-numeric:tabular-nums">第 1 / 1 页</span>
+          <button type="button" class="btn btn-ghost" id="sent-next" onclick="changeSentimentPage(sentPage + 1)" style="padding:4px 10px;font-size:12px">下一页</button>
         </div>
       </div>
-      <div id="chart-sentiment" class="chart-box" style="margin-bottom:14px"></div>
+
       <div class="table-wrap">
         <table>
-          <thead><tr><th>日期</th><th>来源/作者</th><th>标题 / 文本摘要（点击日期还原当日截面）</th><th>情绪得分</th></tr></thead>
+          <thead><tr><th style="width:108px">日期</th><th style="width:100px">来源/作者</th><th>标题 / 文本摘要（点击日期还原当日截面）</th><th style="width:118px;text-align:right">句法情绪</th></tr></thead>
           <tbody id="sent-body"></tbody>
         </table>
+      </div>
+
+      <div class="sent-table-bar" style="padding-bottom:0;margin-top:4px">
+        <span class="kpi-sub" style="font-size:11.5px">说明：表格实时采用第 3 代金融句法引擎（含转折/否定/预期落空修正）逐条打分，并标注命中的投研特征维度。</span>
+        <div class="sent-pager">
+          <button type="button" class="btn btn-ghost" id="sent-prev-bottom" onclick="changeSentimentPage(sentPage - 1, true)" style="padding:4px 10px;font-size:12px">上一页</button>
+          <span id="sent-page-info-bottom" class="kpi-sub" style="font-variant-numeric:tabular-nums">第 1 / 1 页</span>
+          <button type="button" class="btn btn-ghost" id="sent-next-bottom" onclick="changeSentimentPage(sentPage + 1, true)" style="padding:4px 10px;font-size:12px">下一页</button>
+        </div>
       </div>
     </div>
 
@@ -1078,11 +1149,19 @@
         <button type="button" class="btn" onclick="loadReports()">检索 1,000 篇研报</button>
         <span id="rep-total" class="kpi-sub"></span>
       </div>
-      <div class="grid-2" style="margin-bottom:0">
-        <div id="chart-rep-topics" class="chart-md"></div>
-        <div class="table-wrap" style="max-height:280px">
+      <div class="reports-split-grid">
+        <div id="chart-rep-topics" class="chart-md" style="height:310px"></div>
+        <div class="table-wrap" style="max-height:340px">
           <table>
-            <thead><tr><th>日期</th><th>机构</th><th>研报标题</th><th>情绪</th><th>全文</th></tr></thead>
+            <thead>
+              <tr>
+                <th style="width:98px">日期</th>
+                <th style="width:76px">机构</th>
+                <th>研报标题</th>
+                <th style="width:72px;text-align:right">情绪</th>
+                <th style="width:68px;text-align:center">全文</th>
+              </tr>
+            </thead>
             <tbody id="rep-body"></tbody>
           </table>
         </div>
@@ -3051,6 +3130,21 @@ async function loadAssetChart() {
     }
   }
 
+  const shadeLegEl = document.getElementById("asset-shade-legend");
+  if (shadeLegEl) {
+    if (wantShade) {
+      const sLabels = engine === "2x2" ? ["复苏", "过热", "滞胀", "衰退"] : ["Risk-On 扩张", "震荡轮动", "通胀/紧缩", "Risk-Off 避险"];
+      const sCols = modelColors();
+      const swatches = sLabels.map((lbl, idx) =>
+        `<span style="display:inline-flex;align-items:center;gap:4px"><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${sCols[idx]};opacity:0.45;border:1px solid ${sCols[idx]}"></i>${escHtml(lbl)}</span>`
+      ).join("");
+      shadeLegEl.style.display = "flex";
+      shadeLegEl.innerHTML = `<span style="font-weight:600">背景色带 (${engine === "2x2" ? "2×2 增长×通胀" : "GMM 跨资产"})：</span>${swatches}<span style="margin-left:auto">彩带覆盖 2005-01 ~ 2026-04 建模期，其前后为原始/续接行情</span>`;
+    } else {
+      shadeLegEl.style.display = "none";
+    }
+  }
+
   const assetChart = getChart("chart-asset");
   assetChart.setOption({
     backgroundColor: "transparent",
@@ -3088,56 +3182,204 @@ async function loadDerivedChart() {
   });
 }
 
+const COUNTRY_CODE_MAP = {
+  "502": "美国", "142": "中国", "116": "日本", "303": "英国", "901": "欧元区",
+  "304": "德国", "305": "法国", "307": "意大利", "312": "西班牙", "331": "瑞士",
+  "501": "加拿大", "500": "北美", "601": "澳大利亚", "609": "新西兰", "133": "韩国",
+  "132": "新加坡", "143": "中国台湾", "110": "中国香港", "111": "印度", "410": "巴西",
+  "429": "墨西哥", "244": "南非", "344": "俄罗斯", "310": "希腊", "122": "马来西亚",
+  "141": "越南", "112": "印尼", "909": "全球", "705": "欧盟", "711": "欧英EFTA",
+  "137": "土耳其", "136": "泰国", "707": "OECD", "330": "瑞典", "347": "乌克兰",
+  "326": "挪威", "129": "菲律宾", "412": "智利", "311": "葡萄牙", "309": "荷兰",
+};
+
 async function loadCalendar() {
   const kw = document.getElementById("cal-keyword").value.trim();
-  const d = await fetch(`/api/v1/data/calendar?limit=80${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`).then(r => r.json());
-  document.getElementById("cal-total").textContent = `匹配总记录：${d.total.toLocaleString()} 条`;
+  const relOnly = Boolean(document.getElementById("cal-released-only")?.checked);
+  const surpOnly = Boolean(document.getElementById("cal-surprise-only")?.checked);
+  const qs = `limit=80&released_only=${relOnly}&surprise_only=${surpOnly}${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`;
+  const d = await fetch(`/api/v1/data/calendar?${qs}`).then(r => r.json());
+  document.getElementById("cal-total").textContent = `匹配记录：${d.total.toLocaleString()} 条` + (relOnly ? "（已公布 · 截至 2026-04-24）" : "（含未公布排期）");
+  const fmtNum = v => (v == null ? `<span class="kpi-sub">—</span>` : Number(v).toLocaleString("en-US", { maximumFractionDigits: 3 }));
   document.getElementById("cal-body").innerHTML = (d.items && d.items.length)
     ? d.items.map(r => {
         const sCls = (r.surprise || 0) > 0 ? "ret-pos" : ((r.surprise || 0) < 0 ? "ret-neg" : "ret-flat");
-        return `<tr><td>${r.occur_date}</td><td>${r.occur_time}</td><td>${r.country_code}</td><td>${r.indicator_name}</td><td>${r.former_val ?? "--"}</td><td>${r.forecast_val ?? "--"}</td><td>${r.fact_val ?? "--"}</td><td class="${sCls}">${r.surprise != null ? r.surprise.toFixed(3) : "--"}</td></tr>`;
+        const cLabel = COUNTRY_CODE_MAP[String(r.country_code)] || String(r.country_code || "—");
+        const factHtml = r.fact_val != null ? `<b>${fmtNum(r.fact_val)}</b>` : `<span class="kpi-sub">待公布</span>`;
+        const surpHtml = r.surprise != null ? `${r.surprise > 0 ? "+" : ""}${Number(r.surprise).toFixed(3)}` : "—";
+        return `<tr>
+          <td style="white-space:nowrap;cursor:pointer;color:var(--accent);font-weight:600" title="点击还原当日历史截面" onclick="openTimeMachine('${escHtml(r.occur_date)}')">${escHtml(r.occur_date)}</td>
+          <td style="white-space:nowrap">${escHtml(r.occur_time || "—")}</td>
+          <td style="white-space:nowrap">${escHtml(cLabel)}</td>
+          <td>${highlightKw(r.indicator_name || "", kw)}</td>
+          <td style="text-align:right;white-space:nowrap">${fmtNum(r.former_val)}</td>
+          <td style="text-align:right;white-space:nowrap">${fmtNum(r.forecast_val)}</td>
+          <td style="text-align:right;white-space:nowrap">${factHtml}</td>
+          <td class="${sCls}" style="text-align:right;white-space:nowrap">${surpHtml}</td>
+        </tr>`;
       }).join("")
     : `<tr><td colspan="8" style="text-align:center;color:var(--muted)">未找到匹配的宏观事件记录</td></tr>`;
 }
 
 let sentPage = 1;
-async function loadSentiment(page = 1) {
+let sentReqSerial = 0;
+
+function onSentimentSourceChange() {
+  const src = document.getElementById("sent-source")?.value || "news";
+  const hsWrap = document.getElementById("sent-hs-wrap");
+  if (hsWrap) hsWrap.style.display = src === "news" ? "inline-flex" : "none";
+  loadSentiment(1, false);
+}
+
+function changeSentimentPage(nextPage, scrollToTable = false) {
+  loadSentiment(nextPage, true);
+  if (scrollToTable) {
+    document.getElementById("sent-table-anchor")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+function renderSentimentDigest(digest) {
+  const bar = document.getElementById("sent-digest-bar");
+  if (!bar) return;
+  if (!digest || !digest.doc_count) {
+    bar.innerHTML = `<div class="sent-digest-meta">当前检索条件下暂无可提炼的句法叙事样本。</div>`;
+    return;
+  }
+  const tone = Number(digest.net_syntactic_tone || 0);
+  const stanceCls = tone > 0.03 ? "tag-SUCCESS" : (tone < -0.03 ? "tag-CRITICAL" : "tag-INFO");
+  const themes = (digest.theme_breakdown || []).slice(0, 3)
+    .map(t => `${escHtml(t.theme)} (${t.net_tone >= 0 ? "+" : ""}${Number(t.net_tone).toFixed(2)})`).join(" · ");
+  const assets = (digest.asset_entity_heat || []).slice(0, 3)
+    .map(a => `${escHtml(a.asset_entity)} ${escHtml(a.tone_label)}`).join(" · ");
+  bar.innerHTML = `
+    <div class="sent-digest-top">
+      <span class="tag ${stanceCls}">${escHtml(digest.regime_stance || "中性")}</span>
+      <span>去噪净情绪 <b style="font-variant-numeric:tabular-nums">${tone >= 0 ? "+" : ""}${tone.toFixed(3)}</b></span>
+      <span class="sent-digest-meta">近 ${digest.doc_count} 篇样本：偏多 <b>${digest.bull_ratio_pct}%</b> · 偏空 <b>${digest.bear_ratio_pct}%</b> · 分歧度 <b>${digest.disagreement_level || "--"}</b></span>
+    </div>
+    <div class="sent-digest-meta">
+      ${themes ? `主导主题：${themes}` : "主导主题：暂无集中宏观主题"}${assets ? ` ｜ 高频资产倾向：${assets}` : ""}
+    </div>
+  `;
+}
+
+function renderSentimentChart(src, daily) {
+  const light = isAppleLight();
+  const txtMain = light ? "#1e293b" : "#cbd5e1";
+  const txtAxis = light ? "#64748b" : "#94a3b8";
+  const splitCol = light ? "rgba(15,23,42,0.08)" : "rgba(51,65,85,0.4)";
+  const dates = (daily || []).map(d => d.trade_date);
+  const sents = (daily || []).map(d => Number(d.avg_sentiment || 0));
+  const counts = (daily || []).map(d => Number(d.doc_count || 0));
+  const cappedNews = src === "news" && counts.filter(c => c >= 990).length > counts.length * 0.4;
+
+  if (cappedNews) {
+    // Avoid useless flat 1000-capped blue bar wall; focus on daily sentiment + 20D trend + zero line
+    const ma20 = sents.map((_, i) => {
+      const start = Math.max(0, i - 19);
+      const slice = sents.slice(start, i + 1);
+      return +(slice.reduce((a, b) => a + b, 0) / slice.length).toFixed(4);
+    });
+    getChart("chart-sentiment").setOption({
+      backgroundColor: "transparent",
+      tooltip: { trigger: "axis" },
+      title: { text: "日度情绪走势（原始抓取日限 1,000 条，已隐去平顶计数柱聚焦情绪拐点）", left: 6, top: 2, textStyle: { color: txtAxis, fontSize: 11.5, fontWeight: 500 } },
+      legend: { right: 8, top: 0, data: ["日均情绪分", "20日情绪趋势 (MA20)"], textStyle: { color: txtMain, fontSize: 11.5 } },
+      grid: { left: 48, right: 20, top: 34, bottom: 26 },
+      xAxis: { type: "category", data: dates, axisLabel: { color: txtAxis, fontSize: 10.5 } },
+      yAxis: { type: "value", name: "情绪分", nameTextStyle: { color: txtAxis }, axisLabel: { color: txtAxis, fontSize: 10.5 }, splitLine: { lineStyle: { color: splitCol } } },
+      series: [
+        {
+          name: "日均情绪分", type: "line", showSymbol: false, data: sents,
+          lineStyle: { color: light ? "rgba(148,163,184,0.65)" : "rgba(148,163,184,0.45)", width: 1.1 },
+          areaStyle: { color: light ? "rgba(30,64,175,0.05)" : "rgba(56,189,248,0.06)" },
+          markLine: { silent: true, symbol: "none", lineStyle: { color: light ? "rgba(15,23,42,0.22)" : "rgba(148,163,184,0.35)", type: "dashed" }, data: [{ yAxis: 0 }] }
+        },
+        {
+          name: "20日情绪趋势 (MA20)", type: "line", showSymbol: false, data: ma20,
+          lineStyle: { color: light ? "#1e40af" : "#f59e0b", width: 2.2 }
+        }
+      ]
+    }, true);
+  } else {
+    getChart("chart-sentiment").setOption({
+      backgroundColor: "transparent",
+      tooltip: { trigger: "axis" },
+      legend: { data: ["文档数(热度)", "日均情绪分"], textStyle: { color: txtMain, fontSize: 11.5 } },
+      grid: { left: 48, right: 48, top: 32, bottom: 26 },
+      xAxis: { type: "category", data: dates, axisLabel: { color: txtAxis, fontSize: 10.5 } },
+      yAxis: [
+        { type: "value", name: "篇数", nameTextStyle: { color: txtAxis }, axisLabel: { color: txtAxis }, splitLine: { lineStyle: { color: splitCol } } },
+        { type: "value", name: "情绪", nameTextStyle: { color: "#d97706" }, axisLabel: { color: "#d97706" }, splitLine: { show: false } }
+      ],
+      series: [
+        { name: "文档数(热度)", type: "bar", data: counts, itemStyle: { color: light ? "rgba(30,64,175,0.22)" : "rgba(56,189,248,0.38)", borderRadius: [3, 3, 0, 0] } },
+        { name: "日均情绪分", type: "line", yAxisIndex: 1, showSymbol: false, data: sents, lineStyle: { color: "#d97706", width: 2.1 } }
+      ]
+    }, true);
+  }
+}
+
+async function loadSentiment(page = 1, pageOnly = false) {
+  const reqId = ++sentReqSerial;
   sentPage = Math.max(1, page);
   const src = document.getElementById("sent-source").value;
   const kw = document.getElementById("sent-keyword").value.trim();
-  let daily, res;
+  const hsWrap = document.getElementById("sent-hs-wrap");
+  if (hsWrap) hsWrap.style.display = src === "news" ? "inline-flex" : "none";
+  const highSignal = src === "news" && Boolean(document.getElementById("sent-high-signal")?.checked);
+
+  let daily = null, res = null, digest = null;
   if (src === "cls_live") {
     res = await fetch(`/api/v1/data/sentiment/live?limit=50${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`).then(r => r.json());
     daily = res.daily || [];
+    digest = res.narrative_summary || null;
+  } else if (pageOnly) {
+    res = await fetch(
+      `/api/v1/data/sentiment/search?source_type=${src}&page=${sentPage}&page_size=25&high_signal_only=${highSignal}${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`
+    ).then(r => r.json());
   } else {
-    [daily, res] = await Promise.all([
+    [daily, res, digest] = await Promise.all([
       fetch(`/api/v1/data/sentiment/daily?source_type=${src}&limit=300`).then(r => r.json()),
-      fetch(`/api/v1/data/sentiment/search?source_type=${src}&page=${sentPage}&page_size=25${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`).then(r => r.json()),
+      fetch(`/api/v1/data/sentiment/search?source_type=${src}&page=${sentPage}&page_size=25&high_signal_only=${highSignal}${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`).then(r => r.json()),
+      fetch(`/api/v1/data/sentiment/narrative-summary?source_type=${src}&limit=120${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`).then(r => r.json()).catch(() => null),
     ]);
   }
+  if (reqId !== sentReqSerial) return;
+
   const totalPages = Math.max(1, Math.ceil((res.total || 0) / (res.page_size || 25)));
   if (sentPage > totalPages) sentPage = totalPages;
   document.getElementById("sent-total").textContent = src === "cls_live"
-    ? `实时电报匹配：${(res.total || 0)} 条（更新于 ${res.fetched_at || "--"}）`
-    : `全量匹配：${(res.total || 0).toLocaleString()} 条`;
-  document.getElementById("sent-page-info").textContent = `第 ${sentPage} / ${totalPages.toLocaleString()} 页`;
-  document.getElementById("sent-prev").disabled = sentPage <= 1;
-  document.getElementById("sent-next").disabled = sentPage >= totalPages;
-  getChart("chart-sentiment").setOption({
-    backgroundColor: "transparent", tooltip: { trigger: "axis" },
-    legend: { data: ["文档数(热度)", "日均情绪分"], textStyle: { color: "#cbd5e1" } },
-    xAxis: { type: "category", data: daily.map(d => d.trade_date), axisLabel: { color: "#94a3b8" } },
-    yAxis: [{ type: "value", name: "篇数", axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } }, { type: "value", name: "情绪", axisLabel: { color: "#f59e0b" }, splitLine: { show: false } }],
-    series: [
-      { name: "文档数(热度)", type: "bar", data: daily.map(d => d.doc_count), itemStyle: { color: "rgba(56,189,248,0.45)", borderRadius: [3,3,0,0] } },
-      { name: "日均情绪分", type: "line", yAxisIndex: 1, showSymbol: false, data: daily.map(d => d.avg_sentiment), lineStyle: { color: "#f59e0b", width: 2.2 } }
-    ]
-  });
+    ? `实时电报：${(res.total || 0)} 条（更新于 ${res.fetched_at || "--"}）`
+    : (highSignal
+        ? `高信噪比电报：${(res.total || 0).toLocaleString()} 条（已过滤星矿流水账与董秘问答）`
+        : `全量底稿匹配：${(res.total || 0).toLocaleString()} 条`);
+  const pageText = `第 ${sentPage.toLocaleString()} / ${totalPages.toLocaleString()} 页`;
+  ["sent-page-info", "sent-page-info-bottom"].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = pageText; });
+  ["sent-prev", "sent-prev-bottom"].forEach(id => { const el = document.getElementById(id); if (el) el.disabled = sentPage <= 1; });
+  ["sent-next", "sent-next-bottom"].forEach(id => { const el = document.getElementById(id); if (el) el.disabled = sentPage >= totalPages; });
+
+  if (!pageOnly) {
+    if (daily) renderSentimentChart(src, daily);
+    renderSentimentDigest(digest);
+  }
+
   document.getElementById("sent-body").innerHTML = (res.items && res.items.length) ? res.items.map(f => {
     const bodySnippet = f.content ? f.content.slice(0, 160) + (f.content.length > 160 ? "..." : "") : "";
     const bodyHtml = bodySnippet ? `<div style="font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.45">${highlightKw(bodySnippet, kw)}</div>` : "";
-    const scCls = f.sentiment_score > 0 ? "ret-pos" : (f.sentiment_score < 0 ? "ret-neg" : "ret-flat");
-    return `<tr><td style="white-space:nowrap;cursor:pointer;color:var(--accent);font-weight:600" title="点击还原当日历史截面" onclick="openTimeMachine('${escHtml(f.publish_date)}')">${escHtml(f.publish_date)}</td><td>${escHtml(f.source || f.author || f.account_name || "--")}</td><td><div>${highlightKw(f.title || f.text || "", kw)}</div>${bodyHtml}</td><td class="${scCls}">${f.sentiment_score}</td></tr>`;
+    const sc = Number(f.sentiment_score || 0);
+    const scCls = sc > 0.08 ? "ret-pos" : (sc < -0.08 ? "ret-neg" : "ret-flat");
+    const scLbl = f.sentiment_label || (sc > 0.08 ? "偏多" : (sc < -0.08 ? "偏空" : "中性"));
+    const scStr = sc > 0.08 ? `+${sc.toFixed(2)}` : (sc < -0.08 ? sc.toFixed(2) : "0.00");
+    const tagsHtml = (f.signal_tags && f.signal_tags.length)
+      ? `<div style="display:flex;justify-content:flex-end;gap:4px;flex-wrap:wrap">${f.signal_tags.map(t => `<span class="sent-tag-chip">${escHtml(t)}</span>`).join("")}</div>`
+      : "";
+    return `<tr>
+      <td style="white-space:nowrap;cursor:pointer;color:var(--accent);font-weight:600" title="点击还原当日历史截面" onclick="openTimeMachine('${escHtml(f.publish_date)}')">${escHtml(f.publish_date)}</td>
+      <td style="white-space:nowrap">${escHtml(f.source || f.author || f.account_name || "--")}</td>
+      <td><div style="font-weight:600">${highlightKw(f.title || f.text || "", kw)}</div>${bodyHtml}</td>
+      <td class="${scCls}" style="text-align:right;white-space:nowrap"><div>${escHtml(scLbl)} ${scStr}</div>${tagsHtml}</td>
+    </tr>`;
   }).join("") : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">未检索到匹配的舆情文本</td></tr>`;
 }
 
@@ -3148,15 +3390,25 @@ async function loadReports() {
   const topicCounts = {};
   d.items.forEach(r => r.topics.forEach(t => { topicCounts[t] = (topicCounts[t] || 0) + 1; }));
   const tEntries = Object.entries(topicCounts).sort((a,b)=>b[1]-a[1]);
+  const light = isAppleLight();
   getChart("chart-rep-topics").setOption({
-    backgroundColor: "transparent", tooltip: { trigger: "item" },
-    title: { text: tEntries.length ? "研报主题分布" : "研报主题分布 (无匹配)", left: "center", textStyle: { color: "#cbd5e1", fontSize: 13 } },
-    series: [{ type: "pie", radius: ["42%", "70%"], center: ["50%", "56%"], label: { color: "#cbd5e1", fontSize: 11 }, data: tEntries.map(([name, value]) => ({ name, value })) }]
+    backgroundColor: "transparent", tooltip: { trigger: "item", formatter: "{b}: {c} 篇 ({d}%)" },
+    title: { text: tEntries.length ? "研报主题分布" : "研报主题分布 (无匹配)", left: "center", top: 4, textStyle: { color: light ? "#1e293b" : "#cbd5e1", fontSize: 13, fontWeight: 600 } },
+    series: [{ type: "pie", radius: ["40%", "66%"], center: ["50%", "56%"], itemStyle: { borderRadius: 5, borderColor: light ? "#ffffff" : "#0b1324", borderWidth: 2 }, label: { color: light ? "#334155" : "#cbd5e1", fontSize: 11 }, data: tEntries.map(([name, value]) => ({ name, value })) }]
   }, true);
   document.getElementById("rep-body").innerHTML = (d.items && d.items.length)
-    ? d.items.map(r =>
-        `<tr><td style="white-space:nowrap">${escHtml(r.report_date)}</td><td>${escHtml(r.institution)}</td><td>${highlightKw(r.title, kw)}</td><td>${r.sentiment_score}</td><td><button class="btn btn-ghost" style="padding:2px 8px;font-size:11.5px" onclick="readReport(${r.id})">阅读</button></td></tr>`
-      ).join("")
+    ? d.items.map(r => {
+        const sc = Number(r.sentiment_score || 0);
+        const scCls = sc > 0.05 ? "ret-pos" : (sc < -0.05 ? "ret-neg" : "ret-flat");
+        const scStr = sc > 0.05 ? `+${sc.toFixed(2)}` : (sc < -0.05 ? sc.toFixed(2) : "0.00");
+        return `<tr>
+          <td style="white-space:nowrap">${escHtml(r.report_date)}</td>
+          <td style="white-space:nowrap">${escHtml(r.institution)}</td>
+          <td style="line-height:1.45">${highlightKw(r.title, kw)}</td>
+          <td class="${scCls}" style="text-align:right;white-space:nowrap">${scStr}</td>
+          <td style="text-align:center;white-space:nowrap"><button type="button" class="btn btn-ghost" style="padding:2px 9px;font-size:11.5px;white-space:nowrap" onclick="readReport(${r.id})">阅读</button></td>
+        </tr>`;
+      }).join("")
     : `<tr><td colspan="5" style="text-align:center;color:var(--muted)">未检索到匹配的机构研报</td></tr>`;
 }
 

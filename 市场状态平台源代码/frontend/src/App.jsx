@@ -363,7 +363,7 @@ export default function App() {
           ref={iframeRef}
           className="app-workspace-frame"
           title="Market Regime Full Research Workspace"
-          src={`/static/standalone.html?embed=1&v=20261210v&model=${encodeURIComponent(initialIframeModelRef.current)}`}
+          src={`/static/standalone.html?embed=1&v=20261217a&model=${encodeURIComponent(initialIframeModelRef.current)}`}
         />
       ) : (
         <GovernanceInspector model={model} token={token} permInfo={permInfo} theme={theme} />

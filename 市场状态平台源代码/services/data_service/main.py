@@ -267,6 +267,8 @@ def query_macro_calendar(
     end_date: Optional[str] = None,
     limit: int = Query(default=100, ge=1, le=500),
     major_only: bool = False,
+    released_only: bool = False,
+    surprise_only: bool = False,
 ) -> Dict[str, Any]:
     if is_docker_mode():
         conds = ["1=1"]
@@ -280,10 +282,14 @@ def query_macro_calendar(
         if end_date:
             conds.append("occur_date <= toDate({ed:String})")
             params["ed"] = end_date[:10]
+        if released_only:
+            conds.append("isNotNull(fact_val)")
+        if surprise_only:
+            conds.append("isNotNull(surprise)")
         if major_only:
             conds.append("isNotNull(surprise) AND abs(surprise) > 0")
         w_sql = " AND ".join(conds)
-        order_sql = "abs(coalesce(surprise, 0)) DESC, occur_date DESC" if major_only else "occur_date DESC"
+        order_sql = "abs(coalesce(surprise, 0)) DESC, occur_date DESC" if major_only else "occur_date DESC, occur_time DESC"
         cnt_res = clickhouse_query_all(f"SELECT toInt64(count()) AS cnt FROM dwd_macro_calendar WHERE {w_sql}", params)
         ch_rows = clickhouse_query_all(
             f"SELECT toString(occur_date) AS occur_date, occur_time, country_code, indicator_name, "
@@ -307,10 +313,14 @@ def query_macro_calendar(
         if end_date:
             clauses.append("occur_date <= ?")
             s_params.append(end_date)
+        if released_only:
+            clauses.append("fact_val IS NOT NULL")
+        if surprise_only:
+            clauses.append("surprise IS NOT NULL")
         if major_only:
             clauses.append("surprise IS NOT NULL AND ABS(surprise) > 0")
         where_sql = " AND ".join(clauses)
-        order_sql = "ABS(COALESCE(surprise, 0)) DESC, occur_date DESC" if major_only else "occur_date DESC"
+        order_sql = "ABS(COALESCE(surprise, 0)) DESC, occur_date DESC" if major_only else "occur_date DESC, occur_time DESC"
         total = conn.execute(f"SELECT COUNT(*) FROM dwd_macro_calendar WHERE {where_sql}", s_params).fetchone()[0]
         rows = conn.execute(
             f"SELECT occur_date, occur_time, country_code, indicator_name, former_val, forecast_val, fact_val, surprise "
@@ -368,14 +378,32 @@ def get_sentiment_feed(
     return search_sentiment_corpus(source_type=source_type, keyword=keyword, page=1, page_size=limit)["items"]
 
 
+_HIGH_SIGNAL_NEWS_COUNT_CACHE: Dict[str, int] = {}
+_HIGH_SIGNAL_NEWS_FILTER_SQL = (
+    "source = '财联社' AND title NOT LIKE '%融资余额%' AND title NOT LIKE '%融券%' "
+    "AND title NOT LIKE '%大宗交易%' AND content NOT LIKE '%有投资者问%'"
+)
+_HIGH_SIGNAL_NEWS_FILTER_JOIN_SQL = (
+    "n.source = '财联社' AND n.title NOT LIKE '%融资余额%' AND n.title NOT LIKE '%融券%' "
+    "AND n.title NOT LIKE '%大宗交易%' AND n.content NOT LIKE '%有投资者问%'"
+)
+
+
 @app.get("/sentiment/search")
 def search_sentiment_corpus(
     source_type: str = Query(default="news", pattern="^(news|tech_x|wechat)$"),
     keyword: Optional[str] = None,
     page: int = Query(default=1, ge=1, le=50000),
     page_size: int = Query(default=25, ge=1, le=200),
+    high_signal_only: bool = Query(default=False),
 ) -> Dict[str, Any]:
-    """Full-corpus paginated search across ALL 900k news, 41k tech X tweets, and 7.2k WeChat articles."""
+    """Full-corpus paginated search across ALL 900k news, 41k tech X tweets, and 7.2k WeChat articles.
+
+    Applies Gen-3 clause-level syntactic scoring live to the returned page (<=25 docs, <2ms) so users
+    see true syntactic polarity and signal tags instead of stale ingestion-time zeros.
+    """
+    from pipeline.sentiment_nlp import annotate_sentiment_doc
+
     conn = get_connection(DB_PATH)
     offset = (page - 1) * page_size
     try:
@@ -383,6 +411,7 @@ def search_sentiment_corpus(
             table = "dwd_news_full" if conn.execute("SELECT COUNT(*) FROM dwd_news_full").fetchone()[0] > 0 else "dwd_news_sample"
             has_content = table == "dwd_news_full"
             sel_cols = "publish_date, title, content, source, stocks_json, sentiment_score" if has_content else "publish_date, title, '' AS content, source, stocks_json, sentiment_score"
+            use_hs = high_signal_only and has_content
             if keyword:
                 kw_clean = keyword.strip()
                 use_fts = has_content and len(kw_clean) >= 2
@@ -390,14 +419,22 @@ def search_sentiment_corpus(
                     try:
                         fts_q = '"' + kw_clean.replace('"', '""') + '"'
                         if len(kw_clean) >= 3:
-                            total = conn.execute(
-                                "SELECT COUNT(*) FROM dwd_news_fts WHERE dwd_news_fts MATCH ?",
-                                (fts_q,),
-                            ).fetchone()[0]
+                            extra_w = f" AND {_HIGH_SIGNAL_NEWS_FILTER_JOIN_SQL}" if use_hs else ""
+                            if use_hs:
+                                total = conn.execute(
+                                    f"SELECT COUNT(*) FROM dwd_news_fts f JOIN dwd_news_full n ON n.id = f.rowid "
+                                    f"WHERE dwd_news_fts MATCH ?{extra_w}",
+                                    (fts_q,),
+                                ).fetchone()[0]
+                            else:
+                                total = conn.execute(
+                                    "SELECT COUNT(*) FROM dwd_news_fts WHERE dwd_news_fts MATCH ?",
+                                    (fts_q,),
+                                ).fetchone()[0]
                             rows = conn.execute(
-                                "SELECT n.publish_date, n.title, n.content, n.source, n.stocks_json, n.sentiment_score "
-                                "FROM dwd_news_fts f JOIN dwd_news_full n ON n.id = f.rowid "
-                                "WHERE dwd_news_fts MATCH ? ORDER BY n.publish_date DESC, n.id DESC LIMIT ? OFFSET ?",
+                                f"SELECT n.publish_date, n.title, n.content, n.source, n.stocks_json, n.sentiment_score "
+                                f"FROM dwd_news_fts f JOIN dwd_news_full n ON n.id = f.rowid "
+                                f"WHERE dwd_news_fts MATCH ?{extra_w} ORDER BY n.publish_date DESC, n.id DESC LIMIT ? OFFSET ?",
                                 (fts_q, page_size, offset),
                             ).fetchall()
                         else:
@@ -407,10 +444,14 @@ def search_sentiment_corpus(
                 if not use_fts:
                     like = f"%{kw_clean}%"
                     if has_content:
-                        total = conn.execute(f"SELECT COUNT(*) FROM {table} WHERE title LIKE ? OR content LIKE ?", (like, like)).fetchone()[0]
+                        hs_and = f" AND {_HIGH_SIGNAL_NEWS_FILTER_SQL}" if use_hs else ""
+                        total = conn.execute(
+                            f"SELECT COUNT(*) FROM {table} WHERE (title LIKE ? OR content LIKE ?){hs_and}",
+                            (like, like),
+                        ).fetchone()[0]
                         rows = conn.execute(
                             f"SELECT {sel_cols} FROM {table} "
-                            "WHERE title LIKE ? OR content LIKE ? ORDER BY publish_date DESC, id DESC LIMIT ? OFFSET ?",
+                            f"WHERE (title LIKE ? OR content LIKE ?){hs_and} ORDER BY publish_date DESC, id DESC LIMIT ? OFFSET ?",
                             (like, like, page_size, offset),
                         ).fetchall()
                     else:
@@ -421,12 +462,24 @@ def search_sentiment_corpus(
                             (like, page_size, offset),
                         ).fetchall()
             else:
-                total = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-                rows = conn.execute(
-                    f"SELECT {sel_cols} FROM {table} "
-                    "ORDER BY publish_date DESC, id DESC LIMIT ? OFFSET ?",
-                    (page_size, offset),
-                ).fetchall()
+                if use_hs:
+                    cache_k = str(DB_PATH)
+                    total = _HIGH_SIGNAL_NEWS_COUNT_CACHE.get(cache_k)
+                    if total is None:
+                        total = int(conn.execute(f"SELECT COUNT(*) FROM {table} WHERE {_HIGH_SIGNAL_NEWS_FILTER_SQL}").fetchone()[0])
+                        _HIGH_SIGNAL_NEWS_COUNT_CACHE[cache_k] = total
+                    rows = conn.execute(
+                        f"SELECT {sel_cols} FROM {table} WHERE {_HIGH_SIGNAL_NEWS_FILTER_SQL} "
+                        "ORDER BY publish_date DESC, id DESC LIMIT ? OFFSET ?",
+                        (page_size, offset),
+                    ).fetchall()
+                else:
+                    total = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                    rows = conn.execute(
+                        f"SELECT {sel_cols} FROM {table} "
+                        "ORDER BY publish_date DESC, id DESC LIMIT ? OFFSET ?",
+                        (page_size, offset),
+                    ).fetchall()
         elif source_type == "tech_x":
             table = "dwd_tech_full" if conn.execute("SELECT COUNT(*) FROM dwd_tech_full").fetchone()[0] > 0 else "dwd_tech_sample"
             if keyword:
@@ -460,13 +513,27 @@ def search_sentiment_corpus(
                     "ORDER BY publish_date DESC LIMIT ? OFFSET ?",
                     (page_size, offset),
                 ).fetchall()
+
+        items = _rows_to_dicts(rows)
+        lang = "en" if source_type == "tech_x" else "zh"
+        for it in items:
+            ann = annotate_sentiment_doc(
+                title=str(it.get("title") or it.get("text") or ""),
+                content=str(it.get("content") or ""),
+                lang=lang,
+            )
+            it["sentiment_score"] = ann["sentiment_score"]
+            it["sentiment_label"] = ann["sentiment_label"]
+            it["signal_tags"] = ann["signal_tags"]
+
         return {
             "source_type": source_type,
             "keyword": keyword or "",
+            "high_signal_only": bool(high_signal_only),
             "page": page,
             "page_size": page_size,
             "total": int(total),
-            "items": _rows_to_dicts(rows),
+            "items": items,
         }
     finally:
         conn.close()

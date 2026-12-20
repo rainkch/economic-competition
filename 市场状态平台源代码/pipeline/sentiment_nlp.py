@@ -56,7 +56,7 @@ LEX_ZH_SYNTACTIC: List[Tuple[re.Pattern, float, str]] = [
     (
         re.compile(
             r"回暖|复苏|回升|企稳|景气|流入|净买入|扩张|利好|走强|韧性|"
-            r"改善|提振|上调评级|获批|大涨|暴涨|反弹|突破"
+            r"改善|提振|上调评级|获批|大涨|暴涨|涨停|逆势拉升|拉升|领涨|走高|反弹|突破"
         ),
         0.85,
         "risk_on",
@@ -72,7 +72,7 @@ LEX_ZH_SYNTACTIC: List[Tuple[re.Pattern, float, str]] = [
     ),
     (
         re.compile(
-            r"暴跌|大跌|重挫|跳水|恐慌|抛售|净流出|净卖出|流出|赎回|"
+            r"暴跌|大跌|重挫|跳水|杀跌|重跌|恐慌|抛售|净流出|净卖出|流出|赎回|"
             r"危机|恶化|跌停|下调评级|警告|冲击|承压|破位|新低|亏损扩大|业绩暴雷"
         ),
         -1.05,
@@ -102,7 +102,8 @@ LEX_ZH_SYNTACTIC: List[Tuple[re.Pattern, float, str]] = [
     (
         re.compile(
             r"拟回购|实施回购|耗资[^，。]{0,10}回购|回购股份|股份回购|回购|增持计划|增持|"
-            r"业绩预增|预增|扭亏为盈|扭亏|重大合同|中标|满产|订单饱满|大单|分红派息|分红|净利增长"
+            r"业绩预增|预增|扭亏为盈|扭亏|重大合同|中标|满产|订单饱满|大单|分红派息|分红|"
+            r"净利润(?:同比)?增长|净利(?:同比)?增长|营收(?:同比)?增长"
         ),
         0.90,
         "corp_pos",
@@ -110,6 +111,7 @@ LEX_ZH_SYNTACTIC: List[Tuple[re.Pattern, float, str]] = [
     (
         re.compile(
             r"减持计划|股东减持|拟减持|减持|业绩预亏|预亏|由盈转亏|亏损|"
+            r"净利润(?:同比)?下降|净利润(?:同比)?下滑|净利(?:同比)?下降|净利(?:同比)?下滑|"
             r"质押违约|补充质押|高比例质押|警示函|冻结|退市|下修业绩|下修|裁员"
         ),
         -1.00,
@@ -644,4 +646,49 @@ def summarize_financial_narratives(docs: List[Dict[str, Any]], top_k_evidence: i
         "top_bullish_evidence": top_bull,
         "top_bearish_evidence": top_bear,
         "summary_text": summary_text,
+    }
+
+
+def annotate_sentiment_doc(title: str = "", content: str = "", lang: str = "zh") -> Dict[str, Any]:
+    """Fast clause-level Gen-3 syntactic annotation for single UI search/live rows (<0.1ms/doc)."""
+    t = str(title or "").strip()
+    c = str(content or "").strip()
+    full = f"{t}。{c[:360]}" if c else t
+    if not full:
+        return {"sentiment_score": 0.0, "sentiment_label": "中性", "signal_tags": []}
+
+    if lang == "en":
+        pol, pan = score_clause_syntactic_en(full)
+        pnet, corp = 0.0, 0.0
+    else:
+        pol, pan, pnet, corp, _ = score_clause_syntactic_zh(full)
+
+    pol_r = round(float(pol), 3)
+    label = "偏多" if pol_r > 0.08 else ("偏空" if pol_r < -0.08 else "中性")
+    tags: List[str] = []
+    if lang != "en":
+        if pan >= 0.9:
+            tags.append("尾部风险")
+        if pnet >= 0.15:
+            tags.append("政策宽松")
+        elif pnet <= -0.15:
+            tags.append("政策收紧")
+        if corp > 0:
+            tags.append("业绩/订单/回购")
+        elif corp < 0:
+            tags.append("减持/亏损风险")
+        if not tags:
+            if QA_PROMPT_RE.search(full) or "有投资者问" in full or "互动平台" in full:
+                tags.append("互动问答")
+            elif PR_FLUFF_RE.search(t):
+                tags.append("常规宣传")
+            elif any(k in t for k in ("融资余额", "融券", "大宗交易")):
+                tags.append("流水播报")
+    else:
+        if pan >= 0.9:
+            tags.append("Risk-Off")
+    return {
+        "sentiment_score": pol_r,
+        "sentiment_label": label,
+        "signal_tags": tags[:2],
     }
