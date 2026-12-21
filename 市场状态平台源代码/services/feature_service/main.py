@@ -736,7 +736,9 @@ def get_multimodal_ablation() -> Dict[str, Any]:
     finally:
         conn.close()
     if row:
-        return json.loads(row["payload_json"])
+        from pipeline.multimodal_ablation import apply_measured_findings
+
+        return apply_measured_findings(json.loads(row["payload_json"]))
     from pipeline.multimodal_ablation import run_multimodal_ablation_pipeline
 
     return run_multimodal_ablation_pipeline(DB_PATH)
@@ -789,6 +791,20 @@ def get_allocation_advice(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
             "cpi_accel_pp": last_ext.get("cpi_score"),
         }
 
+    # The project's own 2x2 model continued past the official sample end, on whichever inputs are still updating.
+    extended_2x2: Dict[str, Any] = {}
+    el = quad_diag.get("extended_latest")
+    if el:
+        prims = quad_diag.get("axis_primitives") or {}
+        extended_2x2 = {
+            "as_of": quad_diag.get("extended_as_of"),
+            "regime_label": el["regime_label"],
+            "growth": round(float(el["growth"]), 3),
+            "inflation": round(float(el["inflation"]), 3),
+            "inputs_used": int(el["growth_inputs"]) + int(el["inflation_inputs"]),
+            "inputs_total": len(prims.get("growth") or []) + len(prims.get("inflation") or []),
+        }
+
     qid = int(reg_2x2["regime_id"])
     gid = int(reg_gmm["regime_id"])
     w_2x2 = {a: float(v) for a, v in zip(q.ASSETS, q.WEIGHTS[qid])}
@@ -799,7 +815,7 @@ def get_allocation_advice(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
     mm_prob = mm_prob_pct / 100.0
 
     # Dual-model + 5-modality tactical tilt:
-    # Base anchor follows user-selected model (75% selected model + 25% complementary model),
+    # Base anchor follows user-selected model (78% selected model + 22% complementary model),
     # plus bounded tactical risk shield from the 5-modality ensemble stress probability.
     primary_w = w_2x2 if model == "2x2" else w_gmm
     secondary_w = w_gmm if model == "2x2" else w_2x2
@@ -912,6 +928,7 @@ def get_allocation_advice(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
             "top_drivers": factors,
             "trail": trail,
             "external_macro": ext_macro,
+            "extended_2x2": extended_2x2,
         },
         "synergy": {
             "code": res_code,
@@ -950,8 +967,8 @@ def get_allocation_advice(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
                 "quadrant_oos_excess_sharpe": bt_q.get("oos_strategy", {}).get("excess_sharpe"),
                 "bench_oos_excess_sharpe": bt_q.get("oos_benchmark", {}).get("excess_sharpe"),
                 "multimodal_oos_auc": next(
-                    (r["oos_auc"] for r in (mm_diag.get("ablation_full_oos") or []) if r["code"] == "M4_NEW_6D"),
-                    0.6034,
+                    (r["oos_auc"] for r in (mm_diag.get("ablation_full_oos") or []) if r["code"] == "M1_M5_FULL"),
+                    None,
                 ),
             },
         },

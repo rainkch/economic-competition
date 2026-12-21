@@ -1,7 +1,7 @@
 # Agent Handoff Guide — 分布式金融市场状态监控平台 (ShanghaiTech FinTech 2026)
 
 > **For the receiving AI Agent / Developer on macOS, Linux, or Windows**:
-> This source repository contains the complete application code, documentation, unit tests, Docker 15-service orchestration, and external reference snapshots (`data/reference/`).
+> This source repository contains the complete application code, documentation, unit tests, Docker 16-service orchestration, and external reference snapshots (`data/reference/`).
 The local working folder contains the five input datasets, a private SQLite snapshot and the restored report mirror. These runtime files remain excluded from version control. A source-only export will need a separate copy of these inputs.
 
 ## 1. Local Windows preview
@@ -22,7 +22,7 @@ Double-click `start.cmd` on Windows. It generates fresh local credentials if nee
 
 ## 4. Verification Checklist (Run After Startup)
 ```bash
-pytest -q                          # Expected: 14 passed (~50% coverage > 30%)
+pytest -q                          # Expected: 40 passed (needs the local warehouse; ~49% coverage)
 python3 scripts/verify_submission.py  # Expected: 7/7 PASS
 ```
 Live API smoke checks:

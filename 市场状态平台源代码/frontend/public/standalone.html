@@ -6,7 +6,7 @@
   <title>国元-上科大 分布式金融市场状态监控平台</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232563eb'/><text x='16' y='21' font-size='14' font-weight='bold' text-anchor='middle' fill='white'>GY</text></svg>" />
   <script src="/static/vendor/echarts.min.js"></script>
-  <script src="/static/apple-echarts.js?v=20261210t"></script>
+  <script src="/static/apple-echarts.js?v=20261221a"></script>
   <script src="/static/market-layers.js?v=20261210n"></script>
   <style>
     :root {
@@ -156,6 +156,9 @@
 
     /* Live A-Share Cockpit Ticker */
     .ashare-layout { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: stretch; }
+    .ashare-layout.is-offline { grid-template-columns: minmax(0, 1fr); }
+    .ashare-layout.is-offline .ashare-grid { grid-template-columns: minmax(0, 1fr); }
+    .empty-note { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; padding: 14px 16px; border: 1px dashed var(--border-strong); border-radius: 10px; font-size: 12.5px; color: var(--muted); }
     @media (max-width: 1120px) { .ashare-layout { grid-template-columns: 1fr; } }
     .ashare-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
     @media (max-width: 780px) { .ashare-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -853,7 +856,7 @@
       <!-- Right Pane (55%): Institutional Asset Allocation Sheet -->
       <div class="hero-pane hero-pane--right">
         <div class="pane-hd">
-          <span class="pane-hd-title">当期大类资产配置参考</span>
+          <span class="pane-hd-title">当期大类资产配置参考 <span class="tag tag-INFO" style="margin-left:4px">双模型融合权重</span></span>
           <div style="display:flex;align-items:center;gap:8px">
             <button type="button" class="btn btn-ghost" style="padding:4px 11px;font-size:11.5px;border-radius:999px" onclick="jumpToSandboxWithAdvice()">带入沙盒回测</button>
             <a class="btn" id="exec-export-csv-btn" style="padding:4px 12px;font-size:11.5px;border-radius:999px;text-decoration:none" href="/api/v1/regimes/allocation-advice.csv" download>导出配置单</a>
@@ -876,7 +879,7 @@
         </div>
         <div class="alloc-foot">
           <span>合计 <b>100.0%</b> · 基准：全球 60/40 股债组合</span>
-          <span id="exec-alloc-method">扣 10 bps 单边换手成本验证</span>
+          <span id="exec-alloc-method">78% 当前模型 + 22% 另一模型 + 五类数据风险微调</span>
         </div>
       </div>
     </div>
@@ -909,7 +912,7 @@
         <!-- Sub-panel A: Option Volatility + U.S. Monthly Macro Reference (Merged cleanly) -->
         <div id="rs-pane-options">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-            <span style="font-size:12px;color:var(--muted)">外部月频美国增长×通胀：<b id="macro-current" style="font-size:13.5px;margin-left:3px">读取中…</b> <span id="macro-boundary-tag" class="tag tag-WARNING" style="display:none;margin-left:4px">接近分界</span></span>
+            <span style="font-size:12px;color:var(--muted)">美国月度模型（工业产出×CPI）：<b id="macro-current" style="font-size:13.5px;margin-left:3px">读取中…</b> <span id="macro-boundary-tag" class="tag tag-WARNING" style="display:none;margin-left:4px">接近分界</span></span>
             <span style="display:inline-flex;align-items:center;gap:6px">
               <span id="macro-date" class="ml-meta">—</span>
               <span id="macro-risk-badge" class="tag tag-INFO">—</span>
@@ -1170,7 +1173,7 @@
 
     <details class="model-audit-box" id="datahub-coverage-details" ontoggle="if(this.open){requestAnimationFrame(resizeAllCharts);}">
       <summary class="model-audit-summary">
-        <span><span class="model-audit-caret">▸</span> 五类官方数据源全量入库规模对数全景图（173.3 万条覆盖核验）</span>
+        <span><span class="model-audit-caret">▸</span> 五类官方数据源全量入库规模对数全景图（173.35 万条覆盖核验）</span>
         <span style="font-size:11.5px;font-weight:500">数据入库统计视图 · 点击展开</span>
       </summary>
       <div class="model-audit-body">
@@ -1192,7 +1195,7 @@
 
     <div class="card" id="regime-sandbox-card" style="margin-bottom:14px">
       <h3>
-        <span>交互式组合配置回测沙盒</span>
+        <span>交互式组合配置回测沙盒 <span class="tag tag-INFO single-model-tag" style="margin-left:4px">仅 2×2 模型权重</span></span>
         <span class="kpi-sub">自动按行归一化 100% · 支持 0–50 bps 交易成本敏感度</span>
       </h3>
       <div class="preset-strip" id="bt-preset-strip">
@@ -1600,7 +1603,7 @@
 
     <div class="card" style="margin-bottom:14px">
       <h3>
-        <span>预警事件处置工作台（点击触发日期直达历史截面还原）</span>
+        <span>预警事件处置工作台（连续触发已合并，点击日期还原历史截面）</span>
         <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <select id="alert-sev-filter" onchange="renderAlertEventsWorkbench()">
             <option value="ALL">全部级别</option>
@@ -1613,7 +1616,7 @@
       </h3>
       <div class="table-wrap" style="max-height:245px">
         <table>
-          <thead><tr><th>触发日期</th><th>级别</th><th>规则编码</th><th>预警标题与触发上下文</th><th>处置状态</th><th>操作</th></tr></thead>
+          <thead><tr><th>最近触发</th><th>级别</th><th>规则编码</th><th>预警标题与触发上下文</th><th>处置状态</th><th>操作</th></tr></thead>
           <tbody id="alert-workbench-body"></tbody>
         </table>
       </div>
@@ -1726,7 +1729,11 @@
           <span class="bt-kpi-v" id="rt-bench" style="font-size:13.5px;color:#1e40af">点击执行 10 万条压测</span>
         </div>
       </div>
-      <div class="grid-2" style="margin-bottom:0">
+      <div id="rt-empty" class="empty-note">
+        <span>尚未启动实时流。可回放 2020 年危机行情，查看特征计算、异常打分与预警触发。</span>
+        <button type="button" class="btn" style="padding:5px 14px;font-size:12px" onclick="startLiveStream('replay_2020')">播放 2020 危机回放</button>
+      </div>
+      <div id="rt-live-grid" class="grid-2" style="margin-bottom:0;display:none">
         <div id="chart-live-stream" class="chart-md" style="height:265px"></div>
         <div class="table-wrap" style="max-height:265px">
           <table>
@@ -1828,8 +1835,8 @@
     </div>
 
     <div class="card" style="margin-bottom:18px">
-      <h3>六层数据血缘交互拓扑图 (RAW → DWD → DWS → ADS → API)</h3>
-      <div id="chart-lineage-graph" style="width:100%;height:345px"></div>
+      <h3>五层数据血缘交互拓扑图 (RAW → DWD → DWS → ADS → API)</h3>
+      <div style="overflow-x:auto"><div id="chart-lineage-graph" style="width:100%;min-width:960px;height:430px"></div></div>
     </div>
 
     <!-- STEP 03: Distributed Services & Storage Health -->
@@ -2058,6 +2065,7 @@ let featRegistryCache = [];
 let activeFeatureCode = "";
 let compareAssetCodes = [];
 let alertWorkbenchEvents = [];
+let alertWorkbenchGroups = [];
 const chartRegistry = {};
 
 function getChart(id) {
@@ -2320,7 +2328,16 @@ function setFeedBadge(mode, srcLabel) {
   else { b.textContent = `运行中 · ${mode}`; b.className = "tag tag-INFO"; }
 }
 
+function showLiveStreamGrid() {
+  const grid = document.getElementById("rt-live-grid");
+  if (!grid || grid.style.display !== "none") return;
+  grid.style.display = "";
+  document.getElementById("rt-empty").style.display = "none";
+  chartRegistry["chart-live-stream"]?.resize();
+}
+
 function updateLiveStreamUI(ev) {
+  showLiveStreamGrid();
   setFeedBadge(ev.source, ev.source);
   document.getElementById("rt-latency").textContent = `${ev.compute_ms} ms`;
   const approxTag = ev.regime.inference_method === "online_centroid_approx" ? " [在线质心近似]" : "";
@@ -2422,6 +2439,7 @@ async function startLiveStream(mode) {
   if (tb) tb.innerHTML = "";
   if (chartRegistry["chart-live-stream"]) chartRegistry["chart-live-stream"].clear();
   setFeedBadge(mode, mode);
+  showLiveStreamGrid();
   if (!liveWs || liveWs.readyState !== WebSocket.OPEN) connectWS();
 }
 async function stopLiveStream() {
@@ -2632,16 +2650,52 @@ function renderCockpitModelData(reg, diag, alerts) {
   btChart.off("click");
   btChart.on("click", p => { if (p && p.name) openTimeMachine(p.name); });
 
-  document.getElementById("cockpit-alerts-body").innerHTML = (alerts || []).map(a =>
-    `<tr style="cursor:pointer" title="点击还原 ${a.trade_date} 历史截面" onclick="openTimeMachine('${a.trade_date}')"><td style="white-space:nowrap;color:var(--accent);font-weight:600">${a.trade_date}</td><td><span class="tag tag-${a.severity}">${a.severity}</span></td><td>${escHtml(a.title)}</td></tr>`
+  document.getElementById("cockpit-alerts-body").innerHTML = groupAlertEvents(alerts).slice(0, 15).map(g =>
+    `<tr style="cursor:pointer" title="点击还原 ${escHtml(g.end)} 历史截面" onclick="openTimeMachine('${escHtml(g.end)}')"><td style="white-space:nowrap;color:var(--accent);font-weight:600">${escHtml(g.end)}</td><td><span class="tag tag-${escHtml(g.severity)}">${escHtml(g.severity)}</span></td><td>${escHtml(g.name)}${g.span ? `<div class="kpi-sub">${escHtml(g.span)}</div>` : ""}</td></tr>`
   ).join("");
+}
+
+// Collapse a rule that fires on consecutive days into one row. Weekend-only gaps do not break a run.
+function groupAlertEvents(events) {
+  const DAY = 86400000;
+  const ms = d => Date.parse(`${d}T00:00:00Z`);
+  const onlyWeekendBetween = (a, b) => {
+    for (let t = ms(a) + DAY; t < ms(b); t += DAY) if (![0, 6].includes(new Date(t).getUTCDay())) return false;
+    return true;
+  };
+  const list = (events || []).map(ev => ({ ...ev, trade_date: String(ev.trade_date).slice(0, 10) }));
+  // Batch rules put their date at the end of the title; streaming alerts do not and may be much older
+  const datedTitle = /\s*\(\d{4}-\d{2}-\d{2}\)\s*$/;
+  const firstDate = list.reduce((m, ev) => (datedTitle.test(ev.title) && (!m || ev.trade_date < m) ? ev.trade_date : m), "");
+  const keyOf = ev => `${ev.rule_code}|${ev.severity}|${String(ev.title || "").replace(/\([^)]*\)/g, "").trim()}`;
+  const open = {};
+  const groups = [];
+  list.sort((a, b) => (a.trade_date < b.trade_date ? 1 : a.trade_date > b.trade_date ? -1 : b.id - a.id)).forEach(ev => {
+    const key = keyOf(ev);
+    const g = open[key];
+    if (g && (g.start === ev.trade_date || onlyWeekendBetween(ev.trade_date, g.start))) {
+      g.start = ev.trade_date;
+      g.events.push(ev);
+    } else {
+      open[key] = { rule_code: ev.rule_code, severity: ev.severity, start: ev.trade_date, end: ev.trade_date, events: [ev] };
+      groups.push(open[key]);
+    }
+  });
+  groups.forEach(g => {
+    g.name = String(g.events[0].title || "").replace(datedTitle, "");
+    g.days = Math.round((ms(g.end) - ms(g.start)) / DAY) + 1;
+    // Rules are evaluated on a trailing window, so a run touching its first day may have started earlier.
+    g.span = g.days > 1 ? `自 ${g.start} 起持续${g.start === firstDate ? "至少" : ""} ${g.days} 天` : g.events.length > 1 ? `当日触发 ${g.events.length} 次，此处为最新一次` : "";
+    g.pending = g.events.filter(ev => Number(ev.acknowledged || 0) !== 1).map(ev => ev.id);
+  });
+  return groups;
 }
 
 async function refreshCockpitModelPanels() {
   const [reg, diag, alerts, advice] = await Promise.all([
     fetch(modelUrl("/api/v1/regimes/current")).then(r => r.json()),
     diagCache ? Promise.resolve(diagCache) : fetch("/api/v1/features/diagnostics").then(r => r.json()),
-    fetch(modelUrl("/api/v1/alerts/events?limit=15")).then(r => r.json()),
+    fetch(modelUrl("/api/v1/alerts/events?limit=500")).then(r => r.json()),
     fetch(modelUrl("/api/v1/regimes/allocation-advice")).then(r => r.json()).catch(() => null),
   ]);
   diagCache = diag;
@@ -2665,7 +2719,7 @@ async function jumpToSandboxWithAdvice() {
     allocationAdviceCache = await fetch(modelUrl("/api/v1/regimes/allocation-advice")).then(r => r.json()).catch(() => null);
   }
   activateTab("regime");
-  if (!regimeLoaded) await loadRegimeStudio();
+  await loadRegimeStudio();
   const mat = allocationAdviceCache?.allocation_reference?.sandbox_weights_pct;
   if (mat) {
     for (let k = 0; k < 4; k++) {
@@ -2676,6 +2730,7 @@ async function jumpToSandboxWithAdvice() {
       });
     }
     setBtPresetActive(null);
+    setSandboxWeightTag(true);
     await runCustomBacktest();
   }
   document.getElementById("regime-sandbox-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2738,14 +2793,17 @@ function renderExecutiveDeck(adv) {
 
   const sumEl = document.getElementById("exec-macro-summary");
   if (sumEl) {
-    const extNote = ext.as_of && ext.us_quadrant_label ? ` 外部美国月频（截至 ${ext.as_of}）维持「${ext.us_quadrant_label}」。` : "";
-    sumEl.textContent = `${mc.executive_summary || ""}${extNote}`;
+    const ex2 = mc.extended_2x2 || {};
+    const notes = [`以上结论基于正式数据截止日 ${adv.as_of}。`];
+    if (ex2.as_of) notes.push(`本平台 2×2 延伸跟踪（截至 ${ex2.as_of}，仅 ${ex2.inputs_used}/${ex2.inputs_total} 项输入有更新，仅供参考）：「${ex2.regime_label}」。`);
+    if (ext.as_of && ext.us_quadrant_label) notes.push(`美国月度模型（工业产出 × CPI，截至 ${ext.as_of}）：「${ext.us_quadrant_label}」，与本平台 2×2 是两套独立模型。`);
+    sumEl.innerHTML = `${escHtml(mc.executive_summary || "")}<br>${notes.map(escHtml).join("<br>")}`;
   }
 
   // Render 2x2 Macro Trajectory Compass Chart (Clean Institutional Styling)
   const trail = mc.trail && mc.trail.length ? mc.trail : [{ trade_date: adv.as_of, growth: mc.growth, inflation: mc.inflation, regime_label: mc.regime_label }];
   const maxAbs = Math.max(1.4, ...trail.map(p => Math.max(Math.abs(p.growth), Math.abs(p.inflation)) * 1.25));
-  const lim = +maxAbs.toFixed(1);
+  const lim = Math.ceil(maxAbs);
   const compass = getChart("chart-exec-compass");
   if (compass) {
     compass.setOption({
@@ -2758,7 +2816,7 @@ function renderExecutiveDeck(adv) {
           return `<b>${d.trade_date}</b> (${d.regime_label})<br/>增长轴: ${d.growth >= 0 ? "+" : ""}${d.growth}σ<br/>通胀轴: ${d.inflation >= 0 ? "+" : ""}${d.inflation}σ`;
         }
       },
-      grid: { left: 36, right: 18, top: 18, bottom: 26 },
+      grid: { left: 36, right: 40, top: 18, bottom: 26 },
       xAxis: {
         type: "value", min: -lim, max: lim, name: "增长", nameLocation: "end", nameGap: 4,
         nameTextStyle: { color: txtSub, fontSize: 10.5 },
@@ -2773,9 +2831,9 @@ function renderExecutiveDeck(adv) {
       },
       graphic: [
         { type: "text", left: 46, top: 22, style: { text: "滞胀", fill: "#dc2626", font: "600 11px sans-serif", opacity: 0.65 } },
-        { type: "text", right: 24, top: 22, style: { text: "过热", fill: "#d97706", font: "600 11px sans-serif", opacity: 0.72 } },
+        { type: "text", right: 46, top: 22, style: { text: "过热", fill: "#d97706", font: "600 11px sans-serif", opacity: 0.72 } },
         { type: "text", left: 46, bottom: 32, style: { text: "衰退", fill: "#2563eb", font: "600 11px sans-serif", opacity: 0.65 } },
-        { type: "text", right: 24, bottom: 32, style: { text: "复苏", fill: "#059669", font: "600 11px sans-serif", opacity: 0.72 } },
+        { type: "text", right: 46, bottom: 32, style: { text: "复苏", fill: "#059669", font: "600 11px sans-serif", opacity: 0.72 } },
       ],
       series: [
         {
@@ -2865,12 +2923,11 @@ async function loadCockpit() {
     renderExternalFngCard();
   });
 
-  const [ov, reg, diag, alerts, met, dq, advice] = await Promise.all([
+  const [ov, reg, diag, alerts, dq, advice] = await Promise.all([
     fetch("/api/v1/data/overview").then(r => r.json()),
     fetch(modelUrl("/api/v1/regimes/current")).then(r => r.json()),
     fetch("/api/v1/features/diagnostics").then(r => r.json()),
-    fetch(modelUrl("/api/v1/alerts/events?limit=15")).then(r => r.json()),
-    fetch("/metrics").then(r => r.json()),
+    fetch(modelUrl("/api/v1/alerts/events?limit=500")).then(r => r.json()),
     fetch("/api/v1/data/quality").then(r => r.json()),
     fetch(modelUrl("/api/v1/regimes/allocation-advice")).then(r => r.json()).catch(() => null),
   ]);
@@ -2883,10 +2940,20 @@ async function loadCockpit() {
   }
   try { localStorage.removeItem("cockpit_view_mode"); } catch (_) {}
 
-  const totalRecs = (ov.asset_price_rows||0)+(ov.derived_rows||0)+(ov.macro_calendar_rows||0)+(ov.news_total_scanned||0)+(ov.tech_total_scanned||0)+(ov.wechat_articles||0)+(ov.research_reports||0);
-  document.getElementById("kpi-total-rows").textContent = (totalRecs / 10000).toFixed(1) + "万条";
+  const totalRecs = dq.summary.total_accepted_rows || 0;
+  document.getElementById("kpi-total-rows").textContent = (totalRecs / 10000).toFixed(2) + "万条";
   document.getElementById("kpi-dq").textContent = dq.summary.overall_completeness_pct + "%";
-  document.getElementById("kpi-latency").textContent = `网关 ${met.avg_latency_ms}ms`;
+  // Page reads go through the read-gateway pool, which /metrics (primary gateway only) does not count: measure one directly.
+  (async () => {
+    const samples = [];
+    for (let i = 0; i < 5; i++) {
+      const t0 = performance.now();
+      const r = await fetch(modelUrl("/api/v1/regimes/current"), { cache: "no-store" });
+      await r.arrayBuffer();
+      if (r.ok) samples.push(performance.now() - t0);
+    }
+    if (samples.length) document.getElementById("kpi-latency").textContent = `接口响应 ${samples.sort((a, b) => a - b)[samples.length >> 1].toFixed(1)}ms`;
+  })().catch(() => {});
 
   if (diag.transition_cases) {
     document.getElementById("cockpit-transitions-body").innerHTML = diag.transition_cases.map(c =>
@@ -3150,7 +3217,8 @@ async function loadAssetChart() {
     backgroundColor: "transparent",
     tooltip: { trigger: "axis" },
     legend: { data: legendNames, textStyle: { color: "#cbd5e1" } },
-    dataZoom: [{ type: "inside" }, { type: "slider", height: 22 }],
+    dataZoom: [{ type: "inside" }, { type: "slider", height: 22, bottom: 8 }],
+    grid: { left: 58, right: 28, top: 40, bottom: 66 },
     xAxis: { type: "category", data: dates, axisLabel: { color: "#94a3b8" } },
     yAxis: { type: "value", scale: true, name: isMulti ? "归一化净值 (起点=100)" : "", axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } },
     series: seriesList
@@ -3493,9 +3561,9 @@ function renderRegimeStudioCharts(hist, diag) {
 
   const regProbChart = getChart("chart-regime-prob");
   regProbChart.setOption({
-    backgroundColor: "transparent", tooltip: { trigger: "axis" }, dataZoom: [{ type: "inside" }, { type: "slider", height: 22 }],
+    backgroundColor: "transparent", tooltip: { trigger: "axis" }, dataZoom: [{ type: "inside" }, { type: "slider", height: 20, bottom: 6 }],
     legend: { data: [...stateLabels, "当日最大权重"], textStyle: { color: txtMain, fontSize: 11.5 } },
-    grid: { left: 46, right: 18, top: 34, bottom: 52 },
+    grid: { left: 46, right: 18, top: 34, bottom: 58 },
     xAxis: { type: "category", data: hist.map(h => h.trade_date), axisLabel: { color: txtAxis } },
     yAxis: { type: "value", max: 1, axisLabel: { color: txtAxis }, splitLine: { lineStyle: { color: splitCol } } },
     series: [
@@ -3590,9 +3658,16 @@ function renderRegimeStudioCharts(hist, diag) {
   }
 }
 
-async function loadRegimeStudio() {
-  if (regimeLoaded) return;
-  regimeLoaded = true;
+// Callers that write into the sandbox must wait for the first load, or the default preset overwrites them.
+let regimeStudioReady = null;
+function loadRegimeStudio() {
+  if (!regimeLoaded) {
+    regimeLoaded = true;
+    regimeStudioReady = buildRegimeStudio();
+  }
+  return regimeStudioReady;
+}
+async function buildRegimeStudio() {
   const [hist, diag] = await Promise.all([
     fetch(modelUrl("/api/v1/regimes/history?limit=15000")).then(r => r.json()),
     diagCache ? Promise.resolve(diagCache) : fetch("/api/v1/features/diagnostics").then(r => r.json()),
@@ -3622,12 +3697,13 @@ async function loadRegimeStudio() {
   document.getElementById("quad-controls").hidden = engine !== "2x2";
   if (engine === "2x2") {
     const last = diag.quadrant.latest;
-    document.getElementById("growth-axis").value = last.growth;
-    document.getElementById("inflation-axis").value = last.inflation;
+    document.getElementById("growth-axis").value = Number(last.growth).toFixed(2);
+    document.getElementById("inflation-axis").value = Number(last.inflation).toFixed(2);
   }
+  setSandboxWeightTag(false);
   setBlackSwanActive("reset");
   runWhatIf();
-  applyBtPreset("default");
+  await applyBtPreset("default");
   switchRegimeHistoryTab(regimeHistoryMode);
 }
 
@@ -3754,7 +3830,7 @@ async function runWhatIf() {
   `;
   getChart("chart-whatif-alloc").setOption({
     backgroundColor: "transparent", tooltip: { trigger: "item", formatter: "{b}: {c}%" },
-    title: { text: "推演推荐资产配置权重", left: "center", top: 4, textStyle: { color: light ? "#1e293b" : "#cbd5e1", fontSize: 12.5, fontWeight: 600 } },
+    title: { text: `推演推荐权重（仅 ${engine === "2x2" ? "2×2" : "GMM"} 模型）`, left: "center", top: 4, textStyle: { color: light ? "#1e293b" : "#cbd5e1", fontSize: 12.5, fontWeight: 600 } },
     series: [{
       type: "pie", radius: ["44%", "72%"], center: ["50%", "57%"],
       itemStyle: { borderRadius: 6, borderColor: light ? "#ffffff" : "#0b1324", borderWidth: 2 },
@@ -3768,8 +3844,16 @@ async function runWhatIf() {
 const BT_ASSETS_LIST = ["沪深300", "标普500", "COMEX黄金", "中债10Y", "美债10Y"];
 let btCurrentWeights = null;
 
+// The homepage reference blends both models; the sandbox presets use one model only, so say which is loaded.
+function setSandboxWeightTag(fused) {
+  document.querySelectorAll(".single-model-tag").forEach(el => {
+    el.textContent = fused ? "当前状态行为首页融合权重" : `仅 ${engine === "2x2" ? "2×2" : "GMM"} 模型权重`;
+  });
+}
+
 async function applyBtPreset(presetKey) {
   setBtPresetActive(presetKey);
+  setSandboxWeightTag(false);
   const bps = parseFloat(document.getElementById("bt-bps-slider")?.value || "10");
   const d = await fetch("/api/v1/regimes/backtest-custom", {
     method: "POST",
@@ -4142,8 +4226,8 @@ async function loadFeatureSeries(featureCode) {
     backgroundColor: "transparent",
     tooltip: { trigger: "axis" },
     legend: { data: [`${meta.feature_name} (原始值)`, "标准化 Z-Score (右轴)"], textStyle: { color: "#cbd5e1" } },
-    dataZoom: [{ type: "inside" }, { type: "slider", height: 20 }],
-    grid: { left: 56, right: 54, top: 34, bottom: 42 },
+    dataZoom: [{ type: "inside" }, { type: "slider", height: 20, bottom: 6 }],
+    grid: { left: 56, right: 54, top: 34, bottom: 58 },
     xAxis: { type: "category", data: rows.map(r => r.trade_date), axisLabel: { color: "#94a3b8" } },
     yAxis: [
       { type: "value", scale: true, name: "因子原值", axisLabel: { color: "#38bdf8" }, splitLine: { lineStyle: { color: "rgba(51,65,85,0.4)" } } },
@@ -4179,13 +4263,13 @@ function renderCorrHeatmap() {
   const mat = (corr.by_regime && corr.by_regime[key]) ? corr.by_regime[key] : corr.matrix;
   const cAssets = corr.assets;
   const cData = [];
-  mat.forEach((row, i) => row.forEach((val, j) => cData.push([j, i, val])));
+  mat.forEach((row, i) => row.forEach((val, j) => cData.push({ value: [j, i, val], label: { color: Math.abs(val) >= 0.5 ? "#fff" : "#e2e8f0" } })));
   getChart("chart-corr").setOption({
     backgroundColor: "transparent", tooltip: { position: "top" }, grid: { left: 10, right: 20, bottom: 98, top: 18, containLabel: true },
     xAxis: { type: "category", data: cAssets, axisLabel: { color: "#94a3b8", rotate: 24, fontSize: 11 } },
     yAxis: { type: "category", data: cAssets, axisLabel: { color: "#94a3b8", fontSize: 11 } },
     visualMap: { min: -1, max: 1, calculable: true, orient: "horizontal", left: "center", bottom: 4, inRange: { color: ["#ef4444", "#1e293b", "#10b981"] }, textStyle: { color: "#cbd5e1" } },
-    series: [{ type: "heatmap", data: cData, label: { show: true, color: "#fff", textBorderColor: "rgba(15,23,42,0.55)", textBorderWidth: 2, fontSize: 10 } }]
+    series: [{ type: "heatmap", data: cData, label: { show: true, fontSize: 11 } }]
   }, true);
 }
 
@@ -4265,7 +4349,7 @@ async function loadAlertsTab() {
 }
 
 async function refreshAlertEventsWorkbench() {
-  alertWorkbenchEvents = await fetch(modelUrl("/api/v1/alerts/events?limit=50")).then(r => r.json()).catch(() => []);
+  alertWorkbenchEvents = await fetch(modelUrl("/api/v1/alerts/events?limit=500")).then(r => r.json()).catch(() => []);
   renderAlertEventsWorkbench();
 }
 
@@ -4273,26 +4357,27 @@ function renderAlertEventsWorkbench() {
   const tbody = document.getElementById("alert-workbench-body");
   if (!tbody) return;
   const f = document.getElementById("alert-sev-filter")?.value || "ALL";
-  const rows = alertWorkbenchEvents.filter(ev => {
-    if (f === "CRITICAL") return ev.severity === "CRITICAL";
-    if (f === "WARNING") return ev.severity === "WARNING";
-    if (f === "UNACK") return !ev.acknowledged;
+  alertWorkbenchGroups = groupAlertEvents(alertWorkbenchEvents);
+  const rows = alertWorkbenchGroups.map((g, idx) => ({ ...g, idx })).filter(g => {
+    if (f === "CRITICAL") return g.severity === "CRITICAL";
+    if (f === "WARNING") return g.severity === "WARNING";
+    if (f === "UNACK") return g.pending.length > 0;
     return true;
   });
   tbody.innerHTML = rows.length
-    ? rows.map(ev => {
-        const acked = Number(ev.acknowledged || 0) === 1;
+    ? rows.map(g => {
+        const acked = g.pending.length === 0;
         const stBadge = acked
           ? `<span class="tag tag-SUCCESS">已确认归档</span>`
-          : `<span class="tag tag-WARNING">待处置</span>`;
+          : `<span class="tag tag-WARNING">待处置${g.events.length > 1 ? ` ${g.pending.length} 条` : ""}</span>`;
         const actBtn = acked
           ? `<span class="kpi-sub">✓ 已办结</span>`
-          : `<button class="btn btn-ghost" style="padding:2px 9px;font-size:11px" onclick="ackAlertEvent(${ev.id})">✓ 确认处置 (Ack)</button>`;
+          : `<button class="btn btn-ghost" style="padding:2px 9px;font-size:11px" onclick="ackAlertGroup(${g.idx})">✓ 确认处置 (Ack)</button>`;
         return `<tr>
-          <td style="white-space:nowrap;cursor:pointer" title="点击还原 ${escHtml(ev.trade_date)} 历史截面" onclick="openTimeMachine('${escHtml(ev.trade_date)}')"><b style="color:var(--accent)">${escHtml(ev.trade_date)}</b></td>
-          <td><span class="tag tag-${escHtml(ev.severity)}">${escHtml(ev.severity)}</span></td>
-          <td><code>${escHtml(ev.rule_code)}</code></td>
-          <td>${escHtml(ev.title)}</td>
+          <td style="white-space:nowrap;cursor:pointer" title="点击还原 ${escHtml(g.end)} 历史截面" onclick="openTimeMachine('${escHtml(g.end)}')"><b style="color:var(--accent)">${escHtml(g.end)}</b></td>
+          <td><span class="tag tag-${escHtml(g.severity)}">${escHtml(g.severity)}</span></td>
+          <td><code>${escHtml(g.rule_code)}</code></td>
+          <td>${escHtml(g.name)}${g.span ? `<span class="kpi-sub" style="margin-left:8px">${escHtml(g.span)}</span>` : ""}</td>
           <td>${stBadge}</td>
           <td>${actBtn}</td>
         </tr>`;
@@ -4300,8 +4385,11 @@ function renderAlertEventsWorkbench() {
     : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">当前筛选条件下暂无预警事件</td></tr>`;
 }
 
-async function ackAlertEvent(eventId) {
-  const res = await fetch(`/api/v1/alerts/events/${eventId}/ack`, { method: "POST", headers: authHeaders() });
+async function ackAlertGroup(idx) {
+  const g = alertWorkbenchGroups[idx];
+  if (!g || !g.pending.length) return;
+  if (g.pending.length > 1 && !confirm(`将一次确认「${g.name}」${g.start} 至 ${g.end} 的 ${g.pending.length} 条预警，是否继续？`)) return;
+  const res = await fetch("/api/v1/alerts/events/ack", { method: "POST", headers: authHeaders(), body: JSON.stringify({ ids: g.pending }) });
   if (res.status === 401 || res.status === 403) {
     alert("确认处置预警事件需要登录角色账号 (analyst / admin)");
     return openLoginModal();
@@ -4540,7 +4628,7 @@ async function loadGovernance() {
   const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
   const s = dq.summary || {};
   setTxt("gov-kpi-comp", `${s.overall_completeness_pct ?? "--"}%`);
-  setTxt("gov-kpi-acc", s.total_accepted_rows != null ? `${(s.total_accepted_rows / 10000).toFixed(1)} 万条` : "--");
+  setTxt("gov-kpi-acc", s.total_accepted_rows != null ? `${(s.total_accepted_rows / 10000).toFixed(2)} 万条` : "--");
   setTxt("gov-kpi-files", `${(dq.items || []).length} 份`);
   setTxt("gov-kpi-quar", `${s.total_quarantined_rows ?? 0} 行`);
 
@@ -4557,34 +4645,33 @@ async function loadGovernance() {
   document.getElementById("service-health-grid").innerHTML = svcCards + mwCards +
     `<div class="slider-card" style="grid-column:1/-1;border-color:rgba(56,189,248,.25)"><div style="font-weight:700;font-size:12.5px">缓存与降级路径状态 <span class="tag tag-${cacheMode.includes('REDIS')?'SUCCESS':'INFO'}" style="float:right">${escHtml(cacheMode)}</span></div><div class="kpi-sub">当前运行模式：<b>${escHtml(svcs.gateway_mode || "local")}</b> · 缓存命中率 ${(svcs.cache && svcs.cache.hit_rate_pct != null) ? svcs.cache.hit_rate_pct : 0}%（当 Redis / MinIO / ClickHouse 不可用时自动降级至 L1 内存缓存、本地研报镜像与 SQLite WAL，并在此明示）</div></div>`;
 
-  // Interactive ECharts Data Lineage Topology Graph (compact, zero-overlap layout)
-  const layerX = { RAW: 120, ODS: 260, DWD: 380, DWS: 640, ADS: 900, API: 1140 };
-  const layerColor = { RAW: "#475569", DWD: "#2563eb", DWS: "#7c3aed", ADS: "#10b981", API: "#d97706" };
-  const shortLabel = (str) => str.length > 12 ? str.slice(0, 11) + "…" : str;
-  const nodesMap = new Map();
-  const layerCounts = {};
+  // Data lineage graph: one column per layer, nodes centred vertically inside their column
+  const LAYERS = ["RAW", "DWD", "DWS", "ADS", "API"];
+  const layerColor = { RAW: "#475569", DWD: "#2563eb", DWS: "#7c3aed", ADS: "#047857", API: "#b45309" };
+  const layerNodes = Object.fromEntries(LAYERS.map(l => [l, []]));
   lin.forEach(e => {
     [[e.source_node, e.source_layer], [e.target_node, e.target_layer]].forEach(([name, layer]) => {
-      if (!nodesMap.has(name)) {
-        layerCounts[layer] = (layerCounts[layer] || 0) + 1;
-        nodesMap.set(name, {
-          name, x: layerX[layer] || 500, y: layerCounts[layer] * 86,
-          symbolSize: [116, 42], symbol: "roundRect",
-          itemStyle: { color: layerColor[layer] || "#38bdf8", borderColor: "rgba(226,232,240,0.65)", borderWidth: 1 },
-          label: { show: true, color: "#fff", fontSize: 10, lineHeight: 14, formatter: `[${layer}]\n${shortLabel(name)}` }
-        });
-      }
+      const bucket = layerNodes[layer] || layerNodes.API;
+      if (!bucket.includes(name)) bucket.push(name);
     });
   });
+  const tallest = Math.max(...LAYERS.map(l => layerNodes[l].length));
+  const lineageNodes = LAYERS.flatMap((layer, col) => layerNodes[layer].map((name, i) => ({
+    name, x: col * 280, y: (i + 0.5) * (tallest * 56 / layerNodes[layer].length),
+    symbolSize: [156, 38], symbol: "roundRect",
+    itemStyle: { color: layerColor[layer], borderWidth: 0 },
+    label: { show: true, color: "#fff", fontSize: 11, lineHeight: 14, formatter: `${layer}\n${name}` }
+  })));
   getChart("chart-lineage-graph").setOption({
-    backgroundColor: "transparent", tooltip: { formatter: p => p.dataType === "edge" ? `${p.data.source} → ${p.data.target}<br/>${p.data.desc}` : p.name },
+    backgroundColor: "transparent", tooltip: { formatter: p => p.dataType === "edge" ? `${escHtml(p.data.source)} → ${escHtml(p.data.target)}<br/>${escHtml(p.data.desc)}` : escHtml(p.name) },
     series: [{
-      type: "graph", roam: true, left: "6%", right: "6%", top: "8%", bottom: "8%",
-      edgeSymbol: ["none", "arrow"], edgeSymbolSize: 8,
-      data: [...nodesMap.values()],
-      links: lin.map(e => ({ source: e.source_node, target: e.target_node, desc: e.transform_desc, lineStyle: { color: "#38bdf8", width: 2, curveness: 0.1 } }))
+      type: "graph", roam: false, left: 90, right: 90, top: 28, bottom: 28,
+      edgeSymbol: ["none", "arrow"], edgeSymbolSize: 7,
+      emphasis: { focus: "adjacency" },
+      data: lineageNodes,
+      links: lin.map(e => ({ source: e.source_node, target: e.target_node, desc: e.transform_desc, lineStyle: { color: "#94a3b8", width: 1.5, curveness: 0.06 } }))
     }]
-  });
+  }, true);
 
   document.getElementById("dq-summary-badge").textContent = s.denominator_note || "";
   dqItemsCache = dq.items || [];
@@ -4752,9 +4839,11 @@ function renderAshareTiles(quotes, overridePoint) {
   const grid = document.getElementById("ashare-ticker-grid");
   if (!grid) return;
   if (!quotes || !quotes.length) {
-    grid.innerHTML = `<div class="ashare-tile" style="grid-column:1/-1"><div class="kpi-sub">外部 A 股行情暂不可达（离线模式不影响本地五类全量数仓功能）</div></div>`;
+    grid.closest(".ashare-layout").classList.add("is-offline");
+    grid.innerHTML = `<div class="empty-note"><span>实时行情源暂时连不上，下方改为显示本地库里的沪深300 日线。其他模块不受影响。</span></div>`;
     return;
   }
+  grid.closest(".ashare-layout").classList.remove("is-offline");
   grid.innerHTML = quotes.map(q => {
     const isSel = q.secid === ashareSelectedSecid;
     const price = (isSel && overridePoint) ? overridePoint.price : q.price;
@@ -4786,11 +4875,38 @@ function renderAshareTiles(quotes, overridePoint) {
   }, 550);
 }
 
+// Offline fallback: recent daily closes from the local warehouse, clearly labelled as not live.
+let ashareLocalDaily = null;
+async function renderAshareLocalDaily() {
+  if (!ashareLocalDaily) {
+    const d = await fetch("/api/v1/data/assets/000300.SH/series?limit=60").then(r => r.json()).catch(() => null);
+    ashareLocalDaily = d?.series || [];
+  }
+  if (ashareIntradayData?.points?.length) return;
+  const titleEl = document.getElementById("ashare-chart-title");
+  const subEl = document.getElementById("ashare-chart-sub");
+  if (!ashareLocalDaily.length) {
+    if (titleEl) titleEl.textContent = "A 股走势 · 暂无数据";
+    return;
+  }
+  const last = ashareLocalDaily[ashareLocalDaily.length - 1];
+  if (titleEl) titleEl.textContent = "沪深300 · 本地日线（非实时）";
+  if (subEl) subEl.textContent = `截至 ${last.trade_date} · 收盘 ${Number(last.value).toFixed(2)}`;
+  getChart("chart-ashare-intraday").resize();
+  getChart("chart-ashare-intraday").setOption({
+    backgroundColor: "transparent", tooltip: { trigger: "axis" },
+    grid: { left: 54, right: 24, top: 14, bottom: 24 },
+    xAxis: { type: "category", boundaryGap: false, data: ashareLocalDaily.map(p => p.trade_date), axisLabel: { color: "#94a3b8", fontSize: 11 } },
+    yAxis: { type: "value", scale: true, splitNumber: 3, axisLabel: { color: "#94a3b8", fontSize: 11 }, splitLine: { lineStyle: { color: "rgba(148,163,184,0.14)" } } },
+    series: [{ name: "沪深300 收盘", type: "line", showSymbol: false, data: ashareLocalDaily.map(p => p.value), lineStyle: { width: 2, color: "#38bdf8" }, areaStyle: { color: "rgba(56,189,248,0.12)" } }]
+  }, true);
+}
+
 function renderAshareIntradayChart(data, sliceEnd) {
   const titleEl = document.getElementById("ashare-chart-title");
   const subEl = document.getElementById("ashare-chart-sub");
   if (!data || !data.points || !data.points.length) {
-    if (titleEl) titleEl.textContent = "A 股分时走势 · 暂无数据";
+    renderAshareLocalDaily();
     return;
   }
   const pts = typeof sliceEnd === "number" ? data.points.slice(0, Math.max(1, sliceEnd)) : data.points;
@@ -4917,8 +5033,11 @@ async function refreshAshareQuotes(forceRefresh = false) {
     if (updEl) {
       updEl.textContent = `最新拉取 ${data.fetched_at || "--"}` + (data.is_trading ? " · 每3秒自动刷新" : " · 盘后可点右侧播放今日真实分时流");
     }
+    const offline = !ashareQuotesCache.length;
+    document.getElementById("ashare-replay-btn").style.display = offline ? "none" : "";
+    if (offline && updEl) updEl.textContent = `最近尝试 ${data.fetched_at || "--"}`;
     renderAshareTiles(ashareQuotesCache);
-    if (data.is_trading || !ashareIntradayData) {
+    if (data.is_trading || !ashareIntradayData || (!offline && !ashareIntradayData.points?.length)) {
       await loadAshareIntraday(ashareSelectedSecid);
     }
   } catch (e) {

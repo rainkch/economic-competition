@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from pipeline.cleaner_core import clean_series
 from pipeline.database import DB_PATH, MINIO_MIRROR_DIR, get_connection
+from pipeline.ingest_all import LINEAGE_EDGES
 from services.common.storage_adapters import (
     clickhouse_query_all,
     is_docker_mode,
@@ -838,17 +839,25 @@ def get_quarantine_samples(
         conn.close()
 
 
+def _current_lineage(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Warehouses built before table-level lineage lack the 2x2 table: serve the current definition for them."""
+    if any(r["target_node"] == "ads_quadrant_daily" for r in rows):
+        return rows
+    keys = ("source_node", "source_layer", "target_node", "target_layer", "transform_desc")
+    return [{"id": i, **dict(zip(keys, edge))} for i, edge in enumerate(LINEAGE_EDGES, 1)]
+
+
 @app.get("/lineage")
 def get_data_lineage() -> List[Dict[str, Any]]:
     if is_docker_mode():
         rows = mysql_query_all("SELECT * FROM data_lineage WHERE is_deleted = 0 ORDER BY id")
         if rows is not None:
-            return rows
+            return _current_lineage(rows)
 
     conn = get_connection(DB_PATH)
     try:
         rows = conn.execute("SELECT * FROM data_lineage WHERE is_deleted = 0 ORDER BY id").fetchall()
-        return _rows_to_dicts(rows)
+        return _current_lineage(_rows_to_dicts(rows))
     finally:
         conn.close()
 

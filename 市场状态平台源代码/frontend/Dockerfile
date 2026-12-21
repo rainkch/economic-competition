@@ -1,7 +1,9 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
-COPY package.json ./
-RUN npm install --no-audit --no-fund
+COPY package.json package-lock.json ./
+# Mirror reachable from mainland China; override with --build-arg NPM_REGISTRY=https://registry.npmjs.org
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+RUN npm ci --no-audit --no-fund --registry="$NPM_REGISTRY" --fetch-timeout=30000 --fetch-retries=5
 COPY . .
 RUN npm run build
 

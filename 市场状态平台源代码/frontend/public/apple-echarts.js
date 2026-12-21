@@ -29,7 +29,10 @@
 
   function adaptLight(obj, parentKey) {
     if (!obj || typeof obj !== "object") return obj;
-    if (Array.isArray(obj)) return obj.map((item) => adaptLight(item, parentKey));
+    if (Array.isArray(obj)) {
+      // Colour ramps such as visualMap.inRange.color are plain string arrays, so map them here
+      return obj.map((item) => (typeof item === "string" && parentKey === "color" ? LIGHT_COLOR_MAP[item.toLowerCase()] || item : adaptLight(item, parentKey)));
+    }
     const out = {};
     for (const [k, v] of Object.entries(obj)) {
       if (typeof v === "string") {
@@ -54,6 +57,18 @@
     return out;
   }
 
+  // Legend markers use itemStyle.color; copy the line colour over so legend and line always match
+  function matchLegendToLine(opt) {
+    if (!opt || !Array.isArray(opt.series)) return opt;
+    return Object.assign({}, opt, {
+      series: opt.series.map((s) =>
+        s && s.type === "line" && s.lineStyle && s.lineStyle.color && !(s.itemStyle && s.itemStyle.color)
+          ? Object.assign({}, s, { itemStyle: Object.assign({}, s.itemStyle, { color: s.lineStyle.color }) })
+          : s
+      ),
+    });
+  }
+
   window.echarts.init = function (...args) {
     const inst = _origInit(...args);
     const _origSetOption = inst.setOption.bind(inst);
@@ -61,7 +76,7 @@
     inst.setOption = function (opt, ...rest) {
       inst._lastRawOption = opt;
       const isDark = document.body.classList.contains("apple-dark");
-      const finalOpt = isDark ? opt : adaptLight(opt, "");
+      const finalOpt = matchLegendToLine(isDark ? opt : adaptLight(opt, ""));
       return _origSetOption(finalOpt, ...rest);
     };
     _instances.add(inst);

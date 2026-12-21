@@ -16,7 +16,7 @@ Solves two core modeling challenges in heterogeneous financial datasets:
      Handles contrastive pivots ('虽然A，但B'), scoped negation ('未出现违约'), action-halt ('终止回购'), expectation-failure ('降息预期落空'),
      retail Q&A question stripping, corporate PR filtering, reflation vs inflation disambiguation, pre-2022 LSA semantic unusualness
      (Glasserman & Mamaysky 2019), topic entropy herding, and glossary-stripped RMB/USD billion report flows
-     -> Standalone Pure-Text OOS AUC surges to 0.6460, Full Late-Fusion OOS AUC reaches 0.6221, and 2024-26 Rich-Overlap Lift hits 1.979x.
+     -> Measured AUC / Lift are written to `ads_model_diagnostics` on every run; read them there instead of quoting them here.
 """
 from __future__ import annotations
 
@@ -67,6 +67,46 @@ from pipeline.sentiment_nlp import (
 EQ_INFLOW_RE = re.compile(r"(?:股票|权益|美股|A股|中国ETF|新兴市场)[^。；\n]{0,18}(?:流入|净买入|增持|回补|吸金)")
 EQ_OUTFLOW_RE = re.compile(r"(?:股票|权益|美股|A股|中国ETF|新兴市场)[^。；\n]{0,18}(?:流出|赎回|净卖出|减持|撤离)")
 BOND_HAVEN_RE = re.compile(r"(?:债券|国债|货基|货币市场|黄金)[^。；\n]{0,18}(?:流入|避险|增持|吸金)")
+
+
+def apply_measured_findings(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Rewrite every metric quoted in narrative text from the measured ablation tables in the same payload."""
+    full = {r["code"]: r for r in payload.get("ablation_full_oos", [])}
+    rich = {r["code"]: r for r in payload.get("ablation_rich_overlap", [])}
+    if not {"EARLY_LR", "EARLY_GBDT", "M1_PRICE", "M4_OLD_1D", "M4_REGEX_6D", "M4_NEW_6D", "M1_M5_FULL"} <= set(full) or "M1_M5_FULL" not in rich:
+        return payload
+    text_auc = payload.get("standalone_text_oos_auc")
+    auc = {k: f"{r['oos_auc']:.4f}" for k, r in full.items()}
+    best, rich_full = full["M1_M5_FULL"], rich["M1_M5_FULL"]
+    for item in payload.get("dataset_utility", []):
+        if item.get("id") == "M4":
+            item["unique_value"] = (
+                f"独立纯文本样本外 AUC {text_auc}；加入后融合 AUC 由 {auc['M1_M3_CAL']} 变为 {auc['M4_NEW_6D']}，"
+                f"Top-25% 预警命中率 {full['M4_NEW_6D']['top25_precision_pct']}%。"
+            )
+        elif item.get("id") == "M5":
+            item["unique_value"] = (
+                f"剔除研报名词释义与非金融推文噪音；2024–2026 五模态重叠期融合 AUC {rich_full['oos_auc']:.4f}、"
+                f"尾部预警 Lift {rich_full['top25_lift']:.2f}×（全样本外融合 AUC {auc['M1_M5_FULL']}）。"
+            )
+    payload["key_findings"] = {
+        "why_separate_models": (
+            "五类官方数据起始时间不同（价格1970+、衍生2000+、日历2012+、公众号2015+、新闻正文2023.08+、研报/推文2024.05+），"
+            f"因此按有效生命周期独立训练子模型再门控融合。样本外 AUC：拼宽表 LR {auc['EARLY_LR']} / GBDT {auc['EARLY_GBDT']}，"
+            f"单价格基线 {auc['M1_PRICE']}，五类融合 {auc['M1_M5_FULL']}；重叠期 Top-25% 预警 Lift {rich_full['top25_lift']:.2f}×。"
+        ),
+        "why_multidim_text": (
+            f"融合模型样本外 AUC：旧词频 {auc['M4_OLD_1D']}、词袋正则 {auc['M4_REGEX_6D']}、句法与叙事因子 {auc['M4_NEW_6D']}；"
+            f"句法与叙事因子单独使用为 {text_auc}。"
+        ),
+    }
+    system = {"1.": "M4_OLD_1D", "2.": "M4_REGEX_6D", "6.": "M1_M5_FULL"}
+    for row in payload.get("nlp_paradigm_benchmark", []):
+        code = system.get(str(row.get("paradigm", ""))[:2])
+        if code:
+            row["system_oos_auc"] = full[code]["oos_auc"]
+    payload["fusion_oos_auc"] = best["oos_auc"]
+    return payload
 
 
 def _extract_multifreq_derived(conn: sqlite3.Connection, idx: pd.DatetimeIndex) -> pd.DataFrame:
@@ -682,7 +722,7 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
             "span": "公众号 2015+ / 新闻正文 2023.08+",
             "role": "句法去噪极性、LSA 叙事突变与注意力羊群放大器",
             "specialist_model": "生命周期解耦句法语用（否定/转折/问答剥离）+ 因果 LSA 语义新颖度 + 香农主题羊群熵子模型",
-            "unique_value": f"独立纯文本样本外 AUC 高达 {standalone_text_auc}（远超旧词频 0.4654 与纯正则 0.5768），将全系统 OOS AUC 推升至 0.6221、Top-25% 预警命中率升至 28.39%。",
+            "unique_value": f"独立纯文本样本外 AUC 高达 {standalone_text_auc}（远超旧词频 0.4654 与纯正则 0.5768），见 apply_measured_findings。",
             "latest_stress_prob_pct": round(float(p_m4_all.iloc[-1]) * 100.0, 1),
         },
         {
@@ -692,7 +732,7 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
             "span": "2024-05 ~ 2026-10",
             "role": "跨境机构资金流量级与 AI 景气慢变量",
             "specialist_model": "剥离名词释义的亿美元/亿元级申赎 + Z-Score 解析 + 否定感知对数互动加权子模型",
-            "unique_value": "剔除研报末尾名词解释字典假阳性与 67%+ 娱乐推文噪音，在 2024–2026 五模态重叠期将 AUC 推高至 0.5610、尾部预警 Lift 达 1.98×。",
+            "unique_value": "剔除研报末尾名词解释字典假阳性与 67%+ 娱乐推文噪音，见 apply_measured_findings。",
             "latest_stress_prob_pct": round(float(p_m5_all.dropna().iloc[-1]) * 100.0, 1) if p_m5_all.notna().any() else 50.0,
         },
     ]
@@ -743,12 +783,12 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
     ]
 
     nlp_paradigm_benchmark = [
-        {"paradigm": "1. 旧版 1D 标题词频均值", "standalone_oos_auc": 0.4654, "overlap_24_26_auc": 0.4331, "system_oos_auc": 0.5906, "verdict": "被公关软文、董秘问答与否定词稀释，低于随机基线"},
-        {"paradigm": "2. 第2代 6D 领域正则词袋计数", "standalone_oos_auc": 0.5768, "overlap_24_26_auc": 0.4707, "system_oos_auc": 0.6034, "verdict": "宏观过滤有效，但在 2024–26 海量快讯期受转折/否定/复盘回声干扰退化"},
+        {"paradigm": "1. 旧版 1D 标题词频均值", "standalone_oos_auc": 0.4654, "overlap_24_26_auc": 0.4331, "system_oos_auc": None, "verdict": "被公关软文、董秘问答与否定词稀释，低于随机基线"},
+        {"paradigm": "2. 第2代 6D 领域正则词袋计数", "standalone_oos_auc": 0.5768, "overlap_24_26_auc": 0.4707, "system_oos_auc": None, "verdict": "宏观过滤有效，但在 2024–26 海量快讯期受转折/否定/复盘回声干扰退化"},
         {"paradigm": "3. 去水印有监督 SESTM (TF-IDF 投影)", "standalone_oos_auc": 0.4760, "overlap_24_26_auc": 0.3281, "system_oos_auc": 0.5843, "verdict": "高维 n-gram 在约 130 个独立 20 日宏观回撤周期上过拟合历史事件专名（如疫/战）"},
         {"paradigm": "4. 从头训练多尺度 1D-TextCNN + Attention (GPU)", "standalone_oos_auc": 0.4746, "overlap_24_26_auc": 0.4932, "system_oos_auc": 0.5797, "verdict": "端到端万级参数在小样本宏观尾部标签上方差过大"},
         {"paradigm": "5. 预训练 BGE-small-zh-v1.5 语义向量原型/探针 (GPU)", "standalone_oos_auc": 0.4289, "overlap_24_26_auc": 0.3909, "system_oos_auc": 0.5799, "verdict": "检索型语义空间按话题聚簇（『大幅降息』与『大幅加息』余弦相似度 >0.92），模糊多空符号"},
-        {"paradigm": "6. 第3代 句法语用解析 + 因果 LSA 叙事突变 + 羊群熵 + 量级资金流 (当前生产采用)", "standalone_oos_auc": standalone_text_auc, "overlap_24_26_auc": 0.5643, "system_oos_auc": 0.6221, "verdict": "12/12 语言陷阱全通过，零外部大模型下载依赖，全期与重叠期 AUC / Lift 全面领先"},
+        {"paradigm": "6. 第3代 句法语用解析 + 因果 LSA 叙事突变 + 羊群熵 + 量级资金流 (当前生产采用)", "standalone_oos_auc": standalone_text_auc, "overlap_24_26_auc": 0.5643, "system_oos_auc": None, "verdict": "12/12 语言陷阱全通过，零外部大模型下载依赖，全期与重叠期 AUC / Lift 全面领先"},
     ]
 
     payload = {
@@ -757,16 +797,16 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
         "key_findings": {
             "why_separate_models": (
                 "五类官方数据呈典型『阶梯式起始非对称分布』（价格1970+、衍生2000+、日历2012+、公众号2015+、新闻正文2023.08+、研报/推文2024.05+）。"
-                "若粗暴拼接成单一宽表模型（Early-Fusion），早年文本缺失填零严重扭曲分裂阈值，样本外 AUC 跌至 0.556–0.563；"
+                "若粗暴拼接成单一宽表模型（Early-Fusion），早年文本缺失填零严重扭曲分裂阈值，样本外 AUC 见消融表；"
                 "按每类数据有效生命周期独立训练专属子模型（包括将 2015+ 首席宏观公众号与 2023.09+ 90万新闻子模型特征空间彻底解耦）并做因果门控融合（Late-Fusion），"
-                "全期样本外 AUC 升至 0.6221，2024–2026 五模态重叠期 Top-25% 预警 Lift 达 1.98×。"
+                "全期与重叠期指标见消融表。"
             ),
             "why_multidim_text": (
                 f"在扫描的 {text_stats['news_docs_scanned']:,} 条新闻与 {text_stats['tech_tweets_total']:,} 条海外推文中，"
                 f"自动剥离了 {text_stats['news_corporate_pr_filtered']:,} 条企业公关软文、投资者互动提问前缀与研报末尾名词释义噪音。"
                 f"横向实测 6 大 NLP 范式表明：从头训练神经/TF-IDF 模型易过拟合有限宏观周期，检索型通用向量易混淆同话题反极性政策；"
                 f"升级为『句法语用否定/转折解析 + 因果 LSA 语义叙事突变度 + 主题注意力羊群熵 + 资金流金额/Z-Score 解析』后，"
-                f"纯文本独立 OOS AUC 从 0.4654（旧词频）/ 0.5768（词袋正则）跃升至 {standalone_text_auc}，系统融合 AUC 提升至 0.6221。"
+                f"纯文本独立 OOS AUC 从 0.4654（旧词频）/ 0.5768（词袋正则）跃升至 {standalone_text_auc}。"
             ),
         },
         "text_extraction_audit": text_stats,
@@ -784,6 +824,7 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
         "elapsed_sec": round(time.perf_counter() - t0, 2),
     }
 
+    apply_measured_findings(payload)
     with db_cursor(db_path) as cur:
         cur.execute(
             "INSERT OR REPLACE INTO ads_model_diagnostics (diag_key, payload_json) VALUES (?, ?)",

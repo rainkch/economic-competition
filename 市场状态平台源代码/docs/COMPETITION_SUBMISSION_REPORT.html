@@ -37,7 +37,7 @@
     <div><b>赛事名称</b>：2026年上海科技大学第一届金融科技竞赛</div>
     <div><b>支持单位</b>：国元证券股份有限公司</div>
     <div><b>核心交付</b>：Docker 16服务无.env一键编排 · MySQL(7表)+ClickHouse(7分区表)+MinIO全量落库 · 双模型与Flink 1.19实时流</div>
-    <div><b>工程质量</b>：30/30 自动化测试通过（覆盖率 42% &gt; 30%）· 动态随机密钥零硬编码 · RBAC三级权限脱敏</div>
+    <div><b>工程质量</b>：40/40 自动化测试通过（覆盖率 49% &gt; 30%）· 动态随机密钥零硬编码 · RBAC三级权限脱敏</div>
   </div>
 </div>
 
@@ -48,14 +48,14 @@
   <div class="kpi"><div class="l">五类数据全量入库</div><div class="v">173.3 万条</div><div class="l">含90万新闻正文与4.1万推文全量检索</div></div>
   <div class="kpi"><div class="l">扣费净夏普 (10bps)</div><div class="v">0.782 / 0.348</div><div class="l">全样本胜0.566 · OOS胜0.218</div></div>
   <div class="kpi"><div class="l">120并发端到端 P95</div><div class="v">39.25 ms</div><div class="l">6-Worker读池分流 · 0%错误率</div></div>
-  <div class="kpi"><div class="l">Kafka→Flink→WS P95</div><div class="v">8.3–21.9 ms</div><div class="l">Flink 4并行度吞吐 7.85万/秒</div></div>
+  <div class="kpi"><div class="l">Kafka→Flink→WS P95</div><div class="v">8.3–21.9 ms</div><div class="l">Flink 4并行度吞吐 23.6–30.2万/秒</div></div>
 </div>
 
 <h2 class="sec">2. 分布式系统架构与多模存储选型</h2>
 <div class="box">
   <b>全栈 16 服务无 <code>.env</code> 一键编排（<code>docker-compose.yml</code>，含 <code>init-secrets</code> 动态随机密钥生成 + 6-Worker 读网关池 + <code>init-data</code> 自动全表同步 + <code>flink-submit</code> 原生 Java 作业提交）</b>：<br/>
   • <b>存储层</b>：MySQL 8.0（元数据/审计/JSON规则/逻辑删除）+ ClickHouse（按月分区 ODS/DWD/DWS/ADS 时序数仓）+ MinIO（1,000篇 Markdown 研报原文）+ Redis 7（L2 热缓存/限流）+ Kafka KRaft（无 ZooKeeper 事件总线）；本地轻量模式自动降级为 SQLite WAL + FTS5 倒排索引。<br/>
-  • <b>计算层</b>：提供 Apache Flink 1.19 集群编排与 PyFlink 作业脚本（<code>flink_jobs/realtime_feature_job.py</code>，含 EXACTLY_ONCE Checkpoint + 滑动窗口 + CEP 逻辑）；本地演示环境以等价 <code>asyncio</code> O(1) 流式引擎 + <code>online-ml/river</code>（ADWIN 概念漂移 + HalfSpaceTrees 实时异常打分）运行。<br/>
+  • <b>计算层</b>：Apache Flink 1.19 集群运行原生 Java 作业 <code>flink/MarketJob.java</code>（4 并行度、滚动窗口特征与异常检测，每 10s 一次 Checkpoint）；无 Docker 的本地模式改用 <code>asyncio</code> O(1) 流式引擎 + <code>online-ml/river</code>（ADWIN 概念漂移 + HalfSpaceTrees 实时异常打分）运行。<br/>
   • <b>服务与前端层</b>：API Gateway（FastAPI + JWT RBAC + 滑动窗口限流 + L1/L2 多级缓存 + REST / Strawberry GraphQL / WebSocket）+ Data/Feature/Alert 三大微服务（Docker 模式经 HTTP RPC 路由，本地模式以进程内模块运行）+ 离线打包 ECharts 5 自研可视化终端。
 </div>
 
@@ -97,7 +97,7 @@
 <ul>
   <li><b>120 并发全栈压测实测</b>：Docker 16 服务环境下 120 并发 × 3,000 请求错误率 <b>0.00%</b>，官方 5 接口客户端端到端 <b>P95 = 39.25 ms</b>（服务端 P95 1.21–3.21 ms），扩展 7 看板接口客户端 <b>P95 = 44.81 ms</b>（均严格 &lt;50ms）；前端 React 18 首屏加载 <b>31.34 ms</b>（&lt;2s）。</li>
   <li><b>安全红线与数据治理</b>：全量参数化 SQL 防注入、PBKDF2-SHA256 密码哈希、<code>init-secrets</code> 动态密钥零默认口令、RBAC 三级角色隔离区动态脱敏、五类数据时效性与特征多版本审计、本地离线打包 ECharts 5。</li>
-  <li><b>AI 协作与工程沉淀</b>：完整沉淀 <code>openspec/changes/market-regime-platform/</code> 四件套、完整矢量数据库 ER 图与批流一体数据流图（见 <code>PRODUCT_FULL_REPORT.pdf</code>）、技术选型对比及 30/30 自动化测试（覆盖率 42% &gt; 30%）。</li>
+  <li><b>AI 协作与工程沉淀</b>：完整沉淀 <code>openspec/changes/market-regime-platform/</code> 四件套、完整矢量数据库 ER 图与批流一体数据流图（见 <code>PRODUCT_FULL_REPORT.pdf</code>）、技术选型对比及 40/40 自动化测试（覆盖率 49% &gt; 30%）。</li>
 </ul>
 </body>
 </html>

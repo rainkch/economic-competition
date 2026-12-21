@@ -8,7 +8,7 @@ const STATIC_COMMANDS = [
   { id: "tab-regime", kind: "模块导航", title: "3. 状态推演与组合沙盒", sub: "组合权重回测沙盒、黑天鹅压力推演、马尔可夫展望与 20 年周期复盘", action: { type: "NAV_TAB", tab: "regime" } },
   { id: "tab-features", kind: "模块导航", title: "4. 跨资产因子与相关性", sub: "情绪与资金流脉搏、条件相关性迁移、22维因子走势与归因", action: { type: "NAV_TAB", tab: "features" } },
   { id: "tab-alerts", kind: "模块导航", title: "5. 实时盘口与风险预警", sub: "A股实时盘口、危机回放、10万条压测、告警确认与飞书通知", action: { type: "NAV_TAB", tab: "alerts" } },
-  { id: "tab-governance", kind: "模块导航", title: "6. 数据质量与血缘审计", sub: "六层血缘拓扑、77文件SHA256审计、RBAC隔离样本解敏", action: { type: "NAV_TAB", tab: "governance" } },
+  { id: "tab-governance", kind: "模块导航", title: "6. 数据质量与血缘审计", sub: "五层血缘拓扑、77文件SHA256审计、RBAC隔离样本解敏", action: { type: "NAV_TAB", tab: "governance" } },
   { id: "view-inspector", kind: "架构与接口", title: "架构与接口中心 (System · RBAC · OpenAPI · GraphQL)", sub: "微服务探针、五类数据时效性、RBAC权限矩阵、OpenAPI / GraphQL 在线调试", action: { type: "VIEW_INSPECTOR" } },
   { id: "cmd-brief", kind: "投研工具", title: "📄 生成今日市场状态投研晨报 (支持打印 / 导出 PDF)", sub: "自动汇总当前双模型判定、核心归因与跨资产配置建议", action: { type: "DAILY_BRIEF" } },
   { id: "tm-2008", kind: "历史截面", title: "历史截面还原：2008-10-15 雷曼破产全球金融危机", sub: "还原 2008 GFC 当日双模型判定、极端因子 Z 分、宏观日历与新闻", action: { type: "TIME_MACHINE", date: "2008-10-15" } },
@@ -363,7 +363,7 @@ export default function App() {
           ref={iframeRef}
           className="app-workspace-frame"
           title="Market Regime Full Research Workspace"
-          src={`/static/standalone.html?embed=1&v=20261217a&model=${encodeURIComponent(initialIframeModelRef.current)}`}
+          src={`/static/standalone.html?embed=1&v=20261221a&model=${encodeURIComponent(initialIframeModelRef.current)}`}
         />
       ) : (
         <GovernanceInspector model={model} token={token} permInfo={permInfo} theme={theme} />

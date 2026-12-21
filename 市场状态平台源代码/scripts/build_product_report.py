@@ -16,6 +16,15 @@ HTML_OUT = ROOT / "docs" / "PRODUCT_FULL_REPORT.html"
 PDF_OUT = ROOT / "docs" / "PRODUCT_FULL_REPORT.pdf"
 
 
+def load_switch_count() -> int:
+    db = Path(os.getenv("LOCAL_DB_PATH", ROOT / "data/warehouse/fintech_platform.db"))
+    if not db.exists():
+        raise RuntimeError(f"找不到数据库 {db}，无法生成报告")
+    with sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True) as conn:
+        row = conn.execute("SELECT payload_json FROM ads_model_diagnostics WHERE diag_key='quadrant'").fetchone()
+    return int(json.loads(row[0])["switches"])
+
+
 def load_quadrant_section() -> str:
     """Load live 2x2 Quadrant & Dual-Model metrics from warehouse DB if available."""
     db = Path(os.getenv("LOCAL_DB_PATH", ROOT / "data/warehouse/fintech_platform.db"))
@@ -47,6 +56,11 @@ def load_quadrant_section() -> str:
     a_gmm = diag["alert_validation"]["GMM避险"]
     b = diag["backtest"]
     last = diag["latest"]
+    if mm:
+        full = {r["code"]: r for r in mm["ablation_full_oos"]}
+        rich = {r["code"]: r for r in mm["ablation_rich_overlap"]}
+        corr = mm["modality_orthogonality"]["matrix"]
+        max_r = max(abs(v) for i, line in enumerate(corr) for j, v in enumerate(line) if i != j)
     return f"""
 <h2>6.1 双模型互补架构：2×2 增长×通胀宏观象限 vs 因果平滑 GMM 风险模型</h2>
 <p>
@@ -82,7 +96,7 @@ def load_quadrant_section() -> str:
         else f"""
 <h2>6.2 五类异构数据分模态专属子模型与六维结构化金融文本消融实验</h2>
 <p>
-  针对五类官方数据典型的<strong>阶梯式起始非对称分布（Ragged-Start Panel：价格 1970+、衍生 2000+、日历 2012+、首席宏观公众号 2015+、90 万新闻正文 2023.08+、MinIO 研报与海外推文 2024.05+）</strong>，平台构建了按生命周期独立拟合的<strong>五模态专属子模型 + 因果可用性门控集成（Late-Fusion）</strong>，并将文本处理由粗糙 1D 标题词频升级为<strong>领域相关性去噪 + 六维正交结构化因子</strong>（宏观去噪净极性、尾部恐慌突增 Z、货币财政政策语调、横截面多空分歧度、企业回购增减持微观广度、研报股债申赎倾斜与去噪科技互动脉冲）。5×5 跨模态预测相关性满足 <code>|r| ≤ 0.191</code>（价格×衍生 <code>-0.089</code>、日历×舆情 <code>0.005</code>），严格 20 交易日 Embargo 样本外（2022–2026，N=1,561）消融对比如下：
+  针对五类官方数据典型的<strong>阶梯式起始非对称分布（Ragged-Start Panel：价格 1970+、衍生 2000+、日历 2012+、首席宏观公众号 2015+、90 万新闻正文 2023.08+、MinIO 研报与海外推文 2024.05+）</strong>，平台构建了按生命周期独立拟合的<strong>五模态专属子模型 + 因果可用性门控集成（Late-Fusion）</strong>，并将文本处理由粗糙 1D 标题词频升级为<strong>领域相关性去噪 + 六维正交结构化因子</strong>（宏观去噪净极性、尾部恐慌突增 Z、货币财政政策语调、横截面多空分歧度、企业回购增减持微观广度、研报股债申赎倾斜与去噪科技互动脉冲）。五个子模型预测的两两相关系数绝对值最高 <code>{max_r:.3f}</code>，严格 20 交易日 Embargo 样本外（2022–2026，N=1,561）消融对比如下：
 </p>
 <table>
   <thead>
@@ -109,8 +123,9 @@ def load_quadrant_section() -> str:
 </table>
 <div class="callout green">
   <strong>消融实验核心实证结论：</strong>
-  ① <strong>分模态子模型必要性</strong>：五类数据直接拼宽表训练单模型（Early-Fusion）因早年文本缺失填零偏置，样本外 AUC 跌至 <code>0.5379–0.5730</code>；改用分模态专属子模型门控集成后 AUC 跃升至 <strong><code>0.6034</code></strong>，战术叠加扣费夏普较单价格基线提升 <strong><code>+20.5%</code>（<code>0.219 → 0.264</code>）</strong>；
-  ② <strong>六维文本结构化真实增益</strong>：剔除 67% 非金融推文与日常个股公告噪音后，新版六维文本因子相比旧版 1D 标题词频使 AUC 净增 <code>+1.27 pp</code>，并在 2024–2026 全五模态重叠期将尾部风险预警 Lift 推升至 <strong><code>1.89×</code></strong>。
+  ① <strong>分模态融合与拼宽表对比</strong>：样本外 AUC 五类融合为 <strong><code>{full['M1_M5_FULL']['oos_auc']:.4f}</code></strong>，高于拼宽表单模型（LR <code>{full['EARLY_LR']['oos_auc']:.4f}</code> / GBDT <code>{full['EARLY_GBDT']['oos_auc']:.4f}</code>）与单价格基线 <code>{full['M1_PRICE']['oos_auc']:.4f}</code>；
+  ② <strong>文本因子增益</strong>：旧版 1D 标题词频为 <code>{full['M4_OLD_1D']['oos_auc']:.4f}</code>，词袋正则为 <code>{full['M4_REGEX_6D']['oos_auc']:.4f}</code>，句法与叙事因子为 <strong><code>{full['M4_NEW_6D']['oos_auc']:.4f}</code></strong>；
+  ③ 2024–2026 五类数据重叠期，Top-25% 尾部风险预警 Lift 为 <strong><code>{rich['M1_M5_FULL']['top25_lift']:.2f}×</code></strong>。
 </div>
 """
     )
@@ -445,12 +460,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="cover-kpis">
       <div class="cover-kpi"><div class="v">173.35 万条</div><div class="l">五类官方数据 100% 落库<br/>MySQL 7表 + CH 7分区表全非空</div></div>
       <div class="cover-kpi green"><div class="v">39.25 ms</div><div class="l">120 并发客户端端到端 P95<br/>3,000/3,000 零错误 (&lt;50ms)</div></div>
-      <div class="cover-kpi amber"><div class="v">7.85 万条/秒</div><div class="l">Flink 1.19 (4并行度) 集群吞吐<br/>向量化微批内核 2,065 万条/秒</div></div>
+      <div class="cover-kpi amber"><div class="v">23.6–30.2 万/秒</div><div class="l">Kafka→Flink 1.19→Kafka 吞吐<br/>4 并行度 · 16 逻辑核主机</div></div>
       <div class="cover-kpi purple"><div class="v">8.32–21.9 ms</div><div class="l">Kafka→Flink→WS 端到端 P95<br/>Redis 热特征读取 P95 0.35ms</div></div>
       <div class="cover-kpi green"><div class="v">2×2 + GMM</div><div class="l">宏观象限 + 因果统计双模型<br/>5/5 重大历史危机精准命中</div></div>
       <div class="cover-kpi"><div class="v">0.782 / -17.2%</div><div class="l">扣 10bps 净夏普与最大回撤<br/>60/40 基准 0.566 / -37.81%</div></div>
       <div class="cover-kpi amber"><div class="v">16 服务一键起</div><div class="l">无 .env 动态生成随机密钥<br/>14 常驻容器健康探活全绿</div></div>
-      <div class="cover-kpi purple"><div class="v">32/32 · 6/6</div><div class="l">自动化单测 + E2E 六阶段活体验收<br/>与红线终审脚本 100% 通过</div></div>
+      <div class="cover-kpi purple"><div class="v">40/40 · 6/6</div><div class="l">自动化单测 + E2E 六阶段活体验收<br/>与红线终审脚本 100% 通过</div></div>
     </div>
   </div>
 
@@ -539,7 +554,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <td><strong>性能 2：流计算延迟</strong></td>
       <td>Flink 特征计算 <code>&lt; 50ms</code>，状态识别 <code>&lt; 1s</code></td>
       <td class="ctr"><span class="badge b-pass">0.20 ms</span></td>
-      <td>Flink 1.19 原生算子计算 P95 <strong><code>0.08–0.20 ms</code></strong>（30s EXACTLY_ONCE Checkpoint 10/10 完成）；在线状态推断 P95 <code>0.09 ms</code>，REST 推演 P95 <code>4.33 ms</code>。</td>
+      <td>Flink 1.19 原生算子计算 P95 <strong><code>0.08–0.20 ms</code></strong>（每 10s 一次 Checkpoint）；在线状态推断 P95 <code>0.09 ms</code>，REST 推演 P95 <code>4.33 ms</code>。</td>
     </tr>
     <tr>
       <td><strong>性能 3：端到端推送</strong></td>
@@ -551,13 +566,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <td><strong>性能 4：缓存与吞吐</strong></td>
       <td>Redis 热读取 <code>&lt; 10ms</code>；系统吞吐 <code>&gt; 10万条/秒</code></td>
       <td class="ctr"><span class="badge b-pass">0.35 ms</span></td>
-      <td>Redis 7.4 热特征读取 500 次 P95 <strong><code>0.350 ms</code></strong>；微批向量化计算内核吞吐 <strong><code>2,065 万条/秒</code></strong>，真实 4-slot Flink+Kafka 跨容器流吞吐 <strong><code>78,502 条/秒</code></strong>。</td>
+      <td>Redis 7.4 热特征读取 500 次 P95 <strong><code>0.350 ms</code></strong>；4-slot Flink+Kafka 跨容器流吞吐 <strong><code>23.6–30.2 万条/秒</code></strong>（16 逻辑核、Docker 可用内存 15 GB 的 Windows 主机）。</td>
     </tr>
     <tr>
       <td><strong>性能 5：前端与单测</strong></td>
       <td>首屏加载 <code>&lt; 2s</code>；单元测试覆盖率 <code>&gt; 30%</code></td>
       <td class="ctr"><span class="badge b-pass">31.34 ms</span></td>
-      <td>React 18 + Nginx Gzip 首屏完整加载 <strong><code>31.34 ms</code></strong>；<code>pytest --cov</code> <strong><code>30/30 通过</code></strong>，核心包总覆盖率 <strong><code>42% &gt; 30%</code></strong>。</td>
+      <td>React 18 + Nginx Gzip 首屏完整加载 <strong><code>31.34 ms</code></strong>；<code>pytest --cov</code> <strong><code>40/40 通过</code></strong>，核心包总覆盖率 <strong><code>49% &gt; 30%</code></strong>。</td>
     </tr>
   </tbody>
 </table>
@@ -618,7 +633,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="card-title">模块 5 · 实时流与智能预警（Real-Time Stream &amp; CEP）</div>
     <ul>
       <li><strong>毫秒级 WebSocket 实时推流</strong>：连接 <code>/ws/realtime</code>，支持「2020 疫情熔断回放」「2022 加息周期回放」及 Binance/OKX 跨资产实时行情接入。</li>
-      <li><strong>双频隔离流计算与概念漂移</strong>：按 <code>asset_code:bar_freq</code>（<code>1d</code> / <code>tick</code>）严格隔离窗口状态，融合 Flink 1.19 窗口算子与 <code>river</code> ADWIN + HalfSpaceTrees 在线异常评分。</li>
+      <li><strong>双频隔离流计算与概念漂移</strong>：日频（<code>1d</code>）与逐笔（<code>tick</code>）分开计算窗口指标，融合 Flink 1.19 窗口算子与 <code>river</code> ADWIN + HalfSpaceTrees 在线异常评分。</li>
       <li><strong>可配置 JSON CEP 规则与通知</strong>：支持管理员动态增删告警规则、确认告警事件（Ack 闭环），支持飞书机器人 Webhook（含 HMAC-SHA256 签名）分级告警卡片推送及 21 年预警命中率回测。</li>
     </ul>
   </div>
@@ -626,7 +641,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <div class="card">
     <div class="card-title">模块 6 · 数据治理、权限与血缘（Governance &amp; Lineage）</div>
     <ul>
-      <li><strong>六层端到端数据血缘图</strong>：可视化追踪 <code>RAW → ODS → DWD → DWS → ADS → API</code> 转换链路。</li>
+      <li><strong>五层端到端数据血缘图</strong>：可视化追踪 <code>RAW → DWD → DWS → ADS → API</code> 转换链路。</li>
       <li><strong>四维数据质量审计</strong>：完整呈现五类数据源的<strong>完整性（99.9999%）、一致性（100%）、时效性（Timeliness）</strong>与 77 文件 SHA-256 校验台账。</li>
       <li><strong>RBAC 隔离区脱敏与清洗预览</strong>：匿名访客查看异常隔离样本自动掩码脱敏，<code>analyst/admin</code> 登录后解敏查看原值；支持在线输入脏数据预览正则清洗修复。</li>
     </ul>
@@ -744,7 +759,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <rect x="175" y="354" width="114" height="25" rx="4" fill="#fff" stroke="#6ee7b7"/>
     <text x="232" y="370" text-anchor="middle" font-size="7.8" font-weight="700" fill="#0f172a">Topic: market.price.dwd</text>
     <rect x="175" y="385" width="114" height="25" rx="4" fill="#fff" stroke="#6ee7b7"/>
-    <text x="232" y="401" text-anchor="middle" font-size="7.8" font-weight="700" fill="#0f172a">Topic: market.feature.dws</text>
+    <text x="232" y="401" text-anchor="middle" font-size="7.8" font-weight="700" fill="#0f172a">Topic: market.features.dwd</text>
     <rect x="175" y="416" width="114" height="25" rx="4" fill="#fff" stroke="#6ee7b7"/>
     <text x="232" y="432" text-anchor="middle" font-size="7.8" font-weight="700" fill="#0f172a">Topic: regime.alert.ads</text>
 
@@ -780,8 +795,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <text x="416" y="355" text-anchor="middle" font-size="9" font-weight="800" fill="#14532d">Flink 1.19 流计算集群 (4 Slots)</text>
     <text x="416" y="368" text-anchor="middle" font-size="7.4" fill="#166534">原生 Java MarketJob · Parallelism=4</text>
     <text x="416" y="381" text-anchor="middle" font-size="7.4" fill="#15803d">• 复合键 (asset:bar_freq) 滚动20窗特征</text>
-    <text x="416" y="393" text-anchor="middle" font-size="7.4" fill="#15803d">• 30s EXACTLY_ONCE Checkpoint 容错</text>
-    <text x="416" y="405" text-anchor="middle" font-size="7.4" fill="#15803d">• 实测吞吐 78,502 条/秒 · 算子 P95 0.2ms</text>
+    <text x="416" y="393" text-anchor="middle" font-size="7.4" fill="#15803d">• 10s Checkpoint · 状态 EXACTLY_ONCE</text>
+    <text x="416" y="405" text-anchor="middle" font-size="7.4" fill="#15803d">• 实测吞吐 23.6–30.2 万条/秒</text>
     <text x="416" y="418" text-anchor="middle" font-size="7.4" fill="#065f46">• RealtimeEngine 在线质心推断 + river 漂移</text>
     <text x="416" y="431" text-anchor="middle" font-size="7.4" font-weight="700" fill="#b45309">• CEP 异常双写 MySQL + 飞书 Webhook 告警</text>
 
@@ -846,7 +861,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <text x="754" y="322" font-size="7.5" fill="#0f172a">3. 市场状态与 What-If 推演</text>
     <text x="754" y="339" font-size="7.5" fill="#0f172a">4. 22维特征与防过拟合实验室</text>
     <text x="754" y="356" font-size="7.5" fill="#0f172a">5. 实时流监控与 CEP 告警台</text>
-    <text x="754" y="373" font-size="7.5" fill="#0f172a">6. 六层血缘与四维质量审计</text>
+    <text x="754" y="373" font-size="7.5" fill="#0f172a">6. 五层血缘与四维质量审计</text>
     <line x1="754" y1="385" x2="874" y2="385" stroke="#fed7aa"/>
     <text x="814" y="401" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1e3a8a">多形态数据交付出口</text>
     <text x="814" y="415" text-anchor="middle" font-size="7.3" fill="#475569">REST JSON · GraphQL</text>
@@ -1178,7 +1193,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <td><strong>3. 实时消息与流处理引擎</strong></td>
       <td><strong>Kafka 3.8 (KRaft)</strong><br/>+ <strong>Flink 1.19 原生 Java</strong><br/>(4 Partitions / 4 Slots)</td>
       <td>• Kafka + ZooKeeper + PyFlink<br/>• Spark Structured Streaming<br/>• 纯 Python 内存轮询</td>
-      <td><strong>Kafka KRaft</strong> 去除 ZooKeeper 组件，减少容器数量与脑裂风险；流计算作业采用 <strong>Flink 1.19 原生 Java 算子</strong>（配合 4 分区并行与零二次 AST 序列化直拼 JSON），消除 PyFlink Python/JVM 跨进程 IPC 瓶颈与 Spark 微批百毫秒延迟，真实跨容器吞吐从 1.8 万跃升至 <strong><code>78,502 条/秒</code></strong>，算子延迟 P95 仅 <code>0.08–0.20ms</code>，且支持 30s <code>EXACTLY_ONCE</code> Checkpoint。</td>
+      <td><strong>Kafka KRaft</strong> 去除 ZooKeeper 组件，减少容器数量与脑裂风险；流计算作业采用 <strong>Flink 1.19 原生 Java 算子</strong>（配合 4 分区并行与零二次 AST 序列化直拼 JSON），消除 PyFlink Python/JVM 跨进程 IPC 瓶颈与 Spark 微批百毫秒延迟，真实跨容器吞吐达 <strong><code>23.6–30.2 万条/秒</code></strong>，算子延迟 P95 仅 <code>0.08–0.20ms</code>，每 10s 一次 Checkpoint（作业状态 <code>EXACTLY_ONCE</code>，写回 Kafka <code>AT_LEAST_ONCE</code>）。</td>
     </tr>
     <tr>
       <td><strong>4. 微服务网关与高并发缓存</strong></td>
@@ -1190,7 +1205,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <td><strong>5. 市场状态识别算法体系</strong></td>
       <td><strong>2×2 增长×通胀宏观象限</strong><br/>+ <strong>因果平滑 GMM</strong><br/>+ <strong>Statistical Jump Model</strong></td>
       <td>• 传统全样本 HMM / K-Means<br/>• 黑盒深度学习 (LSTM/Transformer)<br/>• 静态硬阈值规则</td>
-      <td>金融日频信噪比极低，黑盒深度网络在样本外极易过拟合且无法向投委会解释；传统 K-Means 无概率输出且高频翻牌（170次）。本平台以<strong>带 ±0.5 滞回的 2×2 宏观象限</strong>提供低换手配置锚（34次切换），以<strong>严格 2005–2021 拟合的 GMM + 因果 EMA</strong>捕捉尾部危机（5/5 历史危机全命中，预警 Lift 达 <code>2.16×</code>），并引入顶刊 <strong>Jump Model</strong> 横向互验，兼顾经济学可解释性与实战稳健性。</td>
+      <td>金融日频信噪比极低，黑盒深度网络在样本外极易过拟合且无法向投委会解释；传统 K-Means 无概率输出且高频翻牌（170次）。本平台以<strong>带 ±0.5 滞回的 2×2 宏观象限</strong>提供低换手配置锚（{{SWITCHES}}次切换），以<strong>严格 2005–2021 拟合的 GMM + 因果 EMA</strong>捕捉尾部危机（5/5 历史危机全命中，预警 Lift 达 <code>2.16×</code>），并引入顶刊 <strong>Jump Model</strong> 横向互验，兼顾经济学可解释性与实战稳健性。</td>
     </tr>
     <tr>
       <td><strong>6. 前端工程与容器安全交付</strong></td>
@@ -1206,7 +1221,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
 {{QUADRANT_SECTION}}
 
-<h2>6.2 4 状态因果平滑 GMM 全景画像与重大历史危机命中检验</h2>
+<h2>6.3 4 状态因果平滑 GMM 全景画像与重大历史危机命中检验</h2>
 <p>
   统计风险子模型严格仅在 <strong>2005–2021 训练集（4,971 天）</strong>拟合 <code>StandardScaler</code>、PCA 与 <code>GMM(n_components=4, reg_covar=1e-3)</code>，在 <strong>2022–2026 样本外测试集（1,581 天）</strong>纯前向推理并施加因果指数平滑（<code>α = 0.25</code>）。22 维特征中 LightGBM 代理重要性前五位依次为：<code>eq_bond_corr60</code>（股债60日相关性 10.68%）、<code>spx_vol20</code>（标普波动率 9.35%）、<code>global_eq_dd60</code>（全球权益回撤 9.07%）、<code>cross_asset_disp20</code>（跨资产离散度 8.13%）与 <code>hs300_vol20</code>（沪深300波动率 7.91%）；PCA 前 6 主成分累计解释 <strong>76.57%</strong> 方差。
 </p>
@@ -1222,7 +1237,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   </tbody>
 </table>
 
-<h2>6.3 重大历史周期盲测（5/5 命中）与多模型扣费样本外回测对比</h2>
+<h2>6.4 重大历史周期盲测（5/5 命中）与多模型扣费样本外回测对比</h2>
 <div class="grid-2" style="break-inside:avoid;">
   <div>
     <table>
@@ -1301,7 +1316,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
 <h2>7.2 Docker 全栈 120 并发压测与流式吞吐真机实测结果</h2>
 <p>
-  在完整启动 16 服务 Docker 拓扑（Nginx 反代 + 6-Worker 只读网关 + 主网关 + 三微服务 + MySQL/ClickHouse/Redis/Kafka/Flink/MinIO）环境下，使用 <code>scripts/load_test.py</code> 进行 <strong>120 并发用户（&gt; 100 并发要求）</strong> 实测，并同步执行 Flink 1.19 集群流压测：
+  在完整启动 16 服务 Docker 拓扑（Nginx 反代 + 6-Worker 只读网关 + 主网关 + 三微服务 + MySQL/ClickHouse/Redis/Kafka/Flink/MinIO）环境下，进行 <strong>120 并发用户（&gt; 100 并发要求）</strong> 实测与 Flink 1.19 集群流压测。2026-12-21 在 16 逻辑核、Docker 可用内存 15 GB 的 Windows 主机复测 3 轮（每轮 3,000 次请求，客户端位于 Docker 内部网络、经 Nginx 入口）：零错误，P95 为 38.5–39.6 ms，与下表一致：
 </p>
 <table>
   <thead>
@@ -1313,7 +1328,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <tr><td><strong>Redis 7.4 热特征缓存读取</strong></td><td class="ctr">500 次连续采样</td><td class="num">0.155 ms (P50)</td><td class="num"><strong>0.350 ms</strong></td><td class="ctr">&lt; 10 ms</td><td class="ctr"><span class="badge b-pass">优于 28×</span></td></tr>
     <tr><td><strong>Flink 1.19 窗口特征与 CEP 算子耗时</strong></td><td class="ctr">4 Slots · 10 Checkpoints</td><td class="num">0.06 ms (P50)</td><td class="num"><strong>0.08–0.20 ms</strong></td><td class="ctr">&lt; 50 ms</td><td class="ctr"><span class="badge b-pass">优于 250×</span></td></tr>
     <tr><td><strong><code>POST → Kafka → Flink → WS</code> 端到端推送</strong></td><td class="ctr">跨容器全链路真机采样</td><td class="num">7.79 ms (P50)</td><td class="num"><strong>8.32–21.94 ms</strong></td><td class="ctr">&lt; 100 ms</td><td class="ctr"><span class="badge b-pass">优于 4.5×</span></td></tr>
-    <tr><td><strong>流处理吞吐量（Flink 集群 / NumPy 向量化微批）</strong></td><td class="ctr">15 万条 Kafka 消息 / 10 万微批</td><td class="num">78,502 条/秒</td><td class="num"><strong>20,653,066 条/秒</strong></td><td class="ctr">&gt; 10万/秒</td><td class="ctr"><span class="badge b-pass">达标</span></td></tr>
+    <tr><td><strong>流处理吞吐量（Kafka → Flink → Kafka）</strong></td><td class="ctr">15 万–100 万条消息 · 4 次</td><td class="num">—</td><td class="num"><strong>23.6–30.2 万条/秒</strong></td><td class="ctr">&gt; 10万/秒</td><td class="ctr"><span class="badge b-pass">达标</span></td></tr>
     <tr><td><strong>React 18 前端首屏完整加载（Bundle + 首屏 API）</strong></td><td class="ctr">Nginx Gzip 开启</td><td class="num">51.9 KB (Gzip)</td><td class="num"><strong>31.34 ms</strong></td><td class="ctr">&lt; 2,000 ms</td><td class="ctr"><span class="badge b-pass">优于 63×</span></td></tr>
   </tbody>
 </table>
@@ -1326,7 +1341,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="card-title">OpenSpec 四件套与自动化验证闭环</div>
     <ul>
       <li><strong>OpenSpec 规范完备</strong>：<code>openspec/changes/market-regime-platform/</code> 完整沉淀 <code>proposal.md</code>、<code>design.md</code>、<code>tasks.md</code> 与 <code>specs/platform-spec.md</code>，并与 ADR 架构决策文档双向对齐。</li>
-      <li><strong>30 项自动化单测（覆盖率 42%）</strong>：覆盖清洗核心、双频隔离 Flink 算子、2×2 象限滞回逻辑、RBAC 脱敏、时效性审计、特征多版本、读写网关路由隔离、GraphQL、WebSocket 与 SQL 注入拦截。</li>
+      <li><strong>40 项自动化单测（覆盖率 49%）</strong>：覆盖清洗核心、双频隔离 Flink 算子、2×2 象限滞回逻辑、RBAC 脱敏、时效性审计、特征多版本、读写网关路由隔离、GraphQL、WebSocket 与 SQL 注入拦截。</li>
       <li><strong>一键部署体验</strong>：克隆仓库放入官方原始数据包后，无需配置任何环境变量，直接执行 <code>docker compose up -d</code> 或双击 <code>start.cmd</code> 即可全自动完成密钥初始化、入库同步与服务拉起。</li>
     </ul>
   </div>
@@ -1369,7 +1384,7 @@ def count_pdf_pages(pdf_path: Path) -> int:
 
 def main() -> None:
     quadrant_html = load_quadrant_section()
-    html = HTML_TEMPLATE.replace("{{QUADRANT_SECTION}}", quadrant_html)
+    html = HTML_TEMPLATE.replace("{{QUADRANT_SECTION}}", quadrant_html).replace("{{SWITCHES}}", str(load_switch_count()))
     HTML_OUT.write_text(html, encoding="utf-8")
     print(f"Wrote HTML report: {HTML_OUT} ({HTML_OUT.stat().st_size:,} bytes)")
 

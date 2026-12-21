@@ -5,7 +5,7 @@ import json
 from typing import Any, Dict, List
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from flink_jobs.realtime_feature_job import StreamingWindowFeatureEngine
 from pipeline import quadrant_state as q
@@ -169,6 +169,27 @@ def list_events(limit: int = 50, model: q.Mode = q.DEFAULT) -> List[Dict[str, An
         return out
     finally:
         conn.close()
+
+
+class EventAckRequest(BaseModel):
+    ids: List[int] = Field(min_length=1, max_length=1000)
+
+
+@app.post("/events/ack")
+def ack_events(req: EventAckRequest) -> Dict[str, Any]:
+    """Acknowledge every event of a merged run in one call."""
+    ids = sorted(set(req.ids))
+    acked = 0
+    if is_docker_mode():
+        marks = ",".join(["%s"] * len(ids))
+        acked = mysql_execute(f"UPDATE alert_event SET acknowledged = 1 WHERE is_deleted = 0 AND id IN ({marks})", ids) or 0
+    with db_cursor(DB_PATH) as cur:
+        marks = ",".join("?" * len(ids))
+        res = cur.execute(f"UPDATE alert_event SET acknowledged = 1 WHERE is_deleted = 0 AND id IN ({marks})", ids)
+        acked = max(acked, res.rowcount)
+    if acked == 0:
+        raise HTTPException(status_code=404, detail="预警记录不存在")
+    return {"status": "acknowledged", "count": acked}
 
 
 @app.post("/events/{event_id}/ack")

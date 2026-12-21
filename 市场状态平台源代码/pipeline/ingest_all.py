@@ -761,17 +761,35 @@ class ResearchReportAdapter(BaseSourceAdapter):
         return {"reports": len(rows)}
 
 
+# Table-level lineage, one edge per real read/write in pipeline/ and services/. Update it with the code.
+LINEAGE_EDGES = [
+    ("目标资产价格变量(40 CSV)", "RAW", "dwd_asset_price", "DWD", "日期正则校验、同日冲突隔离、收益率计算与SHA256归档"),
+    ("日历数据(18万宏观事件)", "RAW", "dwd_macro_calendar", "DWD", "时间标准化与宏观预期差(Fact - Forecast)计算"),
+    ("指标集1(31表)+期货成交额", "RAW", "dwd_derived_indicator", "DWD", "多工作表展开、脱敏指标标准化清洗"),
+    ("新闻(90万)", "RAW", "dwd_news_full", "DWD", "流式分块全量落库与 FTS5 全文索引"),
+    ("科技X(4万)", "RAW", "dwd_tech_full", "DWD", "推文清洗与互动量解析"),
+    ("公众号(7218)", "RAW", "dwd_wechat_articles", "DWD", "文章标题、账号与发布日期清洗"),
+    ("全球资金信息摘要(1000 MD)", "RAW", "dwd_research_reports", "DWD", "原文落 MinIO 对象存储，解析机构、日期与主题标签"),
+    ("dwd_news_full", "DWD", "dws_sentiment_daily", "DWS", "中文金融词典情绪打分，按日聚合"),
+    ("dwd_tech_full", "DWD", "dws_sentiment_daily", "DWS", "英文金融词典情绪打分，按日聚合"),
+    ("dwd_wechat_articles", "DWD", "dws_sentiment_daily", "DWS", "中文金融词典情绪打分，按日聚合"),
+    ("dwd_research_reports", "DWD", "dws_sentiment_daily", "DWS", "研报情绪打分，按日聚合"),
+    ("dwd_asset_price", "DWD", "dws_daily_features", "DWS", "跨资产滚动动量、波动率、利差与相关性"),
+    ("dwd_macro_calendar", "DWD", "dws_daily_features", "DWS", "宏观意外指数"),
+    ("dwd_derived_indicator", "DWD", "dws_daily_features", "DWS", "脱敏指标 PCA 与期货成交额特征"),
+    ("dws_sentiment_daily", "DWS", "dws_daily_features", "DWS", "日频情绪特征"),
+    ("dwd_asset_price", "DWD", "ads_quadrant_daily", "ADS", "2×2 增长×通胀轴的行情输入"),
+    ("dwd_macro_calendar", "DWD", "ads_quadrant_daily", "ADS", "2×2 增长×通胀轴的宏观输入(按发布日对齐)"),
+    ("dws_daily_features", "DWS", "ads_market_regime", "ADS", "GMM+马尔可夫平滑无监督状态识别与LightGBM特征归因"),
+    ("ads_quadrant_daily", "ADS", "配置建议 / REST API", "API", "2×2 状态权重参与双模型融合"),
+    ("ads_market_regime", "ADS", "配置建议 / REST API", "API", "GMM 状态权重参与双模型融合"),
+    ("ads_quadrant_daily", "ADS", "alert_event / 预警", "API", "2×2 状态类预警规则"),
+    ("ads_market_regime", "ADS", "alert_event / 预警", "API", "GMM 状态类预警规则"),
+    ("dws_daily_features", "DWS", "alert_event / 预警", "API", "JSON 可配置因子阈值规则"),
+]
+
+
 def seed_lineage_and_rules(db_path: Path = DB_PATH) -> None:
-    lineage_edges = [
-        ("目标资产价格变量(40 CSV)", "RAW", "dwd_asset_price / dim_asset", "DWD", "日期正则校验、同日冲突隔离、收益率计算与SHA256归档"),
-        ("指标集1(31 Sheets) + 期货成交额", "RAW", "dwd_derived_indicator", "DWD", "多工作表展开、脱敏指标标准化清洗"),
-        ("日历数据(18万宏观事件)", "RAW", "dwd_macro_calendar", "DWD", "时间标准化与宏观预期差(Fact - Forecast)计算"),
-        ("新闻(90万) + 科技X(4万) + 公众号(7218)", "RAW", "dwd_news_full / dwd_tech_full / dws_sentiment_daily", "DWS", "流式分块全量落库、中英金融词典情绪打分与日频热度聚合"),
-        ("全球资金信息摘要(1000 MD)", "RAW", "MinIO对象存储 + dwd_research_reports", "DWD", "原文落盘对象存储、机构/日期解析与主题标签提取"),
-        ("dwd_asset_price / dwd_derived_indicator / dwd_macro_calendar / dws_sentiment_daily", "DWD", "dws_daily_features", "DWS", "Flink/批流一体跨资产滚动特征、利差、PCA与宏观意外指数"),
-        ("dws_daily_features", "DWS", "ads_market_regime", "ADS", "GMM+马尔可夫平滑无监督状态识别与LightGBM特征归因"),
-        ("ads_market_regime + dws_daily_features", "ADS", "alert_event / WebSocket", "API", "JSON可配置CEP规则引擎实时预警推送与Web看板服务"),
-    ]
     default_rules = [
         (
             "R_REGIME_RISK_OFF",
@@ -811,7 +829,7 @@ def seed_lineage_and_rules(db_path: Path = DB_PATH) -> None:
             INSERT INTO data_lineage (source_node, source_layer, target_node, target_layer, transform_desc)
             VALUES (?, ?, ?, ?, ?)
             """,
-            lineage_edges,
+            LINEAGE_EDGES,
         )
         for code, name, sev, cond in default_rules:
             cur.execute(

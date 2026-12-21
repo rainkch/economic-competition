@@ -714,6 +714,14 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
         alloc_row = dict(zip(q.ASSETS, w_vec))
         alloc_str = " · ".join(f"{k} `{int(round(v * 100))}%`" for k, v in alloc_row.items())
 
+        ladder = {r["code"]: r["oos_auc"] for r in (diag.get("multimodal_ablation") or {}).get("ablation_full_oos", [])}
+        auc_note = (
+            f"五类数据分模态融合样本外风险预警 AUC **`{ladder['M1_M5_FULL']:.4f}`**"
+            f"（拼宽表单模型 LR `{ladder['EARLY_LR']:.4f}` / GBDT `{ladder['EARLY_GBDT']:.4f}`）。"
+            if {"M1_M5_FULL", "EARLY_LR", "EARLY_GBDT"} <= set(ladder)
+            else "五类数据融合 AUC 尚未生成。"
+        )
+
         md_q = [
             f"# 市场状态投研简报 · 增长 × 通胀（{reg['trade_date']}）",
             "",
@@ -723,11 +731,16 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
         if factors:
             f_str = "；".join(f"[{f['axis']}] {f['name']} (`{f['zscore']:+.2f}σ`)" for f in factors)
             md_q.append(f"- **核心驱动原语 Top {len(factors)}**：{f_str}。")
-        if stats.get("extended_latest"):
-            el = stats["extended_latest"]
+        compass = advice.get("macro_compass", {})
+        ex2 = compass.get("extended_2x2") or {}
+        if ex2:
             md_q.append(
-                f"- **外部月频延伸跟踪（截至 {stats.get('extended_as_of')}）**：`{el['regime_label']}`（增长 `{float(el['growth']):+.2f}` / 通胀 `{float(el['inflation']):+.2f}`）。"
+                f"- **本平台 2×2 模型延伸跟踪（截至 {ex2['as_of']}）**：`{ex2['regime_label']}`（增长 `{ex2['growth']:+.2f}` / 通胀 `{ex2['inflation']:+.2f}`；"
+                f"仅 {ex2['inputs_used']}/{ex2['inputs_total']} 项输入有更新，仅供参考）。"
             )
+        us = compass.get("external_macro") or {}
+        if us.get("us_quadrant_label"):
+            md_q.append(f"- **美国月度模型（工业产出 × CPI，截至 {us.get('as_of')}）**：`{us['us_quadrant_label']}`；与本平台 2×2 是两套独立模型。")
         md_q.extend(["", "## 2. 马尔可夫多周期象限转移预测"])
         if mf_q:
             for lbl, p0, p5, p20 in zip(mf_q["labels"], mf_q["t0"], mf_q["t5"], mf_q["t20"]):
@@ -739,7 +752,7 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
                 f"- **双模型×五模态协同结论**：**{syn.get('headline', '')}**（五模态融合尾部回撤概率 `{syn.get('multimodal_stress_prob_pct', 50.0)}%`）—— {syn.get('action_advice', '')}",
                 f"- **当期协同配置参考单（相对 60/40 基准偏离）**：{syn_str}。",
                 f"- **象限纯战略基准权重**：{alloc_str}（单边换手成本 `10 bps`，严格以 `t-1` 收盘信号定权）。",
-                f"- **回测超额夏普表现**：全期配置超额夏普 **`{bt_q['strategy']['excess_sharpe']}`**，样本外（2022–2026）超额夏普 **`{bt_q['oos_strategy']['excess_sharpe']}`**（同期 60/40 基准 `{bt_q['oos_benchmark']['excess_sharpe']}`）；五类数据分模态融合样本外风险预警 AUC **`0.6034`**（较单维宽表模型提升 `+3.0~6.5 pp`）。",
+                f"- **回测超额夏普表现**：全期配置超额夏普 **`{bt_q['strategy']['excess_sharpe']}`**，样本外（2022–2026）超额夏普 **`{bt_q['oos_strategy']['excess_sharpe']}`**（同期 60/40 基准 `{bt_q['oos_benchmark']['excess_sharpe']}`）；{auc_note}",
                 f"- **滞胀风险提前预警验证**：20 日内权益回撤 ≥3% 基准率 `{alert['base_rate']:.1%}`，滞胀状态命中增益 Lift **`{alert['lift']}×`**。",
                 "",
                 "## 4. 五类数据治理健康度与近期预警",
@@ -1066,6 +1079,14 @@ async def gw_alert_events(limit: int = 50, model: q.Mode = q.DEFAULT):
         cache_key=f"alert:events:{model}:{limit}",
         ttl=30.0,
     )
+
+
+@app.post("/api/v1/alerts/events/ack")
+async def gw_ack_alerts(req: alert_svc.EventAckRequest, user: Dict[str, Any] = Depends(require_auth)):
+    res = await _rpc_mutate("POST", ALERT_SERVICE_URL, "/events/ack", req.model_dump(), lambda: alert_svc.ack_events(req))
+    cache.invalidate_prefix("alert:")
+    json_cache.invalidate_prefix("alert:")
+    return res
 
 
 @app.post("/api/v1/alerts/events/{event_id}/ack")
