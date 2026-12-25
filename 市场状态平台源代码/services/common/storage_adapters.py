@@ -656,7 +656,7 @@ def probe_middleware_status() -> Dict[str, Any]:
     checks = [
         ("MySQL 8.0", "Metadata, DQ, Lineage, Rules & RBAC (7 Tables)", os.getenv("MYSQL_HOST", "mysql"), int(os.getenv("MYSQL_PORT", "3306"))),
         ("ClickHouse 24.8", "Partitioned Time-Series & Regimes (7 Tables)", os.getenv("CLICKHOUSE_HOST", "clickhouse"), int(os.getenv("CLICKHOUSE_PORT", "8123"))),
-        ("Redis 7.4", "L2 Distributed Cache & Rate Limit", os.getenv("REDIS_HOST", "redis"), int(os.getenv("REDIS_PORT", "6379"))),
+        ("Redis 7.4", "L2 Distributed Cache & Live Features", os.getenv("REDIS_HOST", "redis"), int(os.getenv("REDIS_PORT", "6379"))),
         ("MinIO S3", "Unstructured Research MDs (1,000 Objects)", os.getenv("MINIO_ENDPOINT", "minio:9000").split(":")[0], int(os.getenv("MINIO_ENDPOINT", "minio:9000").split(":")[-1])),
         ("Kafka 3.8", "Real-Time Event Bus (4 Partitions)", os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092").split(":")[0], int(os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092").split(":")[-1])),
     ]

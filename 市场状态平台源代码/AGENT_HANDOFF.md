@@ -20,16 +20,15 @@ Open http://127.0.0.1:8765/. Run the ingestion and modeling commands in README.m
 
 Double-click `start.cmd` on Windows. It generates fresh local credentials if needed. The project name is `fintech-market-source`. The dashboard uses port 3100, the API 8100, the Flink console 8181 and the MinIO console 9101. Storage and checkpoints live in the new project's volumes. See README.md for startup and validation commands.
 
-## 4. Verification Checklist (Run After Startup)
+## 3. Verification Checklist (Run After Startup)
 ```bash
-pytest -q                          # Expected: 40 passed (needs the local warehouse; ~49% coverage)
-python3 scripts/verify_submission.py  # Expected: 7/7 PASS
+docker compose run --rm --no-deps -v ".:/work:ro" --entrypoint python api-gateway /work/scripts/verify_submission.py --snapshot-tests
 ```
 Live API smoke checks:
 - `GET http://127.0.0.1:8765/health` -> `{"status":"ok","service":"api-gateway","storage_mode":"local"}`
-- `GET http://127.0.0.1:8765/api/v1/data/sentiment/search?source_type=news&keyword=会上董秘` -> `total: 338` (<50ms via FTS5)
-- `GET http://127.0.0.1:8765/api/v1/features/diagnostics` -> 5/5 historical events passed, Full Net Sharpe `0.782`, OOS Net Sharpe `0.348`
+- `GET http://127.0.0.1:8765/api/v1/data/sentiment/search?source_type=news&keyword=会上董秘` -> `total: 338`
+- `GET http://127.0.0.1:8765/api/v1/features/diagnostics` -> 5/5 historical events passed, Full GMM return/volatility `0.782`, OOS GMM return/volatility `0.348`
 
-## 5. Security & Confidentiality Notes
+## 4. Security & Confidentiality Notes
 - **Never commit `data/raw/`, `data/warehouse/*.db`, or `.env` to any public Git repository** (`.gitignore` already excludes them).
 - Write endpoints (e.g., creating/deleting alert rules) require JWT `admin` role. To set a known local admin password on a fresh DB, export `ADMIN_DEFAULT_PASSWORD=<your-strong-password>` and `JWT_SECRET=<32-char-secret>` before starting.

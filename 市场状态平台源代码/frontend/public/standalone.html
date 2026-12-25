@@ -372,6 +372,8 @@
       margin-bottom: 18px;
       overflow: hidden;
     }
+    .tape-item[draggable] { cursor: grab; }
+    .tape-item.drag-target { outline: 2px dashed var(--blue, #2563eb); outline-offset: -3px; }
     .tape-item {
       padding: 10px 14px;
       display: flex; flex-direction: column; gap: 2px; min-width: 0;
@@ -784,14 +786,14 @@
           <span class="tape-sub" id="kpi-regime-conf">加载中...</span>
         </div>
       </div>
-      <div class="tape-item">
+      <div class="tape-item" data-kpi="gmm">
         <span class="tape-k">跨资产风控画像 (GMM)</span>
         <div class="tape-v-row">
           <span class="tape-val" id="tape-gmm-label">--</span>
           <span class="tape-sub" id="tape-gmm-conf">--</span>
         </div>
       </div>
-      <div class="tape-item">
+      <div class="tape-item" data-kpi="vix">
         <span class="tape-k">期权波动率 · 美股 VIX</span>
         <div class="tape-v-row">
           <span class="tape-val" id="tape-vix-val">--</span>
@@ -819,6 +821,7 @@
       <div class="section-kicker-left">
         <span class="kicker-num">01</span>
         <span class="kicker-title">宏观定位与大类资产配置</span>
+        <button class="btn btn-ghost" type="button" style="font-size:11px;padding:3px 8px" id="reset-tape" title="拖动上方指标，或选中后按 Alt + 左右方向键调整顺序">重置指标顺序</button>
       </div>
       <span class="kicker-desc" id="exec-asof-badge">基于发布日对齐宏观数据与五类多模态风险信号 · 因果 t-1 收盘定权</span>
     </div>
@@ -1460,7 +1463,7 @@
 
     <div class="card" style="margin-bottom:16px">
       <h3>
-        <span>22 维跨资产因子监控库（点击任意行联动上方走势图）</span>
+        <span>23 维跨资产因子监控库（点击任意行联动上方走势图）</span>
         <input id="feat-filter-input" placeholder="筛选因子名称 / 编码 / 分组..." style="width:230px;font-weight:400" oninput="renderFeatureRegistryTable()" />
       </h3>
       <div class="table-wrap" style="max-height:310px">
@@ -1940,7 +1943,7 @@
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <div>
         <h3 style="margin:0;font-size:17px">历史截面还原（Point-in-Time 跨五类数据情景复盘）</h3>
-        <div class="kpi-sub">任选 2005–2026 交易日，同屏对齐双模型判定、22维特征极值、大类资产涨跌、宏观预期差、新闻与研报</div>
+        <div class="kpi-sub">任选 2005–2026 交易日，同屏对齐双模型判定、23维特征极值、大类资产涨跌、宏观预期差、新闻与研报</div>
       </div>
       <button class="btn btn-ghost" onclick="closeTimeMachine()">✕ 关闭</button>
     </div>
@@ -2002,7 +2005,7 @@ if (isEmbeddedShell) document.body.classList.add("embedded-shell");
 let engine = requestedEngine === "gmm" ? "gmm" : "2x2";
 function notifyParent(payload) {
   if (window.parent && window.parent !== window) {
-    try { window.parent.postMessage(payload, "*"); } catch (_) {}
+    try { window.parent.postMessage(payload, location.origin); } catch (_) {}
   }
 }
 async function switchEngine(value) {
@@ -2059,6 +2062,17 @@ let token = localStorage.getItem("jwt_token") || localStorage.getItem("fintech_j
 let currentQuarantineFile = null;
 let allAssets = [];
 let diagCache = null;
+let diagnosticsPending = null;
+function loadDiagnostics() {
+  if (diagCache) return Promise.resolve(diagCache);
+  if (!diagnosticsPending) {
+    diagnosticsPending = fetch("/api/v1/features/diagnostics")
+      .then(r => { if (!r.ok) throw new Error("诊断数据加载失败"); return r.json(); })
+      .then(data => (diagCache = data))
+      .finally(() => { diagnosticsPending = null; });
+  }
+  return diagnosticsPending;
+}
 let ovCache = null;
 let histRegimeSnapshot = null;
 let featRegistryCache = [];
@@ -2211,6 +2225,7 @@ function activateTab(tabName) {
 }
 
 window.addEventListener("message", async (ev) => {
+  if (ev.origin !== location.origin || ev.source !== window.parent) return;
   const msg = ev.data;
   if (!msg || typeof msg !== "object") return;
   if (msg.type === "AUTH_SYNC") {
@@ -2290,12 +2305,58 @@ document.querySelectorAll("#data-subtabs button").forEach(btn => {
   };
 });
 
-// Market tape strip is fixed in institutional order (no distracting drag-and-drop)
+// Move existing elements to preserve live data bindings.
 function initDragDrop() {
   const grid = document.getElementById("kpi-grid");
-  if (!grid || !grid.querySelector(".draggable")) return;
+  const original = Array.from(grid.querySelectorAll("[data-kpi]"));
+  const key = "market_tape_order_v1";
+  let moving;
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || "[]");
+    if (Array.isArray(saved)) for (const id of saved) {
+      const item = original.find(el => el.dataset.kpi === id);
+      if (item) grid.append(item);
+    }
+  } catch {}
+  function move(item, target) {
+    if (!item || !target || item === target) return;
+    const order = Array.from(grid.children);
+    if (order.indexOf(item) < order.indexOf(target)) target.after(item);
+    else target.before(item);
+    item.focus({preventScroll: true});
+    localStorage.setItem(key, JSON.stringify(Array.from(grid.children, el => el.dataset.kpi)));
+  }
+  for (const item of original) {
+    item.draggable = true;
+    item.tabIndex = 0;
+    item.title = "拖动排序，或按 Alt + 左右方向键";
+    item.ondragstart = e => {
+      moving = item;
+      e.dataTransfer.setData("text/plain", item.dataset.kpi);
+      e.dataTransfer.effectAllowed = "move";
+    };
+    item.ondragover = e => {
+      if (!moving || item === moving) return;
+      e.preventDefault();
+      item.classList.add("drag-target");
+    };
+    item.ondragleave = () => item.classList.remove("drag-target");
+    item.ondrop = e => { e.preventDefault(); move(moving, item); };
+    item.ondragend = () => {
+      moving = null;
+      original.forEach(el => el.classList.remove("drag-target"));
+    };
+    item.onkeydown = e => {
+      if (!e.altKey || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      e.preventDefault();
+      move(item, e.key === "ArrowLeft" ? item.previousElementSibling : item.nextElementSibling);
+    };
+  }
+  document.getElementById("reset-tape").onclick = () => {
+    grid.append(...original);
+    localStorage.removeItem(key);
+  };
 }
-function resetKpiOrder() { localStorage.removeItem("kpi_order"); }
 
 // WebSocket live connection (Event-driven millisecond push with per-asset multi-series!)
 let liveWs = null;
@@ -2343,12 +2404,16 @@ function updateLiveStreamUI(ev) {
   const approxTag = ev.regime.inference_method === "online_centroid_approx" ? " [在线质心近似]" : "";
   document.getElementById("rt-regime").textContent = `${ev.regime.regime_label} · ${ev.regime.model||"gmm"}${approxTag} ${ev.regime.as_of||""} (${(ev.regime.confidence*100).toFixed(1)}%)`;
   document.getElementById("rt-counts").textContent = `${ev.events_processed} / ${ev.cep_alerts_total}`;
+  if (ev.online_risk?.updated && ev.regime.model === "2x2") {
+    document.getElementById("rt-regime").textContent += " · 在线风险 " + ev.online_risk.regime_label + "（质心近似）";
+  }
   const tb = document.getElementById("rt-log-body");
   if (tb) {
-    const srcTag = ev.source.includes("live") ? `<span class="tag tag-SUCCESS">${ev.source}</span>` : `<span class="tag tag-WARNING">${ev.source}</span>`;
+    const srcTag = ev.source.includes("live") ? `<span class="tag tag-SUCCESS">${escHtml(ev.source)}</span>` : `<span class="tag tag-WARNING">${escHtml(ev.source)}</span>`;
     const driftTag = ev.drift_detected ? ` <span class="tag tag-CRITICAL">ADWIN漂移!</span>` : "";
-    const row = `<tr${ev.cep_alert ? ' style="background:rgba(239,68,68,.16)"' : ''}><td>${ev.timestamp}</td><td>${srcTag}</td><td><b>${ev.asset_code}</b></td><td>${ev.value}</td><td>${ev.river_anomaly_score != null ? ev.river_anomaly_score.toFixed(3) : '--'}${driftTag}</td><td style="color:var(--green)">${ev.compute_ms}ms</td></tr>`;
-    tb.innerHTML = row + tb.innerHTML.split("</tr>").slice(0, 18).join("</tr>");
+    const row = `<tr data-event-id="${escHtml(ev.event_id)}" data-pipeline="${escHtml(ev.pipeline)}"${ev.cep_alert ? ' style="background:rgba(239,68,68,.16)"' : ''}><td>${ev.timestamp}</td><td>${srcTag}</td><td><b>${escHtml(ev.asset_code)}</b></td><td>${ev.value}</td><td>${ev.river_anomaly_score != null ? ev.river_anomaly_score.toFixed(3) : '--'}${driftTag}</td><td style="color:var(--green)">${ev.compute_ms}ms</td></tr>`;
+    tb.insertAdjacentHTML("afterbegin", row);
+    while (tb.rows.length > 19) tb.deleteRow(-1);
   }
 
   // Store each (asset_code, bar_freq) in its own isolated series so multi-asset & 1d/tick streams NEVER mix units!
@@ -2552,7 +2617,7 @@ function renderExternalFngCard() {
       </div>`
     : "";
   const clsHtml = cls && cls.latest_items && cls.latest_items.length
-    ? `<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><b>${cls.name}</b> <span class="tag tag-SUCCESS">${cls.status}</span><ul style="margin:6px 0 0 15px;padding:0;font-size:12px">${cls.latest_items.slice(0, 3).map(it => `<li style="margin-bottom:4px">${it.time ? '['+it.time+'] ' : ''}${it.title} <span style="color:${it.sentiment>0?'#10b981':it.sentiment<0?'#ef4444':'#94a3b8'}">(${it.sentiment})</span></li>`).join("")}</ul></div>`
+    ? `<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px"><b>${cls.name}</b> <span class="tag tag-SUCCESS">${cls.status}</span><ul style="margin:6px 0 0 15px;padding:0;font-size:12px">${cls.latest_items.slice(0, 3).map(it => `<li style="margin-bottom:4px">${it.time ? '['+it.time+'] ' : ''}${escHtml(it.title)} <span style="color:${it.sentiment>0?'#10b981':it.sentiment<0?'#ef4444':'#94a3b8'}">(${it.sentiment})</span></li>`).join("")}</ul></div>`
     : "";
   const metaLine = s.as_of ? `截至 ${s.as_of} · 近 7 日序列：[${(s.history_7d || []).join(", ")}]` : `近 7 日序列：[${(s.history_7d || []).join(", ")}] · 开源接口：alternative.me`;
   document.getElementById("external-alt-box").innerHTML = `
@@ -2694,7 +2759,7 @@ function groupAlertEvents(events) {
 async function refreshCockpitModelPanels() {
   const [reg, diag, alerts, advice] = await Promise.all([
     fetch(modelUrl("/api/v1/regimes/current")).then(r => r.json()),
-    diagCache ? Promise.resolve(diagCache) : fetch("/api/v1/features/diagnostics").then(r => r.json()),
+    loadDiagnostics(),
     fetch(modelUrl("/api/v1/alerts/events?limit=500")).then(r => r.json()),
     fetch(modelUrl("/api/v1/regimes/allocation-advice")).then(r => r.json()).catch(() => null),
   ]);
@@ -2923,17 +2988,25 @@ async function loadCockpit() {
     renderExternalFngCard();
   });
 
-  const [ov, reg, diag, alerts, dq, advice] = await Promise.all([
+  const requestedEngine = engine;
+  const requestStarted = performance.now();
+  const [ov, reg, overviewDiag, alerts, dq, advice] = await Promise.all([
     fetch("/api/v1/data/overview").then(r => r.json()),
-    fetch(modelUrl("/api/v1/regimes/current")).then(r => r.json()),
-    fetch("/api/v1/features/diagnostics").then(r => r.json()),
+    fetch(modelUrl("/api/v1/regimes/current")).then(r => r.json()).then(data => {
+      document.getElementById("kpi-latency").textContent =
+        "状态查询 " + (performance.now() - requestStarted).toFixed(1) + "ms";
+      return data;
+    }),
+    fetch(modelUrl("/api/v1/features/diagnostics?view=cockpit"))
+      .then(r => r.ok ? r.json() : loadDiagnostics()),
     fetch(modelUrl("/api/v1/alerts/events?limit=500")).then(r => r.json()),
     fetch("/api/v1/data/quality").then(r => r.json()),
     fetch(modelUrl("/api/v1/regimes/allocation-advice")).then(r => r.json()).catch(() => null),
   ]);
+  const diag = requestedEngine === (reg.model || engine) ? overviewDiag : await loadDiagnostics();
   engine = reg.model || engine;
   document.getElementById("engine-mode").value = engine;
-  ovCache = ov; diagCache = diag;
+  ovCache = ov;
   if (advice) {
     allocationAdviceCache = advice;
     renderExecutiveDeck(advice);
@@ -2943,18 +3016,6 @@ async function loadCockpit() {
   const totalRecs = dq.summary.total_accepted_rows || 0;
   document.getElementById("kpi-total-rows").textContent = (totalRecs / 10000).toFixed(2) + "万条";
   document.getElementById("kpi-dq").textContent = dq.summary.overall_completeness_pct + "%";
-  // Page reads go through the read-gateway pool, which /metrics (primary gateway only) does not count: measure one directly.
-  (async () => {
-    const samples = [];
-    for (let i = 0; i < 5; i++) {
-      const t0 = performance.now();
-      const r = await fetch(modelUrl("/api/v1/regimes/current"), { cache: "no-store" });
-      await r.arrayBuffer();
-      if (r.ok) samples.push(performance.now() - t0);
-    }
-    if (samples.length) document.getElementById("kpi-latency").textContent = `接口响应 ${samples.sort((a, b) => a - b)[samples.length >> 1].toFixed(1)}ms`;
-  })().catch(() => {});
-
   if (diag.transition_cases) {
     document.getElementById("cockpit-transitions-body").innerHTML = diag.transition_cases.map(c =>
       `<tr style="cursor:pointer" title="点击还原 ${c.switch_date} 历史截面" onclick="openTimeMachine('${c.switch_date}')"><td style="white-space:nowrap;color:var(--accent);font-weight:700">${c.switch_date}</td><td>${c.from_regime} → <b>${c.to_regime}</b></td><td style="text-align:right">${c.duration_days} 天</td><td>${c.triggers.join(" · ")}</td><td style="text-align:right;color:${c.fwd_20d_returns_pct["沪深300"]>=0?'#059669':'#dc2626'};font-weight:700">${c.fwd_20d_returns_pct["沪深300"]>=0?'+':''}${c.fwd_20d_returns_pct["沪深300"]}%</td><td style="text-align:right;color:${c.fwd_20d_returns_pct["标普500"]>=0?'#059669':'#dc2626'};font-weight:700">${c.fwd_20d_returns_pct["标普500"]>=0?'+':''}${c.fwd_20d_returns_pct["标普500"]}%</td><td style="text-align:right;color:${c.fwd_20d_returns_pct["COMEX黄金"]>=0?'#059669':'#dc2626'};font-weight:700">${c.fwd_20d_returns_pct["COMEX黄金"]>=0?'+':''}${c.fwd_20d_returns_pct["COMEX黄金"]}%</td><td style="text-align:right;color:${c.fwd_20d_returns_pct["美债10Y"]>=0?'#059669':'#dc2626'};font-weight:700">${c.fwd_20d_returns_pct["美债10Y"]>=0?'+':''}${c.fwd_20d_returns_pct["美债10Y"]}%</td></tr>`
@@ -3670,7 +3731,7 @@ function loadRegimeStudio() {
 async function buildRegimeStudio() {
   const [hist, diag] = await Promise.all([
     fetch(modelUrl("/api/v1/regimes/history?limit=15000")).then(r => r.json()),
-    diagCache ? Promise.resolve(diagCache) : fetch("/api/v1/features/diagnostics").then(r => r.json()),
+    loadDiagnostics(),
   ]);
   regimeHistCache = hist;
   diagCache = diag;
@@ -3959,7 +4020,7 @@ async function loadFeatureLab() {
   featLoaded = true;
   const [reg, diag] = await Promise.all([
     fetch("/api/v1/features/registry").then(r => r.json()),
-    diagCache ? Promise.resolve(diagCache) : fetch("/api/v1/features/diagnostics").then(r => r.json()),
+    loadDiagnostics(),
   ]);
   featRegistryCache = reg || [];
   const v = diag.validation;
@@ -4291,7 +4352,7 @@ function switchAlertsConfigTab(mode) {
 async function loadAlertsTab() {
   const [rules, diag] = await Promise.all([
     fetch(modelUrl("/api/v1/alerts/rules")).then(r => r.json()),
-    diagCache ? Promise.resolve(diagCache) : fetch("/api/v1/features/diagnostics").then(r => r.json()),
+    loadDiagnostics(),
   ]);
   const stateChecks=diag.quadrant?.alert_validation;
   if (stateChecks) {

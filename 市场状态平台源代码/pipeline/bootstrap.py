@@ -90,10 +90,25 @@ def initialize(db):
         print(f"[READY] {row[0]} states through {row[1]}")
 
 
+def sync_spread_feature(db):
+    """Older snapshots contain the time series but omitted its metadata."""
+    from pipeline.feature_regime import FEATURE_REGISTRY
+    from services.common.storage_adapters import mysql_execute
+
+    row = next(f for f in FEATURE_REGISTRY if f[0] == "cn_us_spread_chg20")
+    with db_cursor(db) as cur:
+        if not cur.execute("SELECT 1 FROM dws_daily_features WHERE feature_code=? LIMIT 1", (row[0],)).fetchone():
+            raise RuntimeError("Missing spread feature series")
+        cur.execute("INSERT OR IGNORE INTO meta_feature(feature_code,feature_name,feature_group,formula_desc) VALUES(?,?,?,?)", row)
+    if mysql_execute("INSERT IGNORE INTO meta_feature(feature_code,feature_name,feature_group,formula_desc) VALUES(%s,%s,%s,%s)", row) is None:
+        raise RuntimeError("Cannot synchronize feature registry")
+
+
 def main():
     ensure_topics()
     if DB_PATH.exists():
         ensure_reports(DB_PATH)
+        sync_spread_feature(DB_PATH)
         print("[READY] Reusing initialized warehouse")
         return
     # A failed import must never look like a completed warehouse on retry.
@@ -101,6 +116,7 @@ def main():
     for suffix in ("", "-wal", "-shm"):
         Path(str(stage) + suffix).unlink(missing_ok=True)
     initialize(stage)
+    sync_spread_feature(stage)
     with db_cursor(stage) as cur:
         if cur.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
             raise RuntimeError("Warehouse is busy")

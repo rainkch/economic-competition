@@ -229,6 +229,7 @@ def test_realtime_stream_ms_latency_and_100k_eps_benchmark():
     # 1. Verify single-tick O(1) incremental feature + online Regime + CEP compute < 10ms
     r_tick = client.post(
         "/api/v1/alerts/stream/simulate",
+        headers={"Authorization": f"Bearer {create_access_token('test', 'admin')}"},
         json={"asset_code": "000300.SH", "trade_date": "2026-05-04", "value": 3680.5},
     )
     assert r_tick.status_code == 200
@@ -238,7 +239,7 @@ def test_realtime_stream_ms_latency_and_100k_eps_benchmark():
     assert "regime_label" in ev["regime"]
 
     # 2. Verify 100,000-event vectorized streaming throughput > 100,000 events/sec
-    r_bench = client.post("/api/v1/stream/benchmark?n_events=100000")
+    r_bench = client.post("/api/v1/stream/benchmark?n_events=100000", headers={"Authorization": f"Bearer {create_access_token('test', 'admin')}"})
     assert r_bench.status_code == 200
     b = r_bench.json()
     assert b["events_tested"] == 100_000
@@ -246,14 +247,22 @@ def test_realtime_stream_ms_latency_and_100k_eps_benchmark():
     assert b["throughput_events_per_sec"] >= 100_000
 
 
-def test_explainability_model_comparison_external_and_csv_export():
+def test_explainability_model_comparison_external_and_csv_export(monkeypatch):
+    # Exercise both external failure paths without waiting for the provider's network retries.
+    from pipeline import external_opensource as external
+
+    def offline(*args, **kwargs):
+        raise OSError("offline")
+
+    monkeypatch.setattr(external, "_fetch_akshare_cls_sync", offline)
+    monkeypatch.setattr(external.httpx.AsyncClient, "get", offline)
     diag = client.get("/api/v1/features/diagnostics").json()
     assert "model_comparison" in diag and len(diag["model_comparison"]) == 4
     assert any("Jump Model" in m["model"] for m in diag["model_comparison"])
     assert "explainability" in diag and len(diag["explainability"]["drivers"]) >= 5
 
     r_ext = client.get("/api/v1/data/external")
-    assert r_ext.status_code == 200 and len(r_ext.json()["sources"]) >= 2
+    assert r_ext.status_code == 200 and [s["status"] for s in r_ext.json()["sources"]] == ["UNAVAILABLE", "OFFLINE_FALLBACK"]
 
     r_csv = client.get("/api/v1/regimes/export.csv?limit=50")
     assert r_csv.status_code == 200 and "trade_date,regime_id" in r_csv.text
@@ -333,6 +342,7 @@ def test_streaming_bar_freq_isolation_flink_river_and_notify_units():
     # 3. API endpoint explicit bar_freq="tick"
     r_api = client.post(
         "/api/v1/alerts/stream/simulate",
+        headers={"Authorization": f"Bearer {create_access_token('test', 'admin')}"},
         json={"asset_code": "BTCUSDT", "trade_date": "2026-12-04", "value": 60120.5, "bar_freq": "tick"},
     )
     assert r_api.status_code == 200

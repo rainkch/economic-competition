@@ -14,7 +14,12 @@ if errorlevel 1 (
     docker desktop start --timeout 120 || goto failed
 )
 if not exist ".env" (
-    python scripts\gen_env.py || goto failed
+    python -c "import secrets" >nul 2>nul
+    if errorlevel 1 (
+        echo No host Python. Compose will generate credentials in its private volume.
+    ) else (
+        python scripts\gen_env.py || goto failed
+    )
 )
 if /i "%~1"=="--build" (
     docker compose up -d --build --wait || goto failed
@@ -22,12 +27,7 @@ if /i "%~1"=="--build" (
     docker compose up -d --wait || goto failed
 )
 echo Dashboard ready at http://127.0.0.1:3100
-if exist ".env" (
-    for /f "tokens=1,2 delims==" %%A in (.env) do (
-        if "%%A"=="ADMIN_DEFAULT_PASSWORD" echo [JWT Admin Login]   username: admin   password: %%B
-        if "%%A"=="ANALYST_DEFAULT_PASSWORD" echo [JWT Analyst Login] username: analyst password: %%B
-    )
-)
+if exist ".env" echo Local login credentials are stored in .env
 if /i not "%~1"=="--no-browser" start "" "http://127.0.0.1:3100"
 popd
 exit /b 0

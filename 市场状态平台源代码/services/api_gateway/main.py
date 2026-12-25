@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import asyncio
+from functools import lru_cache
+import gzip
+import hashlib
 from contextlib import asynccontextmanager, suppress
 import json
 import os
 import re
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 import httpx
 import strawberry
@@ -47,7 +50,7 @@ DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "")
 FEATURE_SERVICE_URL = os.getenv("FEATURE_SERVICE_URL", "")
 ALERT_SERVICE_URL = os.getenv("ALERT_SERVICE_URL", "")
 READ_REPLICA = os.getenv("API_GATEWAY_READ_REPLICA") == "1"
-STREAM_WRITE = [Depends(require_admin)] if STORAGE_MODE == "docker" else []
+STREAM_WRITE = [Depends(require_admin)]
 RATE_LIMIT_PER_MIN = int(os.getenv("API_RATE_LIMIT_PER_MIN", "6000"))
 
 
@@ -98,7 +101,24 @@ async def lifespan(_app: FastAPI):
         if STORAGE_MODE == "docker" and not READ_REPLICA:
             from services.common.kafka_stream import KafkaStream
 
-            stream_engine.kafka = KafkaStream(stream_engine.accept_flink)
+            from redis.asyncio import Redis
+            from redis.exceptions import RedisError
+
+            hot = Redis(host=os.environ["REDIS_HOST"], port=int(os.getenv("REDIS_PORT", "6379")),
+                        password=os.environ["REDIS_PASSWORD"], socket_timeout=0.1, socket_connect_timeout=0.1)
+            _app.state.hot = hot
+
+            async def accept_and_cache(row):
+                event = await stream_engine.accept_flink(row)
+                if event["type"] == "stream_tick":
+                    key = f"feature:latest:{event['bar_freq']}:{event['asset_code']}"
+                    try:
+                        await hot.set(key, json.dumps(event, ensure_ascii=False, allow_nan=False), ex=86400)
+                    except (RedisError, ValueError):
+                        _metrics["hot_cache_errors"] += 1
+                return event
+
+            stream_engine.kafka = KafkaStream(accept_and_cache)
             kafka_task = asyncio.create_task(stream_engine.kafka.run())
         yield
     finally:
@@ -108,6 +128,7 @@ async def lifespan(_app: FastAPI):
             with suppress(asyncio.CancelledError):
                 await kafka_task
             stream_engine.kafka = None
+            await hot.aclose()
         if _rpc_client is not None:
             await _rpc_client.aclose()
             _rpc_client = None
@@ -132,8 +153,55 @@ cache = LocalTTLCache(maxsize=1024, default_ttl=60.0)
 json_cache = LocalTTLCache(maxsize=1024, default_ttl=120.0, use_redis=False)
 _rpc_client: Optional[httpx.AsyncClient] = None
 limiter = SlidingWindowRateLimiter(max_requests=RATE_LIMIT_PER_MIN, window_seconds=60)
+# The six read workers share their existing aggregate allowance. A keep-alive
+# socket can stay on one worker, so per-process buckets alone reject valid bursts.
+_READ_LIMIT = RATE_LIMIT_PER_MIN * int(os.getenv("API_READ_WORKERS", "1"))
+_SHARED_READ = READ_REPLICA and STORAGE_MODE == "docker"
+
+
+def _shared_allow(peer: str, budget: int, directory="/dev/shm") -> bool:
+    """One exact 60s sliding window per ASGI peer in the Linux read container.
+
+    Slot zero is the cursor. The next slot to overwrite is the oldest accepted
+    timestamp. tmpfs is shared by all workers and reclaimed with the container.
+    Open per admission so flock also serializes concurrent threads in one worker.
+    """
+    import fcntl
+    import struct
+
+    if budget <= 0:
+        return False
+    key = hashlib.sha256(peer.encode()).hexdigest()
+    path = os.path.join(directory, f"read-{budget}-{key}")
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        cursor = int.from_bytes(os.pread(fd, 8, 0), "little") % budget
+        offset = (cursor + 1) * 8
+        oldest = int.from_bytes(os.pread(fd, 8, offset), "little")
+        now = time.monotonic_ns()
+        if oldest and now - oldest < 60_000_000_000:
+            return False
+        os.pwrite(fd, struct.pack("<Q", now), offset)
+        os.pwrite(fd, struct.pack("<Q", (cursor + 1) % budget), 0)
+        return True
+    finally:
+        os.close(fd)
+
+
+def _admit(peer: str):
+    if _SHARED_READ:
+        try:
+            return _shared_allow(peer, _READ_LIMIT), _READ_LIMIT
+        except (OSError, ImportError):
+            _metrics["quota_fallback_total"] += 1
+    return limiter.allow(peer), limiter.max_requests
+
+
 _metrics = {
+    "quota_fallback_total": 0,
     "requests_total": 0,
+    "hot_cache_errors": 0,
     "total_latency_ms": 0.0,
     "core_requests": 0,
     "core_latency_ms": 0.0,
@@ -145,7 +213,7 @@ _metrics = {
 
 
 class ResponseTimingAndRateLimitMiddleware:
-    """Global proxy-aware sliding-window rate limiter + sub-millisecond timing header middleware."""
+    """Apply admission control and time HTTP requests including the quota check."""
 
     def __init__(self, app: ASGIApp):
         self.app = app
@@ -155,26 +223,21 @@ class ResponseTimingAndRateLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
+        started = time.perf_counter()
         path = scope["path"]
+        limit = limiter.max_requests
         if path.startswith("/api/") or path == "/graphql":
-            headers_dict = {k.decode("latin1").lower(): v.decode("latin1") for k, v in scope.get("headers", ())}
-            xff = headers_dict.get("x-forwarded-for", "").strip()
-            xri = headers_dict.get("x-real-ip", "").strip()
-            client_ip = (
-                xff.split(",")[0].strip()
-                if xff
-                else (xri if xri else (scope["client"][0] if scope.get("client") else "unknown"))
-            )
-            if not limiter.allow(client_ip):
+            # Use the ASGI peer. Arbitrary client-supplied forwarding headers cannot reset a quota.
+            client_ip = scope["client"][0] if scope.get("client") else "unknown"
+            allowed, limit = _admit(client_ip)
+            if not allowed:
                 _metrics["rate_limited_total"] += 1
                 await JSONResponse(
                     {"detail": "请求过于频繁，触发网关滑动窗口限流，请稍后重试"},
                     status_code=429,
-                    headers={"X-RateLimit-Limit": str(limiter.max_requests)},
+                    headers={"X-RateLimit-Limit": str(limit)},
                 )(scope, receive, send)
                 return
-
-        started = time.perf_counter()
 
         async def timed_send(message):
             if message["type"] == "http.response.start":
@@ -189,7 +252,7 @@ class ResponseTimingAndRateLimitMiddleware:
                     _metrics["core_latency_ms"] += elapsed_ms
                 hdrs = MutableHeaders(scope=message)
                 hdrs["X-Response-Time-Ms"] = f"{elapsed_ms:.2f}"
-                hdrs["X-RateLimit-Limit"] = str(limiter.max_requests)
+                hdrs["X-RateLimit-Limit"] = str(limit)
             await send(message)
 
         await self.app(scope, receive, timed_send)
@@ -299,9 +362,11 @@ def get_metrics() -> Dict[str, Any]:
     req_cnt = max(_metrics["requests_total"], 1)
     core_cnt = max(_metrics["core_requests"], 1)
     return {
+        "hot_cache_errors": _metrics["hot_cache_errors"],
         "requests_total": _metrics["requests_total"],
         "rate_limited_total": _metrics["rate_limited_total"],
-        "rate_limit_per_min": limiter.max_requests,
+        "rate_limit_per_min": _READ_LIMIT if _SHARED_READ else limiter.max_requests,
+        "quota_fallback_total": _metrics["quota_fallback_total"],
         "avg_latency_ms": round(_metrics["core_latency_ms"] / core_cnt, 3) if _metrics["core_requests"] > 0 else round(_metrics["total_latency_ms"] / req_cnt, 3),
         "search_avg_latency_ms": round(_metrics["search_latency_ms"] / max(_metrics["search_requests"], 1), 2) if _metrics["search_requests"] > 0 else 0.0,
         "all_avg_latency_ms": round(_metrics["total_latency_ms"] / req_cnt, 3),
@@ -321,7 +386,7 @@ def login(req: LoginRequest) -> Dict[str, Any]:
         )
         if mrows:
             user = mrows[0]
-    if user is None:
+    else:
         init_database(DB_PATH)
         conn = get_connection(DB_PATH)
         try:
@@ -375,22 +440,42 @@ def _cached(key: str, fn, ttl: float = 30.0):
     return val
 
 
-async def _rpc_get(
+# Only share identical public reads. A cold burst must not fan out into
+# dozens of concurrent ClickHouse FINAL scans. Each worker owns one event loop.
+_snapshot_locks = {}
+
+
+async def _rpc_get(service_url, path, params, fallback_fn, cache_key=None, ttl=60.0, request=None):
+    if cache_key:
+        raw = json_cache.get(cache_key)
+        if raw is not None:
+            return Response(content=raw, media_type="application/json")
+    if request is None and cache_key in {
+        "data:overview", "data:assets:None", "feat:v2:diagnostics",
+        "regime:v2:2x2:current", "regime:v2:gmm:current",
+    }:
+        async with _snapshot_locks.setdefault(cache_key, asyncio.Lock()):
+            raw = json_cache.get(cache_key)
+            if raw is not None:
+                return Response(content=raw, media_type="application/json")
+            return await _load_get(service_url, path, params, fallback_fn, cache_key, ttl)
+    return await _load_get(service_url, path, params, fallback_fn, cache_key, ttl, request)
+
+
+async def _load_get(
     service_url: str,
     path: str,
     params: Optional[Dict[str, Any]],
     fallback_fn,
     cache_key: Optional[str] = None,
     ttl: float = 60.0,
+    request: Request | None = None,
 ):
     """Forward GET to microservice via HTTP when STORAGE_MODE=docker; run in-process module in local mode.
 
-    Uses zero-copy pre-serialized JSON L1 cache + Redis L2 to guarantee P95 < 50ms at 100+ concurrency.
+    Uses a pre-serialized JSON L1 cache and Redis L2 for cacheable reads.
     """
     if cache_key:
-        raw_hit = json_cache.get(cache_key)
-        if raw_hit is not None:
-            return Response(content=raw_hit, media_type="application/json")
         obj_hit = await asyncio.to_thread(cache.get, cache_key) if cache.has_redis else cache.get(cache_key)
         if obj_hit is not None:
             raw = json.dumps(obj_hit, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -401,7 +486,7 @@ async def _rpc_get(
         try:
             clean_params = {k: v for k, v in (params or {}).items() if v is not None}
             client = _rpc_client or httpx.AsyncClient(timeout=8.0)
-            r = await client.get(f"{service_url}{path}", params=clean_params)
+            r = await client.get(f"{service_url}{path}", params=clean_params, headers=_auth_headers(request))
             if _rpc_client is None:
                 await client.aclose()
             if r.status_code == 200:
@@ -413,7 +498,7 @@ async def _rpc_get(
                     else:
                         cache.set(cache_key, r.json(), ttl=ttl)
                 return Response(content=raw, media_type="application/json")
-            if r.status_code in (400, 404, 422, 503):
+            if r.status_code in (400, 401, 403, 404, 422, 503):
                 return Response(content=r.content, status_code=r.status_code, media_type="application/json")
         except Exception:
             pass
@@ -429,18 +514,26 @@ async def _rpc_get(
     return Response(content=raw, media_type="application/json")
 
 
-async def _rpc_mutate(method: str, service_url: str, path: str, payload: Optional[Dict[str, Any]], fallback_fn):
+def _auth_headers(request: Request | None):
+    if request and (token := request.headers.get("authorization")):
+        return {"Authorization": token}
+    return {}
+
+
+async def _rpc_mutate(method: str, service_url: str, path: str, payload: Optional[Dict[str, Any]], fallback_fn, *, request: Request | None = None):
     """Forward POST/DELETE mutations to target microservice in docker mode, falling back cleanly in local mode."""
     if STORAGE_MODE == "docker" and service_url:
         try:
             client = _rpc_client or httpx.AsyncClient(timeout=8.0)
-            r = await client.request(method, f"{service_url}{path}", json=payload)
+            r = await client.request(method, f"{service_url}{path}", json=payload, headers=_auth_headers(request))
             if _rpc_client is None:
                 await client.aclose()
             if r.status_code < 500:
                 return Response(content=r.content, status_code=r.status_code, media_type="application/json")
-        except Exception:
-            pass
+            raise HTTPException(502, "上游写操作失败，请核对状态后再试")
+        except httpx.HTTPError as exc:
+            # A timeout can occur after commit. Never replay a write locally.
+            raise HTTPException(503, "写操作结果未知，请核对状态后再试") from exc
     return await asyncio.to_thread(fallback_fn)
 
 
@@ -451,8 +544,8 @@ async def gw_data_overview():
 
 
 @app.get("/api/v1/data/assets")
-async def gw_assets(asset_class: Optional[str] = None):
-    return await _rpc_get(
+async def gw_assets(request: Request, asset_class: Optional[str] = None):
+    result = await _rpc_get(
         DATA_SERVICE_URL,
         "/assets",
         {"asset_class": asset_class},
@@ -460,6 +553,7 @@ async def gw_assets(asset_class: Optional[str] = None):
         cache_key=f"data:assets:{asset_class}",
         ttl=60.0,
     )
+    return _public_json(request, result) if asset_class is None else result
 
 
 @app.get("/api/v1/data/assets/{asset_code}/series")
@@ -638,6 +732,7 @@ async def gw_quality():
 
 @app.get("/api/v1/data/quality/quarantine")
 async def gw_quality_quarantine(
+    request: Request,
     source_file: Optional[str] = None,
     limit: int = 100,
     role: str = Depends(resolve_data_role),
@@ -645,8 +740,9 @@ async def gw_quality_quarantine(
     return await _rpc_get(
         DATA_SERVICE_URL,
         "/quality/quarantine",
-        {"source_file": source_file, "limit": limit, "role": role},
+        {"source_file": source_file, "limit": limit},
         lambda: data_svc.get_quarantine_samples(source_file, limit, role=role),
+        request=request,
         cache_key=f"data:quarantine:{role}:{source_file}:{limit}",
         ttl=60.0,
     )
@@ -853,16 +949,59 @@ async def gw_feature_series(feature_code: str, limit: int = 500):
     )
 
 
+@lru_cache(maxsize=4)
+def _cockpit_payload(raw: bytes, model: str) -> bytes:
+    """The overview only needs one NAV chart. Preserve every point in that chart."""
+    doc = json.loads(raw)
+    backtest, quad = doc["backtest"], doc["quadrant"]
+    panel = {key: backtest[key] for key in (
+        "strategy_metrics", "benchmark_metrics", "oos_strategy_metrics", "oos_benchmark_metrics"
+    )}
+    summary = {key: quad[key] for key in ("latest", "end", "latest_factor_breakdown", "backtest")}
+    source = quad["curves"] if model == "2x2" else backtest
+    series = {key: source[key] for key in ("dates", "strategy_nav", "benchmark_nav")}
+    if model == "2x2":
+        summary["curves"] = series
+    else:
+        panel.update(series)
+    return json.dumps({
+        "backtest": panel, "quadrant": summary, "explainability": doc["explainability"],
+        "transition_cases": doc["transition_cases"],
+    }, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+@lru_cache(maxsize=8)
+def _representations(raw: bytes):
+    # A weak entity tag is shared by gzip and identity representations.
+    return 'W/"' + hashlib.sha256(raw).hexdigest() + '"', gzip.compress(raw, compresslevel=6, mtime=0)
+
+
+def _public_json(request: Request, response: Response, body: bytes | None = None):
+    if response.status_code != 200:
+        return response
+    raw = response.body if body is None else body
+    tag, packed = _representations(raw)
+    headers = {"ETag": tag, "Cache-Control": "private, no-cache", "Vary": "Accept-Encoding"}
+    candidates = request.headers.get("if-none-match", "").split(",")
+    if any(item.strip().removeprefix("W/") in ("*", tag[2:]) for item in candidates):
+        return Response(status_code=304, headers=headers)
+    if any(coding.strip() == "gzip" for coding in request.headers.get("accept-encoding", "").lower().split(",")):
+        raw = packed
+        headers["Content-Encoding"] = "gzip"
+    return Response(raw, media_type="application/json", headers=headers)
+
+
 @app.get("/api/v1/features/diagnostics")
-async def gw_diagnostics():
-    return await _rpc_get(
-        FEATURE_SERVICE_URL,
-        "/features/diagnostics",
-        None,
-        feature_svc.get_diagnostics,
-        cache_key="feat:v2:diagnostics",
-        ttl=120.0,
+async def gw_diagnostics(request: Request, view: Literal["full", "cockpit"] = "full", model: q.Mode = q.DEFAULT):
+    """Full diagnostics by default. The cockpit projection returns the active model's full NAV series."""
+    result = await _rpc_get(
+        FEATURE_SERVICE_URL, "/features/diagnostics", None, feature_svc.get_diagnostics,
+        cache_key="feat:v2:diagnostics", ttl=120.0,
     )
+    body = None
+    if result.status_code == 200 and view == "cockpit":
+        body = _cockpit_payload(result.body, model)
+    return _public_json(request, result, body)
 
 
 @app.get("/api/v1/features/multimodal-ablation")
@@ -1054,16 +1193,16 @@ async def gw_alert_rules(model: q.Mode = q.DEFAULT):
 
 
 @app.post("/api/v1/alerts/rules")
-async def gw_create_alert_rule(req: alert_svc.RuleCreateRequest, user: Dict[str, Any] = Depends(require_admin)):
-    res = await _rpc_mutate("POST", ALERT_SERVICE_URL, "/rules", req.model_dump(), lambda: alert_svc.create_rule(req))
+async def gw_create_alert_rule(request: Request, req: alert_svc.RuleCreateRequest, user: Dict[str, Any] = Depends(require_admin)):
+    res = await _rpc_mutate("POST", ALERT_SERVICE_URL, "/rules", req.model_dump(), lambda: alert_svc.create_rule(req), request=request)
     cache.invalidate_prefix("alert:")
     json_cache.invalidate_prefix("alert:")
     return res
 
 
 @app.delete("/api/v1/alerts/rules/{rule_code}")
-async def gw_delete_alert_rule(rule_code: str, user: Dict[str, Any] = Depends(require_admin)):
-    res = await _rpc_mutate("DELETE", ALERT_SERVICE_URL, f"/rules/{rule_code}", None, lambda: alert_svc.soft_delete_rule(rule_code))
+async def gw_delete_alert_rule(request: Request, rule_code: str, user: Dict[str, Any] = Depends(require_admin)):
+    res = await _rpc_mutate("DELETE", ALERT_SERVICE_URL, f"/rules/{rule_code}", None, lambda: alert_svc.soft_delete_rule(rule_code), request=request)
     cache.invalidate_prefix("alert:")
     json_cache.invalidate_prefix("alert:")
     return res
@@ -1082,57 +1221,57 @@ async def gw_alert_events(limit: int = 50, model: q.Mode = q.DEFAULT):
 
 
 @app.post("/api/v1/alerts/events/ack")
-async def gw_ack_alerts(req: alert_svc.EventAckRequest, user: Dict[str, Any] = Depends(require_auth)):
-    res = await _rpc_mutate("POST", ALERT_SERVICE_URL, "/events/ack", req.model_dump(), lambda: alert_svc.ack_events(req))
+async def gw_ack_alerts(request: Request, req: alert_svc.EventAckRequest, user: Dict[str, Any] = Depends(require_auth)):
+    res = await _rpc_mutate("POST", ALERT_SERVICE_URL, "/events/ack", req.model_dump(), lambda: alert_svc.ack_events(req), request=request)
     cache.invalidate_prefix("alert:")
     json_cache.invalidate_prefix("alert:")
     return res
 
 
 @app.post("/api/v1/alerts/events/{event_id}/ack")
-async def gw_ack_alert(event_id: int, user: Dict[str, Any] = Depends(require_auth)):
-    res = await _rpc_mutate("POST", ALERT_SERVICE_URL, f"/events/{event_id}/ack", None, lambda: alert_svc.ack_event(event_id))
+async def gw_ack_alert(request: Request, event_id: int, user: Dict[str, Any] = Depends(require_auth)):
+    res = await _rpc_mutate("POST", ALERT_SERVICE_URL, f"/events/{event_id}/ack", None, lambda: alert_svc.ack_event(event_id), request=request)
     cache.invalidate_prefix("alert:")
     json_cache.invalidate_prefix("alert:")
     return res
 
 
 @app.post("/api/v1/alerts/evaluate")
-async def gw_evaluate_alerts(user: Dict[str, Any] = Depends(require_admin)):
-    res = await _rpc_mutate("POST", ALERT_SERVICE_URL, "/evaluate", None, alert_svc.trigger_evaluation)
+async def gw_evaluate_alerts(request: Request, user: Dict[str, Any] = Depends(require_admin)):
+    res = await _rpc_mutate("POST", ALERT_SERVICE_URL, "/evaluate", None, alert_svc.trigger_evaluation, request=request)
     cache.invalidate_prefix("alert:")
     json_cache.invalidate_prefix("alert:")
     return res
 
 
 @app.get("/api/v1/alerts/recipients")
-async def gw_list_recipients(user: Dict[str, Any] = Depends(require_admin)):
-    return await _rpc_get(ALERT_SERVICE_URL, "/recipients", None, alert_svc.list_recipients)
+async def gw_list_recipients(request: Request, user: Dict[str, Any] = Depends(require_admin)):
+    return await _rpc_get(ALERT_SERVICE_URL, "/recipients", None, alert_svc.list_recipients, request=request)
 
 
 @app.post("/api/v1/alerts/recipients")
-async def gw_create_recipient(req: alert_svc.RecipientCreateRequest, user: Dict[str, Any] = Depends(require_admin)):
-    return await _rpc_mutate("POST", ALERT_SERVICE_URL, "/recipients", req.model_dump(), lambda: alert_svc.create_recipient(req))
+async def gw_create_recipient(request: Request, req: alert_svc.RecipientCreateRequest, user: Dict[str, Any] = Depends(require_admin)):
+    return await _rpc_mutate("POST", ALERT_SERVICE_URL, "/recipients", req.model_dump(), lambda: alert_svc.create_recipient(req), request=request)
 
 
 @app.delete("/api/v1/alerts/recipients/{recipient_id}")
-async def gw_delete_recipient(recipient_id: int, user: Dict[str, Any] = Depends(require_admin)):
-    return await _rpc_mutate("DELETE", ALERT_SERVICE_URL, f"/recipients/{recipient_id}", None, lambda: alert_svc.delete_recipient(recipient_id))
+async def gw_delete_recipient(request: Request, recipient_id: int, user: Dict[str, Any] = Depends(require_admin)):
+    return await _rpc_mutate("DELETE", ALERT_SERVICE_URL, f"/recipients/{recipient_id}", None, lambda: alert_svc.delete_recipient(recipient_id), request=request)
 
 
 @app.get("/api/v1/alerts/dispatches")
-async def gw_list_dispatches(limit: int = 30, user: Dict[str, Any] = Depends(require_admin)):
-    return await _rpc_get(ALERT_SERVICE_URL, "/dispatches", {"limit": limit}, lambda: alert_svc.list_dispatches(limit=limit))
+async def gw_list_dispatches(request: Request, limit: int = 30, user: Dict[str, Any] = Depends(require_admin)):
+    return await _rpc_get(ALERT_SERVICE_URL, "/dispatches", {"limit": limit}, lambda: alert_svc.list_dispatches(limit=limit), request=request)
 
 
 @app.post("/api/v1/alerts/notify/test")
-async def gw_test_notify(req: alert_svc.TestNotifyRequest, user: Dict[str, Any] = Depends(require_admin)):
-    return await _rpc_mutate("POST", ALERT_SERVICE_URL, "/notify/test", req.model_dump(), lambda: alert_svc.send_test_notify(req))
+async def gw_test_notify(request: Request, req: alert_svc.TestNotifyRequest, user: Dict[str, Any] = Depends(require_admin)):
+    return await _rpc_mutate("POST", ALERT_SERVICE_URL, "/notify/test", req.model_dump(), lambda: alert_svc.send_test_notify(req), request=request)
 
 
 @app.post("/api/v1/alerts/stream/simulate", dependencies=STREAM_WRITE)
 async def gw_stream_simulate(req: alert_svc.StreamTickRequest):
-    """Ingest a real-time tick, compute O(1) features + online Regime + CEP, and push via WebSocket in <10ms."""
+    """Submit a price event for rolling features, online risk estimates and WebSocket delivery."""
     try:
         ev = await stream_engine.ingest_and_push(
             req.asset_code,
@@ -1168,6 +1307,24 @@ async def gw_stream_stop(user: Dict[str, Any] = Depends(require_admin)):
     return await stream_engine.stop_feed()
 
 
+@app.get("/api/v1/features/latest")
+async def latest_feature(request: Request, asset_code: str = Query(min_length=1, max_length=64),
+                         bar_freq: str = Query(default="1d", pattern="^(1d|tick)$")):
+    """Last received Flink event for this asset and frequency, including source and trading day."""
+    from redis.exceptions import RedisError
+
+    hot = getattr(request.app.state, "hot", None)
+    if hot is None:
+        raise HTTPException(503, "需要 Docker 实时流和 Redis")
+    try:
+        raw = await hot.get(f"feature:latest:{bar_freq}:{asset_code}")
+    except RedisError as exc:
+        raise HTTPException(503, "Redis 暂不可用") from exc
+    if not raw:
+        raise HTTPException(404, "尚无该资产和频率的实时特征")
+    return Response(content=raw, media_type="application/json")
+
+
 @app.get("/api/v1/stream/status")
 async def gw_stream_status():
     return stream_engine.status()
@@ -1175,6 +1332,7 @@ async def gw_stream_status():
 
 @app.post("/api/v1/stream/benchmark", dependencies=STREAM_WRITE)
 async def gw_stream_benchmark(n_events: int = Query(default=100_000, ge=10_000, le=500_000)):
+    """Measure the single-process NumPy kernel only. For Kafka and Flink use FlinkClusterBench."""
     return await asyncio.to_thread(stream_engine.run_throughput_benchmark, n_events)
 
 

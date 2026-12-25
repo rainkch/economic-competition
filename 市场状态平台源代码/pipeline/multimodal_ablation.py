@@ -541,7 +541,7 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
         st = pd.Timestamp(min_start)
         for i in range(0, len(target_dates), 40):
             ch = target_dates[i : i + 40]
-            cut = min(ch[0] - pd.Timedelta(days=29), idx[-21])
+            cut = min(ch[0] - pd.Timedelta(days=29), idx[idx.get_loc(ch[0]) - 21])
             tr = idx[(idx >= st) & (idx <= cut)]
             if len(tr) < 100 or y_stress.loc[tr].nunique() < 2:
                 continue
@@ -584,7 +584,7 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
     p_mono_gbdt = pd.Series(np.nan, index=eval_dates)
     for i in range(0, len(eval_dates), 40):
         ch = eval_dates[i : i + 40]
-        cut = ch[0] - pd.Timedelta(days=29)
+        cut = min(ch[0] - pd.Timedelta(days=29), idx[idx.get_loc(ch[0]) - 21])
         tr = idx[(idx >= pd.Timestamp("2005-01-01")) & (idx <= cut)]
         sc = StandardScaler()
         X_tr = np.clip(sc.fit_transform(X_df.loc[tr, mono_cols]), -4.0, 4.0)
@@ -616,7 +616,7 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
 
         r_sub = ret_df.loc[sp.index, assets]
         qp = q_ser.shift(1).loc[sp.index].fillna(0).astype(int)
-        pp = sp.shift(1).bfill()
+        pp = prob_s.shift(1).reindex(sp.index).fillna(0.50)  # Neutral tilt when no prior forecast exists.
         W_rows = []
         for rq, pr in zip(qp, pp):
             bw = np.array(q_mod.WEIGHTS[int(rq)], dtype=float)
@@ -793,7 +793,7 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
 
     payload = {
         "as_of": last_str,
-        "target_definition": "未来 20 个交易日内中美权益等权组合最大回撤 ≤ -3.5%（严格设置 20 交易日因果 Embargo 隔离带，杜绝标签重叠泄露）",
+        "target_definition": "未来 20 个项目日内，中美权益等权组合相对当日净值的最低收益率 ≤ -3.5%（训练与评估间隔 20 个项目日）",
         "key_findings": {
             "why_separate_models": (
                 "五类官方数据呈典型『阶梯式起始非对称分布』（价格1970+、衍生2000+、日历2012+、公众号2015+、新闻正文2023.08+、研报/推文2024.05+）。"

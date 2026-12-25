@@ -1,103 +1,370 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <title>2026上海科技大学第一届金融科技竞赛 — 产品与技术方案报告</title>
-  <style>
-    @page { size: A4; margin: 18mm 16mm; }
-    body { font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif; color: #1e293b; line-height: 1.65; max-width: 920px; margin: 0 auto; padding: 28px; background: #fff; }
-    .cover { background: linear-gradient(135deg, #0b1c3d, #1d4ed8); color: #fff; padding: 48px 40px; border-radius: 14px; margin-bottom: 32px; page-break-after: always; }
-    .cover h1 { margin: 0 0 12px; font-size: 30px; letter-spacing: 0.5px; }
-    .cover h2 { margin: 0 0 28px; font-weight: 400; font-size: 17px; color: #bfdbfe; }
-    .cover .meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; font-size: 13.5px; background: rgba(255,255,255,0.1); padding: 18px; border-radius: 10px; }
-    h2.sec { color: #0f2b5b; border-left: 5px solid #2563eb; padding-left: 12px; margin-top: 28px; font-size: 20px; }
-    h3 { color: #1e3a8a; font-size: 15.5px; margin-top: 18px; }
-    table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 13px; }
-    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
-    th { background: #f1f5f9; color: #0f172a; font-weight: 700; }
-    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
-    .kpi { border: 1px solid #cbd5e1; border-top: 3px solid #2563eb; border-radius: 8px; padding: 12px; background: #f8fafc; }
-    .kpi .v { font-size: 22px; font-weight: 800; color: #1d4ed8; }
-    .kpi .l { font-size: 12px; color: #64748b; }
-    .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 18px; margin: 12px 0; font-size: 13.5px; }
-    .pb { page-break-before: always; }
-    @media print { .no-print { display: none; } body { padding: 0; } }
-  </style>
+<meta charset="UTF-8" />
+<title>分布式金融市场状态监控平台 — 参赛方案摘要</title>
+<style>
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm 14mm;
+    @bottom-left {
+      content: "分布式金融市场状态监控平台 · 参赛方案摘要（国元证券杯）";
+      font-size: 8pt;
+      color: #64748b;
+    }
+    @bottom-right {
+      content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
+      font-size: 8pt;
+      color: #64748b;
+    }
+  }
+  @page :first {
+    margin: 0;
+    @bottom-left { content: none; }
+    @bottom-right { content: none; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    color: #0f172a;
+    background: #ffffff;
+    margin: 0;
+    padding: 0;
+    font-size: 9.3pt;
+    line-height: 1.52;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* Cover Page */
+  .cover {
+    width: 210mm;
+    height: 297mm;
+    background: linear-gradient(145deg, #0b132b 0%, #162447 52%, #1f4068 100%);
+    color: #f8fafc;
+    padding: 25mm 20mm 20mm 20mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    page-break-after: always;
+    position: relative;
+    overflow: hidden;
+  }
+  .cover::before {
+    content: "";
+    position: absolute;
+    top: -55mm;
+    right: -40mm;
+    width: 140mm;
+    height: 140mm;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(56,189,248,0.22) 0%, rgba(56,189,248,0) 70%);
+  }
+  .cover::after {
+    content: "";
+    position: absolute;
+    bottom: -40mm;
+    left: -30mm;
+    width: 120mm;
+    height: 120mm;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(16,185,129,0.18) 0%, rgba(16,185,129,0) 70%);
+  }
+  .cover-badge {
+    display: inline-block;
+    border: 1px solid rgba(56,189,248,0.55);
+    background: rgba(56,189,248,0.12);
+    color: #7dd3fc;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 9.2pt;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .cover-title {
+    font-size: 26pt;
+    font-weight: 800;
+    line-height: 1.24;
+    margin: 18px 0 10px 0;
+    color: #ffffff;
+    border: none;
+    padding: 0;
+  }
+  .cover-sub {
+    font-size: 12.2pt;
+    color: #cbd5e1;
+    font-weight: 400;
+    margin: 0 0 20px 0;
+  }
+  .cover-desc {
+    font-size: 9.8pt;
+    color: #e2e8f0;
+    line-height: 1.68;
+    max-width: 168mm;
+    border-left: 3px solid #38bdf8;
+    padding-left: 14px;
+    margin-bottom: 20px;
+  }
+  .cover-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 8px;
+    position: relative;
+    z-index: 2;
+  }
+  .cover-kpi {
+    background: rgba(15, 23, 42, 0.58);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 8px;
+    padding: 10px 11px;
+  }
+  .cover-kpi .v {
+    font-size: 14pt;
+    font-weight: 800;
+    color: #38bdf8;
+    line-height: 1.2;
+  }
+  .cover-kpi.green .v { color: #34d399; }
+  .cover-kpi.amber .v { color: #fbbf24; }
+  .cover-kpi.purple .v { color: #c084fc; }
+  .cover-kpi .l {
+    font-size: 8pt;
+    color: #cbd5e1;
+    margin-top: 4px;
+    line-height: 1.38;
+  }
+  .cover-footer {
+    border-top: 1px solid rgba(148, 163, 184, 0.25);
+    padding-top: 12px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.6pt;
+    color: #94a3b8;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Headings & Text */
+  h1 {
+    font-size: 15pt;
+    font-weight: 800;
+    color: #0f172a;
+    border-bottom: 2.2px solid #1d4ed8;
+    padding-bottom: 5px;
+    margin: 14px 0 9px 0;
+    page-break-after: avoid;
+  }
+  h1 .sec-num {
+    display: inline-block;
+    background: #1d4ed8;
+    color: #ffffff;
+    font-size: 10pt;
+    padding: 1px 7px;
+    border-radius: 4px;
+    margin-right: 7px;
+    vertical-align: 1px;
+  }
+  h2 {
+    font-size: 11.2pt;
+    font-weight: 700;
+    color: #1e3a8a;
+    margin: 11px 0 6px 0;
+    padding-left: 8px;
+    border-left: 3.5px solid #3b82f6;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 9.8pt;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 8px 0 4px 0;
+    page-break-after: avoid;
+  }
+  p { margin: 4px 0 7px 0; text-align: justify; }
+  ul, ol { margin: 3px 0 7px 0; padding-left: 17px; }
+  li { margin-bottom: 2.5px; }
+  code {
+    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+    font-size: 8.2pt;
+    background: #f1f5f9;
+    color: #0f172a;
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+
+  /* Layout Grids & Cards */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 6px 0 9px 0; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 9px 0; }
+  .card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    padding: 8px 10px;
+    break-inside: avoid;
+  }
+  .card-title {
+    font-size: 9.2pt;
+    font-weight: 700;
+    color: #1e3a8a;
+    margin-bottom: 3px;
+  }
+  .kpi-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-top: 3px solid #2563eb;
+    border-radius: 6px;
+    padding: 7px 9px;
+    break-inside: avoid;
+  }
+  .kpi-box.green { border-top-color: #10b981; }
+  .kpi-box.amber { border-top-color: #f59e0b; }
+  .kpi-box.purple { border-top-color: #8b5cf6; }
+  .kpi-box .kv { font-size: 13pt; font-weight: 800; color: #0f172a; line-height: 1.2; }
+  .kpi-box .kl { font-size: 7.8pt; color: #475569; margin-top: 2px; font-weight: 600; }
+  .kpi-box .ks { font-size: 7.3pt; color: #64748b; margin-top: 1px; }
+
+  .callout {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid #2563eb;
+    border-radius: 6px;
+    padding: 7px 10px;
+    margin: 7px 0 9px 0;
+    font-size: 8.8pt;
+    break-inside: avoid;
+  }
+  .callout.green { background: #ecfdf5; border-color: #a7f3d0; border-left-color: #10b981; }
+  .callout.amber { background: #fffbeb; border-color: #fde68a; border-left-color: #f59e0b; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 5px 0 9px 0;
+    font-size: 8.1pt;
+    line-height: 1.38;
+  }
+  th {
+    background: #1e293b;
+    color: #f8fafc;
+    font-weight: 600;
+    text-align: left;
+    padding: 5px 6px;
+    border: 1px solid #334155;
+  }
+  td {
+    padding: 4.5px 6px;
+    border: 1px solid #cbd5e1;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #f8fafc; }
+  tr { break-inside: avoid; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .ctr { text-align: center; }
+
+  /* Badges */
+  .badge {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 7.3pt;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .b-pass { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .b-plus { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+  .b-warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+  .b-info { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+
+  .pb { page-break-before: always; }
+  .svg-wrap {
+    margin: 6px 0 9px 0;
+    padding: 7px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    break-inside: avoid;
+  }
+  .svg-caption {
+    font-size: 7.8pt;
+    color: #475569;
+    text-align: center;
+    margin-top: 4px;
+  }
+  .toc-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin: 8px 0 12px 0;
+    break-inside: avoid;
+  }
+  .toc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 18px;
+    font-size: 8.8pt;
+  }
+  .toc-item { padding: 2.5px 0; border-bottom: 1px dashed #e2e8f0; }
+  .toc-item b { color: #1d4ed8; margin-right: 6px; }
+</style>
 </head>
 <body>
-<div class="no-print" style="text-align:right;margin-bottom:14px">
-  <button onclick="window.print()" style="background:#2563eb;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:700;cursor:pointer">🖨 一键导出 / 打印为竞赛提交 PDF</button>
-</div>
 
-<div class="cover">
-  <div style="font-size:13px;letter-spacing:2px;color:#93c5fd;margin-bottom:10px">GUOYUAN SECURITIES × SHANGHAITECH FINTECH COMPETITION 2026</div>
-  <h1>分布式金融市场状态监控平台</h1>
-  <h2>Market Regime Intelligence Platform · 产品与技术方案报告</h2>
-  <div class="meta">
-    <div><b>赛事名称</b>：2026年上海科技大学第一届金融科技竞赛</div>
-    <div><b>支持单位</b>：国元证券股份有限公司</div>
-    <div><b>核心交付</b>：Docker 16服务无.env一键编排 · MySQL(7表)+ClickHouse(7分区表)+MinIO全量落库 · 双模型与Flink 1.19实时流</div>
-    <div><b>工程质量</b>：40/40 自动化测试通过（覆盖率 49% &gt; 30%）· 动态随机密钥零硬编码 · RBAC三级权限脱敏</div>
+<!-- ==================== COVER PAGE ==================== -->
+<section class="cover">
+  <div>
+    <span class="cover-badge">2026年第一届上海科技大学金融科技竞赛（国元证券杯）· 参赛方案摘要</span>
+    <h1 class="cover-title">分布式金融市场状态监控平台<br/>Market Regime Intelligence Platform</h1>
+    <div class="cover-sub">项目阐述 · 产品与技术架构 · 批流一体数据流图 · 数据库 ER 图 · 技术选型对比 · 模型与压测验证</div>
+    <div class="cover-desc">为宏观研究与风险管理提供同一套可复核的数据。增长与通胀确定配置象限，跨资产模型识别风险，实时行情触发日内监控。每项结论保留日期、对照基准和样本范围。</div>
   </div>
-</div>
+  <div><div style="color:#bfdbfe;margin-bottom:12px">2026.12.25　/　单机 Docker Desktop 验收摘要</div><div class="cover-kpis">
+    <div class="cover-kpi "><div class="v">173.35 万</div><div class="l">五类业务记录<br/>另有 40 条代码参考记录</div></div>
+    <div class="cover-kpi green"><div class="v">6,552 日</div><div class="l">2005.01.03 — 2026.04.30<br/>2022 年起样本外检验</div></div>
+    <div class="cover-kpi purple"><div class="v">2×2 / GMM</div><div class="l">过热 50.8% · Risk-On 90.7%<br/>两个模型回答不同问题</div></div>
+    <div class="cover-kpi "><div class="v">47 项</div><div class="l">Python 自动化测试通过<br/>核心语句覆盖 48.99%</div></div>
+    <div class="cover-kpi green"><div class="v">41.9 ms</div><div class="l">模拟行情至看板双帧 P95<br/>单连接、逐条发送</div></div>
+    <div class="cover-kpi amber"><div class="v">14.14 万/秒</div><div class="l">三档六批流计算最低值<br/>Kafka 输入至特征主题</div></div>
+    <div class="cover-kpi "><div class="v">6 ms</div><div class="l">120 用户本机直连 P95<br/>完整诊断单项为 7 ms</div></div>
+    <div class="cover-kpi amber"><div class="v">69.2 ms</div><div class="l">120 线程同步突发 P95<br/>超过 50 ms 目标</div></div>
+  </div></div>
+  <div class="cover-footer">产品设计　/　技术架构　/　数据治理　/　模型验证　/　性能与复现</div>
+</section>
+<h1 class="pb"><span class="sec-num">01</span>从宏观判断到配置复核</h1>
+<p>组合经理需要知道经济环境、风险水平及判断失效的条件。平台把这三个问题分开显示，支持回到历史截面检查依据。宏观状态由增长和通胀两条轴定义，GMM 根据跨资产联动刻画压力。风险状态与通胀可以同时出现。</p>
+<img src="screenshots/cockpit.png" alt="图 1　正式样本截止日的配置页。下方延伸数据单独标注时间，不并入正式回测。" style="display:block;width:100%;border:1px solid #cbd5e1;border-radius:6px"/><div class="svg-caption">图 1　正式样本截止日的配置页。下方延伸数据单独标注时间，不并入正式回测。</div>
+<h2>怎样理解 2026 年 4 月 30 日的读数</h2>
+<p>增长轴为 +1.709，通胀轴为 +0.049。通胀处于滞回区，延续上次方向，过热的证据度只有 50.8%。同日 GMM 的 Risk-On 概率为 90.7%。配置页同时保留两个读数，避免把风险偏好误解为经济周期。</p>
+<table><thead><tr><th>用户问题</th><th>操作入口</th><th>可检查的结果</th></tr></thead><tbody>
+<tr><td>今天的配置依据是什么</td><td>宏观与配置总览</td><td>轴分解、权重偏离、参考清单与晨报</td></tr>
+<tr><td>判断对费率和冲击有多敏感</td><td>状态推演与组合沙盒</td><td>调整增长、通胀或跨资产变量；按 0、10、50 bps 对照</td></tr>
+<tr><td>何时出现压力，能否追溯</td><td>实时监控与数据质量</td><td>同一事件的流式特征、告警、原始来源和异常隔离记录</td></tr></tbody></table>
+<div class="callout">先核查数据覆盖，再比较模型和风险阈值。完整报告 PRODUCT_FULL_REPORT.pdf 第 2–5 节介绍产品、架构、数据流及选型，第 6–7 节给出模型结果，第 8–9 节说明性能边界与复现条件。</div><!-- ==================== SECTION 2: PRODUCT ARCHITECTURE ==================== -->
+<h1 class="pb"><span class="sec-num">08</span>性能实测与适用范围</h1>
+<p>Windows 单机 Docker Desktop，Docker 可用 12 个逻辑核、约 15.4 GiB 内存。阈值来自赛题。下文自选 P95 作为延迟判断口径，采用向上取整的样本分位数。吞吐、API 与首屏已复测。逐笔推送与 Redis 沿用改版前的独立实测。</p><table><thead><tr><th>指标</th><th>目标</th><th>本轮观察</th><th>结论与范围</th></tr></thead><tbody>
+<tr><td>端到端</td><td>&lt;100 ms</td><td>41.9 / 41.5 ms</td><td>单浏览器发出模拟行情至同一事件更新 DOM 后两帧</td></tr>
+<tr><td>特征计算</td><td>&lt;50 ms</td><td>0.218 / 0.188 ms</td><td>Flink 算子内部计时</td></tr>
+<tr><td>状态识别</td><td>&lt;1 s</td><td>0.096 / 0.286 ms</td><td>第二组含在线质心调整，不含重新训练</td></tr>
+<tr><td>热特征</td><td>&lt;10 ms</td><td>0.633 ms</td><td>网关容器直读 Redis 500 次，校验事件 ID</td></tr>
+<tr><td>WebSocket</td><td>&lt;100 ms</td><td>27.3 / 23.8 ms</td><td>浏览器提交至已连接客户端收到同一事件</td></tr>
+<tr><td>前端加载</td><td>&lt;2 s</td><td>0.551–0.731 s</td><td>6 个新 Chrome 上下文，核心读数、罗盘画布和五行配置就绪后两帧</td></tr>
+<tr><td>并发用户</td><td>&gt;100</td><td>120</td><td>JMeter 120 活跃用户，分散访问时两轮均零失败</td></tr>
+<tr><td>API 响应</td><td>&lt;50 ms</td><td>6 / 8 ms</td><td>本机分散访问完整 / 首页。同步突发超标</td></tr>
+<tr><td>流处理吞吐</td><td>&gt;10 万条/秒</td><td>14.14–23.67 万</td><td>三档两轮通过，计至 Kafka 结果主题</td></tr></tbody></table>
 
-<h2 class="sec">1. 业务背景与产品架构设计</h2>
-<p>金融资产价格并非围绕单一静态分布波动，而是随宏观周期、流动性与突发冲击在 <b>Risk-On 增长扩张、震荡轮动、通胀/紧缩压力、Risk-Off 避险冲击</b> 四类市场状态（Market Regime）间动态迁移。本平台以“数据可追溯、模型可解释、流式毫秒级、部署一键化”为核心原则，构建面向资管投研团队的一站式监控决策中台。</p>
+<p>流延迟两组各 110 条，分别为日内更新、已有 20 个历史收盘的更新。第二组使用在线 GMM 质心近似，正式 2×2 取日频截面。双帧计时是屏幕显示的近似值，未测物理屏幕。没有在每秒十万条时逐条渲染看板。</p>
+<h2>120 用户的负载差异</h2><table><thead><tr><th>JMeter 5.6.3｜毫秒</th><th>当前状态</th><th>数据概览</th><th>资产列表</th><th>特征诊断</th><th>GraphQL</th><th>整体</th></tr></thead><tbody>
+<tr><td>本机完整 P95</td><td>6</td><td>5</td><td>6</td><td>7</td><td>6</td><td>6</td></tr><tr><td>本机首页 P95</td><td>8</td><td>7</td><td>8</td><td>8</td><td>9</td><td>8</td></tr><tr><td>绕回完整 P95</td><td>16</td><td>15</td><td>21</td><td>53</td><td>21</td><td>26</td></tr><tr><td>绕回首页 P95</td><td>22</td><td>20</td><td>18</td><td>31</td><td>19</td><td>21</td></tr></tbody></table>
+<p>Windows 直连 3100，另从容器经宿主机绕回。2 秒升至 120 人，每人 20 轮，每次前等 200 ms。每组 12,000 次，失败依次为 0、0、0、0 次。首页仅取看板所需字段。绕回的完整诊断单项 53 ms 超标。原 Python 120 线程每 200 ms 同步发一批，3,000 次全部成功，P95 从 87.41 降至 69.18 ms，网关计时 3.92 ms，客户端仍超标。</p>
+<h2>流处理吞吐的测量边界</h2>
+<p>4 分区，32 个同日合成键，每批预热 2,000 条。从发送至收到全部匹配输出。重启后依次发送 15 万、30 万、100 万条，每秒 141,380，186,575，195,095 条。热态复测每秒 163,144，203,745，236,701 条。六批收发计数一致，未验证长期稳态。</p><h1 class="pb"><span class="sec-num">09</span>交付复现与监控</h1>
+<img src="screenshots/governance.png" alt="图 3　质量审计与血缘。时效性按数据源截止日检查，并非实时行情新鲜度。" style="display:block;width:100%;border:1px solid #cbd5e1;border-radius:6px"/><div class="svg-caption">图 3　质量审计与血缘。时效性按数据源截止日检查，并非实时行情新鲜度。</div>
 
-<div class="kpi-row">
-  <div class="kpi"><div class="l">五类数据全量入库</div><div class="v">173.3 万条</div><div class="l">含90万新闻正文与4.1万推文全量检索</div></div>
-  <div class="kpi"><div class="l">扣费净夏普 (10bps)</div><div class="v">0.782 / 0.348</div><div class="l">全样本胜0.566 · OOS胜0.218</div></div>
-  <div class="kpi"><div class="l">120并发端到端 P95</div><div class="v">39.25 ms</div><div class="l">6-Worker读池分流 · 0%错误率</div></div>
-  <div class="kpi"><div class="l">Kafka→Flink→WS P95</div><div class="v">8.3–21.9 ms</div><div class="l">Flink 4并行度吞吐 23.6–30.2万/秒</div></div>
-</div>
-
-<h2 class="sec">2. 分布式系统架构与多模存储选型</h2>
-<div class="box">
-  <b>全栈 16 服务无 <code>.env</code> 一键编排（<code>docker-compose.yml</code>，含 <code>init-secrets</code> 动态随机密钥生成 + 6-Worker 读网关池 + <code>init-data</code> 自动全表同步 + <code>flink-submit</code> 原生 Java 作业提交）</b>：<br/>
-  • <b>存储层</b>：MySQL 8.0（元数据/审计/JSON规则/逻辑删除）+ ClickHouse（按月分区 ODS/DWD/DWS/ADS 时序数仓）+ MinIO（1,000篇 Markdown 研报原文）+ Redis 7（L2 热缓存/限流）+ Kafka KRaft（无 ZooKeeper 事件总线）；本地轻量模式自动降级为 SQLite WAL + FTS5 倒排索引。<br/>
-  • <b>计算层</b>：Apache Flink 1.19 集群运行原生 Java 作业 <code>flink/MarketJob.java</code>（4 并行度、滚动窗口特征与异常检测，每 10s 一次 Checkpoint）；无 Docker 的本地模式改用 <code>asyncio</code> O(1) 流式引擎 + <code>online-ml/river</code>（ADWIN 概念漂移 + HalfSpaceTrees 实时异常打分）运行。<br/>
-  • <b>服务与前端层</b>：API Gateway（FastAPI + JWT RBAC + 滑动窗口限流 + L1/L2 多级缓存 + REST / Strawberry GraphQL / WebSocket）+ Data/Feature/Alert 三大微服务（Docker 模式经 HTTP RPC 路由，本地模式以进程内模块运行）+ 离线打包 ECharts 5 自研可视化终端。
-</div>
-
-<h2 class="sec">3. 任务一：五类官方数据全量清洗与数据治理</h2>
-<table>
-  <thead><tr><th>数据类别</th><th>官方源文件</th><th>原始输入</th><th>有效入库</th><th>隔离异常</th><th>治理与建模要点</th></tr></thead>
-  <tbody>
-    <tr><td>行情价格</td><td>目标资产价格变量/ (40 CSV)</td><td>314,358</td><td>314,358</td><td>0</td><td>日期正则校验、冲突隔离、收益率/bp计算、SHA256留痕</td></tr>
-    <tr><td>衍生指标</td><td>指标集1 (31 Sheets) + 期货成交额</td><td>283,090</td><td>283,090</td><td>0</td><td>多工作表展开标准化 + 训练集因果 PCA 提取 X01-X31 主成分</td></tr>
-    <tr><td>事件日历</td><td>日历数据.xlsx</td><td>185,753</td><td>185,753</td><td>0</td><td>时间标准化与宏观预期差 <code>Surprise = Fact - Forecast</code></td></tr>
-    <tr><td>新闻舆情</td><td>新闻.zip + 科技.csv + 公众号.xlsx</td><td>949,335</td><td>949,334</td><td>1</td><td>1.9GB 流式分块扫描；第 74,070 行空标题已精准隔离并支持看板钻取</td></tr>
-    <tr><td>研报文本</td><td>全球资金信息摘要.zip (1,000 MD)</td><td>1,000</td><td>1,000</td><td>0</td><td>原文落盘对象存储、匿名机构/日期解析与六大主题自动标注</td></tr>
-    <tr><td>开源另类数据</td><td>Binance / OKX / Alternative.me / AKShare</td><td>实时流</td><td>实时流</td><td>0</td><td>免费公开 API 接入 24/7 BTC+黄金盘口、恐慌贪婪指数与财联社电报</td></tr>
-  </tbody>
-</table>
-
-<h2 class="sec pb">4. 任务二：市场状态识别、防过拟合与多模型样本外评测</h2>
-<p>特征体系覆盖 22 维跨资产动量、年化波动率、60日最大回撤、铜金比、中美10Y利差、股债相关性、宏观预期差、舆情情绪与 X01–X31 主成分。严格按 <b>2022-01-01</b> 切分训练集（4,971 天）与样本外测试集（1,581 天），所有标准化、PCA、聚类中心仅在训练集拟合，状态后验概率采用因果指数平滑（α=0.25），回测严格以 <code>t-1</code> 信号驱动 <code>t</code> 日收益。</p>
-
-<h3>4.1 四模型样本外对比（2022–2026 OOS，统一扣单边 10bps 交易成本）</h3>
-<table>
-  <thead><tr><th>模型方案</th><th>样本外净夏普</th><th>全周期最大回撤</th><th>定位与换手特征</th></tr></thead>
-  <tbody>
-    <tr><td><b>GMM + 因果马尔可夫平滑（本平台主模型）</b></td><td><b>0.348</b>（胜 OOS 基准 0.218）</td><td><b>-17.23%</b>（四模型最优）</td><td>低换手 · 5/5 历史危机全命中 · 连续后验概率可解释</td></tr>
-    <tr><td><b>Statistical Jump Model（顶刊跳跃惩罚模型 λ=18）</b></td><td>0.378</td><td>-23.07%</td><td>极低换手 · 长周期持有稳定度最高</td></tr>
-    <tr><td>K-Means 无监督聚类 (k=4)</td><td>0.126</td><td>-26.40%</td><td>无概率置信度 · 抗噪能力较弱</td></tr>
-    <tr><td>规则阈值基准（波动率+利率+趋势）</td><td>0.881</td><td>-26.99%</td><td>高换手（高频翻牌）· 美股单边期夏普高但全周期回撤大</td></tr>
-  </tbody>
-</table>
-<p style="font-size:12px;color:#475569;margin-top:6px">注：规则阈值基准在 2022–2026 美股单边期样本外夏普较高，但呈高频翻牌（高换手）且全周期最大回撤达 -26.99%；主模型 GMM+因果平滑以可解释性、低换手、5/5 历史危机精准识别及全周期最小回撤（-17.23%）为目标，且全样本（0.782 vs 0.566）与样本外（0.348 vs 0.218）净收益均显著跑赢 60/40 基准。</p>
-
-<h3>4.2 典型历史状态切换复盘与 21 年预警回测</h3>
-<ul>
-  <li><b>2020-03-05（新冠危机冲击）</b>：由「震荡轮动」切换至「Risk-Off 避险冲击」（持续 65 天，美债10Y -3.09σ、标普动量 -2.67σ 触发），<b>随后 20 交易日标普500 跌 -20.91%、沪深300 跌 -9.54%，而黄金 +0.26%、美债10Y +1.01% 成功避险</b>。</li>
-  <li><b>21 年预警准确率回测</b>：Risk-Off 预警触发 494 次，未来 20 日大回撤(&gt;3%)命中率 <b>65.0%</b>（平均最大回撤 -6.75%）；沪深300 高波动预警命中率 <b>50.2%</b>。</li>
-</ul>
-
-<h2 class="sec">5. 性能压测、工程安全与 OpenSpec 规范</h2>
-<ul>
-  <li><b>120 并发全栈压测实测</b>：Docker 16 服务环境下 120 并发 × 3,000 请求错误率 <b>0.00%</b>，官方 5 接口客户端端到端 <b>P95 = 39.25 ms</b>（服务端 P95 1.21–3.21 ms），扩展 7 看板接口客户端 <b>P95 = 44.81 ms</b>（均严格 &lt;50ms）；前端 React 18 首屏加载 <b>31.34 ms</b>（&lt;2s）。</li>
-  <li><b>安全红线与数据治理</b>：全量参数化 SQL 防注入、PBKDF2-SHA256 密码哈希、<code>init-secrets</code> 动态密钥零默认口令、RBAC 三级角色隔离区动态脱敏、五类数据时效性与特征多版本审计、本地离线打包 ECharts 5。</li>
-  <li><b>AI 协作与工程沉淀</b>：完整沉淀 <code>openspec/changes/market-regime-platform/</code> 四件套、完整矢量数据库 ER 图与批流一体数据流图（见 <code>PRODUCT_FULL_REPORT.pdf</code>）、技术选型对比及 40/40 自动化测试（覆盖率 49% &gt; 30%）。</li>
-</ul>
-</body>
-</html>
+<h2>从原始文件重建</h2>
+<p>按 README 的目录清单放入官方数据，使用全新项目卷，不带旧数仓快照。在仓库源代码目录运行 <code>docker compose up -d --build --wait</code>。初始化凭据与数据的两个任务应以 0 退出，其他 14 个服务应为 healthy。数据导入和模型训练需要数分钟。</p>
+<p>访问 <code>http://127.0.0.1:3100/</code>，在 8100 端口查看 /docs 与 /graphql，在 8181 查看作业。依次检查六个模块、双模型切换、沙盒、行情事件及血缘。交付目录提供 API 示例、JMeter 计划、压测记录、架构决策和测试命令。</p>
+<h2>验证到什么程度</h2>
+<p>五类共输入 1,733,536 条，隔离 1 条。有 1,733,495 条业务记录、40 条参考记录。MySQL 和 ClickHouse 各 7 张表有数据，MinIO 直接枚举 1,000 篇对象。Python 核心语句覆盖率 48.99%，没有计入 Java、前端与基础设施。服务发现使用 Docker DNS；配置通过环境变量与运行密钥卷管理，未部署独立配置中心。</p>
+<div class="callout">本报告依据同一版原始数据重建的数仓和分组测试记录生成。旧卷会复用历史计算结果。版本核对以 docs/verification.json 为准。性能属于本机观测值，同步突发仍高于目标，详细结果见 performance_update。</div>
+</body></html>

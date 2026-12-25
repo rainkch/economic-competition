@@ -6,7 +6,7 @@ const STATIC_COMMANDS = [
   { id: "tab-cockpit", kind: "模块导航", title: "1. 宏观与配置总览", sub: "市场脉搏条、宏观坐标与组合权重表、因子归因与净值对比", action: { type: "NAV_TAB", tab: "cockpit" } },
   { id: "tab-datahub", kind: "模块导航", title: "2. 全球资产与多源数据", sub: "跨资产比价、32衍生表、18.5万宏观日历、95万舆情检索、1000篇研报", action: { type: "NAV_TAB", tab: "datahub" } },
   { id: "tab-regime", kind: "模块导航", title: "3. 状态推演与组合沙盒", sub: "组合权重回测沙盒、黑天鹅压力推演、马尔可夫展望与 20 年周期复盘", action: { type: "NAV_TAB", tab: "regime" } },
-  { id: "tab-features", kind: "模块导航", title: "4. 跨资产因子与相关性", sub: "情绪与资金流脉搏、条件相关性迁移、22维因子走势与归因", action: { type: "NAV_TAB", tab: "features" } },
+  { id: "tab-features", kind: "模块导航", title: "4. 跨资产因子与相关性", sub: "情绪与资金流脉搏、条件相关性迁移、23维因子走势与归因", action: { type: "NAV_TAB", tab: "features" } },
   { id: "tab-alerts", kind: "模块导航", title: "5. 实时盘口与风险预警", sub: "A股实时盘口、危机回放、10万条压测、告警确认与飞书通知", action: { type: "NAV_TAB", tab: "alerts" } },
   { id: "tab-governance", kind: "模块导航", title: "6. 数据质量与血缘审计", sub: "五层血缘拓扑、77文件SHA256审计、RBAC隔离样本解敏", action: { type: "NAV_TAB", tab: "governance" } },
   { id: "view-inspector", kind: "架构与接口", title: "架构与接口中心 (System · RBAC · OpenAPI · GraphQL)", sub: "微服务探针、五类数据时效性、RBAC权限矩阵、OpenAPI / GraphQL 在线调试", action: { type: "VIEW_INSPECTOR" } },
@@ -69,7 +69,7 @@ export default function App() {
   const postToWorkspace = useCallback((payload) => {
     const win = iframeRef.current?.contentWindow;
     if (win) {
-      win.postMessage(payload, "*");
+      win.postMessage(payload, window.location.origin);
     } else {
       pendingPostRef.current = payload;
     }
@@ -145,7 +145,7 @@ export default function App() {
         (feats || []).forEach((f) => {
           items.push({
             id: `feat-${f.feature_code}`,
-            kind: "22维特征",
+            kind: "23维特征",
             title: `${f.feature_name} [${f.feature_code}]`,
             sub: `分组: ${f.feature_group} · 公式: ${f.formula_desc} · 重要性 ${(Number(f.importance_score || 0) * 100).toFixed(2)}%`,
             action: { type: "OPEN_FEATURE", feature_code: f.feature_code },
@@ -168,6 +168,7 @@ export default function App() {
   // Listen to messages from embedded standalone.html (single WebSocket source, login request, model/theme sync, Ctrl+K)
   useEffect(() => {
     const onMessage = (ev) => {
+      if (ev.origin !== window.location.origin || ev.source !== iframeRef.current?.contentWindow) return;
       const msg = ev.data;
       if (!msg || typeof msg !== "object") return;
       if (msg.type === "OPEN_LOGIN") {
@@ -363,7 +364,7 @@ export default function App() {
           ref={iframeRef}
           className="app-workspace-frame"
           title="Market Regime Full Research Workspace"
-          src={`/static/standalone.html?embed=1&v=20261221a&model=${encodeURIComponent(initialIframeModelRef.current)}`}
+          src={`/static/standalone.html?embed=1&v=20261225b&model=${encodeURIComponent(initialIframeModelRef.current)}`}
         />
       ) : (
         <GovernanceInspector model={model} token={token} permInfo={permInfo} theme={theme} />

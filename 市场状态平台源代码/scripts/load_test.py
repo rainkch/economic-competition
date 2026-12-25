@@ -114,7 +114,7 @@ def run_benchmark(base_url, users, rounds, interval_ms):
         for _, path, _ in ENDPOINTS
     }
     overall = summarize(rows)
-    passed = users > 100 and all(
+    passed = users > 100 and warmup == {"200": users} and all(
         stats["total"] > 0 and stats["ok"] == stats["total"] and stats["client_p95"] < TARGET_MS
         for stats in [overall, *endpoints.values()]
     )
@@ -167,7 +167,7 @@ def run_benchmark(base_url, users, rounds, interval_ms):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--url", default="http://127.0.0.1:8000")
+    parser.add_argument("--url", default="http://127.0.0.1:3100")
     parser.add_argument("--users", type=int, default=120)
     parser.add_argument("--rounds", type=int, default=66)
     parser.add_argument("--interval-ms", type=int, default=1000, help="0 sends the next request immediately")

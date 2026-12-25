@@ -4,7 +4,11 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from services.common.security import require_admin, require_auth
+from datetime import date
+from typing import Literal
+from pydantic import field_validator
 from pydantic import BaseModel, Field
 
 from flink_jobs.realtime_feature_job import StreamingWindowFeatureEngine
@@ -41,10 +45,15 @@ class TestNotifyRequest(BaseModel):
 
 
 class StreamTickRequest(BaseModel):
-    asset_code: str
-    trade_date: str
-    value: float
-    bar_freq: str = "1d"  # "1d" (daily bar) | "tick" (intraday tick)
+    asset_code: str = Field(pattern=r"^[A-Za-z0-9_./^=-]{1,64}$")
+    trade_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    value: float = Field(allow_inf_nan=False)
+    bar_freq: Literal["1d", "tick"] = "1d"
+
+    @field_validator("trade_date")
+    @classmethod
+    def valid_day(cls, value: str) -> str:
+        return date.fromisoformat(value).isoformat()
 
 
 @app.get("/health")
@@ -84,7 +93,7 @@ def list_rules(model: q.Mode = q.DEFAULT) -> List[Dict[str, Any]]:
         conn.close()
 
 
-@app.post("/rules")
+@app.post("/rules", dependencies=[Depends(require_admin)])
 def create_rule(req: RuleCreateRequest) -> Dict[str, Any]:
     if req.severity not in ("INFO", "WARNING", "CRITICAL"):
         raise HTTPException(status_code=400, detail="severity 必须为 INFO / WARNING / CRITICAL")
@@ -118,7 +127,7 @@ def create_rule(req: RuleCreateRequest) -> Dict[str, Any]:
     return {"status": "saved", "rule_code": code}
 
 
-@app.delete("/rules/{rule_code}")
+@app.delete("/rules/{rule_code}", dependencies=[Depends(require_admin)])
 def soft_delete_rule(rule_code: str) -> Dict[str, Any]:
     deleted = 0
     if is_docker_mode():
@@ -175,7 +184,7 @@ class EventAckRequest(BaseModel):
     ids: List[int] = Field(min_length=1, max_length=1000)
 
 
-@app.post("/events/ack")
+@app.post("/events/ack", dependencies=[Depends(require_auth)])
 def ack_events(req: EventAckRequest) -> Dict[str, Any]:
     """Acknowledge every event of a merged run in one call."""
     ids = sorted(set(req.ids))
@@ -192,7 +201,7 @@ def ack_events(req: EventAckRequest) -> Dict[str, Any]:
     return {"status": "acknowledged", "count": acked}
 
 
-@app.post("/events/{event_id}/ack")
+@app.post("/events/{event_id}/ack", dependencies=[Depends(require_auth)])
 def ack_event(event_id: int) -> Dict[str, Any]:
     acked = 0
     if is_docker_mode():
@@ -207,7 +216,7 @@ def ack_event(event_id: int) -> Dict[str, Any]:
     return {"status": "acknowledged", "id": event_id}
 
 
-@app.post("/evaluate")
+@app.post("/evaluate", dependencies=[Depends(require_admin)])
 def trigger_evaluation() -> Dict[str, Any]:
     res = evaluate_alert_rules(DB_PATH)
     if is_docker_mode():
@@ -238,18 +247,18 @@ def trigger_evaluation() -> Dict[str, Any]:
     return res
 
 
-@app.post("/stream/simulate")
+@app.post("/stream/simulate", dependencies=[Depends(require_admin)])
 def simulate_stream_tick(req: StreamTickRequest) -> Dict[str, Any]:
     """Simulate real-time Flink CEP feature & anomaly evaluation on an incoming market tick."""
     return _stream_engine.process_event(req.model_dump())
 
 
-@app.get("/recipients")
+@app.get("/recipients", dependencies=[Depends(require_admin)])
 def list_recipients() -> Dict[str, Any]:
     return notifier.list_recipients(DB_PATH)
 
 
-@app.post("/recipients")
+@app.post("/recipients", dependencies=[Depends(require_admin)])
 def create_recipient(req: RecipientCreateRequest) -> Dict[str, Any]:
     try:
         return notifier.upsert_recipient(
@@ -264,7 +273,7 @@ def create_recipient(req: RecipientCreateRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-@app.delete("/recipients/{recipient_id}")
+@app.delete("/recipients/{recipient_id}", dependencies=[Depends(require_admin)])
 def delete_recipient(recipient_id: int) -> Dict[str, Any]:
     try:
         return notifier.soft_delete_recipient(recipient_id, DB_PATH)
@@ -272,12 +281,12 @@ def delete_recipient(recipient_id: int) -> Dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc))
 
 
-@app.get("/dispatches")
+@app.get("/dispatches", dependencies=[Depends(require_admin)])
 def list_dispatches(limit: int = 30) -> List[Dict[str, Any]]:
     return notifier.list_dispatch_logs(limit=limit, db_path=DB_PATH)
 
 
-@app.post("/notify/test")
+@app.post("/notify/test", dependencies=[Depends(require_admin)])
 def send_test_notify(req: TestNotifyRequest) -> Dict[str, Any]:
     results = notifier.dispatch_alert_sync(
         alert_code="TEST_FEISHU_ALERT",

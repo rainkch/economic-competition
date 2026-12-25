@@ -6,7 +6,6 @@ import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.api.common.serialization.SimpleStringSchema;
 import org.apache.flink.api.common.state.ValueState;
 import org.apache.flink.api.common.state.ValueStateDescriptor;
-import org.apache.flink.api.java.tuple.Tuple2;
 import org.apache.flink.api.common.typeinfo.Types;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.connector.base.DeliveryGuarantee;
@@ -15,15 +14,17 @@ import org.apache.flink.connector.kafka.sink.KafkaSink;
 import org.apache.flink.connector.kafka.source.KafkaSource;
 import org.apache.flink.connector.kafka.source.enumerator.initializer.OffsetsInitializer;
 import org.apache.flink.kafka.shaded.org.apache.kafka.clients.consumer.OffsetResetStrategy;
-import org.apache.flink.shaded.jackson2.com.fasterxml.jackson.databind.JsonNode;
-import org.apache.flink.shaded.jackson2.com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.flink.shaded.jackson2.com.fasterxml.jackson.core.JsonFactory;
+import org.apache.flink.shaded.jackson2.com.fasterxml.jackson.core.JsonParser;
+import org.apache.flink.shaded.jackson2.com.fasterxml.jackson.core.JsonToken;
+import java.io.IOException;
 import org.apache.flink.streaming.api.environment.CheckpointConfig;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.streaming.api.functions.KeyedProcessFunction;
 import org.apache.flink.util.Collector;
 
 public class MarketJob {
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final JsonFactory JSON = new JsonFactory();
     private static final long DAY_MS = 86_400_000L;
     private static final long CLOSE_GRACE_MS = 60_000L;
 
@@ -36,12 +37,46 @@ public class MarketJob {
         public String lastAssetCode, lastTradeDate, lastSeries;
     }
 
-    static String key(Tuple2<String, JsonNode> pair) {
-        JsonNode tick = pair.f1;
-        return tick.path("series").asText("market") + ":" + tick.path("asset_code").asText();
+    // Flink's POJO serializer moves only primitive fields and strings through keyBy.
+    // Keep the original JSON for consumers, including fields the window does not use.
+    public static class Tick {
+        public String raw, series = "market", asset, date;
+        public double price = Double.NaN;
+        public long timestamp = Long.MIN_VALUE;
+        public boolean realtime;
+
+        public String key() { return series + ":" + asset; }
     }
 
-    static class Features extends KeyedProcessFunction<String, Tuple2<String, JsonNode>, String> {
+    private static void decode(String raw, Collector<Tick> out) {
+        Tick tick = new Tick();
+        try (JsonParser p = JSON.createParser(raw)) {
+            if (p.nextToken() != JsonToken.START_OBJECT) return;
+            while (p.nextToken() == JsonToken.FIELD_NAME) {
+                String field = p.getCurrentName();
+                JsonToken type = p.nextToken();
+                if (type == null) return;
+                switch (field) {
+                    case "asset_code": tick.asset = p.getValueAsString(); break;
+                    case "series": tick.series = p.getValueAsString("market"); break;
+                    case "trade_date": tick.date = p.getValueAsString(); break;
+                    case "value": tick.price = type.isNumeric() ? p.getDoubleValue() : Double.NaN; break;
+                    case "event_ms": tick.timestamp = p.getValueAsLong(Long.MIN_VALUE); break;
+                    case "realtime": tick.realtime = p.getValueAsBoolean(false); break;
+                    default: break;
+                }
+                p.skipChildren();
+            }
+            if (p.currentToken() != JsonToken.END_OBJECT || p.nextToken() != null) return;
+        } catch (IOException invalid) {
+            return; // A malformed Kafka message must not restart the job.
+        }
+        if (tick.asset == null || tick.date == null || !Double.isFinite(tick.price)) return;
+        tick.raw = raw;
+        out.collect(tick);
+    }
+
+    static class Features extends KeyedProcessFunction<String, Tick, String> {
         private static final long serialVersionUID = 1L;
         private transient ValueState<Window> state;
 
@@ -64,24 +99,22 @@ public class MarketJob {
             out.collect(buildResultJson(w, synth, a, d, now, "day_closed", null));
         }
 
-        @Override public void processElement(Tuple2<String, JsonNode> pair, Context ctx, Collector<String> out) throws Exception {
+        @Override public void processElement(Tick tick, Context ctx, Collector<String> out) throws Exception {
             long started = System.nanoTime();
-            String rawTick = pair.f0;
-            JsonNode tick = pair.f1;
-            if (!tick.hasNonNull("asset_code") || !tick.path("value").isNumber()) return;
-            final String dateStr = tick.path("trade_date").asText();
+            String rawTick = tick.raw;
+            String dateStr = tick.date;
+            Window w = state.value();
+            if (w == null) w = new Window();
             final int day;
             try {
-                day = Math.toIntExact(LocalDate.parse(dateStr).toEpochDay());
+                // A matching date has already been validated for this series.
+                day = dateStr.equals(w.lastTradeDate) ? w.day : Math.toIntExact(LocalDate.parse(dateStr).toEpochDay());
             } catch (RuntimeException invalidDate) {
                 return;
             }
-            final double price = tick.path("value").asDouble();
-            if (!Double.isFinite(price)) return;
+            final double price = tick.price;
             long now = ctx.timerService().currentProcessingTime();
-            long ts = tick.path("event_ms").asLong(now);
-            Window w = state.value();
-            if (w == null) w = new Window();
+            long ts = tick.timestamp == Long.MIN_VALUE ? now : tick.timestamp;
             if (day < w.day || (day == w.day && w.finalized)) {
                 out.collect("{\"kind\":\"late_tick\",\"tick\":" + rawTick + "}");
                 return;
@@ -96,7 +129,7 @@ public class MarketJob {
                 w.day = day;
                 w.finalized = false;
                 w.count = 0;
-                w.timer = tick.path("realtime").asBoolean() ? (day + 1L) * DAY_MS + CLOSE_GRACE_MS : 0;
+                w.timer = tick.realtime ? (day + 1L) * DAY_MS + CLOSE_GRACE_MS : 0;
                 if (w.timer > 0) ctx.timerService().registerProcessingTimeTimer(w.timer);
             }
             if (w.count == 0) {
@@ -114,12 +147,11 @@ public class MarketJob {
             w.high = Math.max(w.high, price);
             w.low = Math.min(w.low, price);
             w.count++;
-            String assetCode = tick.path("asset_code").asText();
+            String assetCode = tick.asset;
             w.lastAssetCode = assetCode;
             w.lastTradeDate = dateStr;
-            w.lastSeries = tick.path("series").asText("market");
-            double computeMs = (System.nanoTime() - started) / 1_000_000.0;
-            String outJson = buildResultJson(w, rawTick, assetCode, dateStr, now, "tick", computeMs);
+            w.lastSeries = tick.series;
+            String outJson = buildResultJson(w, rawTick, assetCode, dateStr, now, "tick", started);
             state.update(w);
             out.collect(outJson);
         }
@@ -132,7 +164,7 @@ public class MarketJob {
             }
         }
 
-        private static String buildResultJson(Window w, String rawTick, String assetCode, String dateStr, long now, String kind, Double computeMs) {
+        private static String buildResultJson(Window w, String rawTick, String assetCode, String dateStr, long now, String kind, Long started) {
             Double ret = null, mom = null, vol = null, z = null;
             int n = w.closes.size();
             double last = n > 0 ? w.closes.get(n - 1) : 0;
@@ -164,7 +196,7 @@ public class MarketJob {
                     + "\",\"trade_date\":\"" + dateStr + "\",\"severity\":\"" + sev
                     + "\",\"ann_vol20\":" + fmt(vol, 1e4) + ",\"ret_zscore\":" + fmt(z, 1e4) + "}";
             }
-            StringBuilder sb = new StringBuilder(320);
+            StringBuilder sb = new StringBuilder(rawTick.length() + 384);
             sb.append("{\"kind\":\"").append(kind)
               .append("\",\"tick\":").append(rawTick)
               .append(",\"open\":").append(w.open)
@@ -177,7 +209,8 @@ public class MarketJob {
               .append(",\"momentum20\":").append(fmt(mom, 1e6))
               .append(",\"ann_vol20\":").append(fmt(vol, 1e6))
               .append(",\"ret_zscore\":").append(fmt(z, 1e4));
-            if (computeMs != null) {
+            if (started != null) {
+                double computeMs = (System.nanoTime() - started) / 1_000_000.0;
                 sb.append(",\"feature_compute_ms\":").append(Math.rint(computeMs * 1000.0) / 1000.0);
             }
             sb.append('}');
@@ -205,6 +238,7 @@ public class MarketJob {
             .setValueOnlyDeserializer(new SimpleStringSchema()).build();
         KafkaSink<String> sink = KafkaSink.<String>builder().setBootstrapServers(brokers)
             .setDeliveryGuarantee(DeliveryGuarantee.AT_LEAST_ONCE)
+            .setProperty("compression.type", "lz4")
             .setProperty("linger.ms", "3")
             .setProperty("batch.size", "524288")
             .setProperty("buffer.memory", "134217728")
@@ -212,15 +246,8 @@ public class MarketJob {
             .setRecordSerializer(KafkaRecordSerializationSchema.builder().setTopic("market.features.dwd")
                 .setValueSerializationSchema(new SimpleStringSchema()).build()).build();
         env.fromSource(source, WatermarkStrategy.noWatermarks(), "market-kafka").uid("market-kafka")
-            .flatMap((String raw, Collector<Tuple2<String, JsonNode>> out) -> {
-                try {
-                    JsonNode tick = JSON.readTree(raw);
-                    if (tick != null && tick.isObject()) out.collect(Tuple2.of(raw, tick));
-                } catch (org.apache.flink.shaded.jackson2.com.fasterxml.jackson.core.JsonProcessingException invalid) {
-                    // A malformed message must not restart the streaming job.
-                }
-            }).returns(Types.TUPLE(Types.STRING, Types.GENERIC(JsonNode.class))).uid("decode-json")
-            .keyBy(MarketJob::key).process(new Features()).name("Trading day OHLC and rolling features").uid("daily-features")
+            .flatMap(MarketJob::decode).returns(Types.POJO(Tick.class)).uid("decode-json")
+            .keyBy(Tick::key).process(new Features()).name("Trading day OHLC and rolling features").uid("daily-features")
             .sinkTo(sink).name("Features to Kafka").uid("features-kafka");
         env.execute("FlinkDailyMarketFeatures");
     }

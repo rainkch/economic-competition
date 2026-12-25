@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 from datetime import date
+from threading import Lock
+from time import monotonic
 import json
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
+from services.common.security import resolve_data_role
 from pydantic import BaseModel
 
 from pipeline.cleaner_core import clean_series
@@ -31,8 +34,28 @@ def health() -> Dict[str, Any]:
     return {"status": "ok", "service": "data-service", "docker_distributed": is_docker_mode()}
 
 
+_overview_lock = Lock()
+_overview_snapshot = None
+
+
 @app.get("/overview")
 def dataset_overview() -> Dict[str, Any]:
+    """Collapse simultaneous requests from multiple read workers at L1 expiry."""
+    global _overview_snapshot
+    if not is_docker_mode():
+        return _compute_overview()
+    with _overview_lock:
+        if _overview_snapshot is not None:
+            expires, value = _overview_snapshot
+            if expires > monotonic():
+                return value
+        value = _compute_overview()
+        if "storage_engine" in value:
+            _overview_snapshot = (monotonic() + 5, value)
+        return value
+
+
+def _compute_overview() -> Dict[str, Any]:
     # Prefer distributed MySQL + ClickHouse counts in docker mode, seamlessly backed by local FTS5 corpus counts
     ch_counts = None
     my_assets = None
@@ -400,7 +423,7 @@ def search_sentiment_corpus(
 ) -> Dict[str, Any]:
     """Full-corpus paginated search across ALL 900k news, 41k tech X tweets, and 7.2k WeChat articles.
 
-    Applies Gen-3 clause-level syntactic scoring live to the returned page (<=25 docs, <2ms) so users
+    Applies Gen-3 clause-level syntactic scoring live to the returned page so users
     see true syntactic polarity and signal tags instead of stale ingestion-time zeros.
     """
     from pipeline.sentiment_nlp import annotate_sentiment_doc
@@ -741,11 +764,11 @@ def get_data_quality() -> Dict[str, Any]:
             )
         # Compute per-category Timeliness (latest ingested business date vs dataset official cutoff)
         latest_dates = {
-            "price": (conn.execute("SELECT MAX(trade_date) FROM dwd_asset_price").fetchone()[0] or "2026-04-30", "2026-04-30"),
-            "derived": (conn.execute("SELECT MAX(trade_date) FROM dwd_derived_indicator").fetchone()[0] or "2026-10-09", "2026-10-09"),
-            "calendar": (conn.execute("SELECT MAX(occur_date) FROM dwd_macro_calendar").fetchone()[0] or "2026-04-30", "2026-04-30"),
-            "news": (conn.execute("SELECT MAX(trade_date) FROM dws_sentiment_daily WHERE source_type IN ('news','tech_x','wechat')").fetchone()[0] or "2026-10-13", "2026-10-13"),
-            "report": (conn.execute("SELECT MAX(report_date) FROM dwd_research_reports").fetchone()[0] or "2026-10-06", "2026-10-06"),
+            "price": (conn.execute("SELECT MAX(trade_date) FROM dwd_asset_price").fetchone()[0], "2026-04-30"),
+            "derived": (conn.execute("SELECT MAX(trade_date) FROM dwd_derived_indicator").fetchone()[0], "2026-10-09"),
+            "calendar": (conn.execute("SELECT MAX(occur_date) FROM dwd_macro_calendar").fetchone()[0], "2026-04-30"),
+            "news": (conn.execute("SELECT MAX(trade_date) FROM dws_sentiment_daily WHERE source_type IN ('news','tech_x','wechat')").fetchone()[0], "2026-10-13"),
+            "report": (conn.execute("SELECT MAX(report_date) FROM dwd_research_reports").fetchone()[0], "2026-10-06"),
         }
     finally:
         conn.close()
@@ -769,17 +792,17 @@ def get_data_quality() -> Dict[str, Any]:
             d_tgt = date.fromisoformat(target_dt)
             lag_days = max(0, (d_tgt - d_max).days)
         except ValueError:
-            lag_days = 0
-        ok = lag_days <= 5
+            lag_days = None
+        ok = lag_days is not None and lag_days <= 5
         if ok:
             on_time_cnt += 1
         timeliness_by_category.append(
             {
                 "dataset_category": cat,
-                "latest_date": str(max_dt)[:10],
+                "latest_date": str(max_dt)[:10] if max_dt else None,
                 "target_cutoff_date": target_dt,
                 "lag_days": lag_days,
-                "timeliness_status": "ON_TIME" if ok else "DELAYED",
+                "timeliness_status": "ON_TIME" if ok else ("MISSING" if lag_days is None else "DELAYED"),
             }
         )
 
@@ -814,7 +837,7 @@ def get_data_quality() -> Dict[str, Any]:
 def get_quarantine_samples(
     source_file: Optional[str] = None,
     limit: int = Query(default=100, ge=1, le=500),
-    role: str = Query(default="viewer"),
+    role: str = Depends(resolve_data_role),
 ) -> List[Dict[str, Any]]:
     conn = get_connection(DB_PATH)
     try:

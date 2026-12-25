@@ -19,5 +19,5 @@ FROM base
 COPY --from=package /job.jar /opt/flink/usrlib/job.jar
 COPY flink/submit.sh /opt/flink/submit.sh
 USER root
-RUN mkdir /opt/flink/checkpoints && chown flink:flink /opt/flink/checkpoints
+RUN sed -i 's/\r$//' /opt/flink/submit.sh && sh -n /opt/flink/submit.sh && mkdir /opt/flink/checkpoints && chown flink:flink /opt/flink/checkpoints
 USER flink

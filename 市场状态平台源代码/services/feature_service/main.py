@@ -93,7 +93,7 @@ def list_feature_versions() -> Dict[str, Any]:
             {
                 "version": "v1.2",
                 "released_at": "2026-12-05",
-                "feature_count": 22,
+                "feature_count": len(feats),
                 "status": "ACTIVE",
                 "changelog": "升级发布日对齐（Point-in-Time）中美增长 × 通胀 14 项合成原语及 VIX/QVIX 期权隐含风险层。",
             },
@@ -256,7 +256,7 @@ _SNAPSHOT_ASSETS = (
 
 
 def _compute_historical_features_at(conn: sqlite3.Connection, as_of: str, feat_meta: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Fast 2ms windowed fallback for pre-2022 dates not stored in the 1,500-day dws_daily_features rolling table."""
+    """Windowed fallback for pre-2022 dates not stored in the 1,500-day dws_daily_features rolling table."""
     dt = datetime.strptime(as_of, "%Y-%m-%d")
     start_w = (dt - timedelta(days=220)).strftime("%Y-%m-%d")
     df = pd.read_sql_query(
@@ -580,7 +580,7 @@ def _ensure_backtest_panel() -> Dict[str, Any]:
     )
     g_prev = pd.Series(g_df["regime_id"].to_numpy(), index=idx).shift(1).fillna(1).astype(int).to_numpy()
     q_ser = pd.Series(q_df["regime_id"].to_numpy(), index=pd.DatetimeIndex(q_df["dt"])).reindex(idx).ffill().fillna(0).astype(int)
-    q_prev = q_ser.shift(1).fillna(int(q_ser.iloc[0])).astype(int).to_numpy()
+    q_prev = q_ser.shift(1).fillna(0).astype(int).to_numpy()
     ret_mat = ret_df[_BT_ASSETS].to_numpy(dtype=float)
     bench_ret = (0.30 * ret_df["沪深300"] + 0.30 * ret_df["标普500"] + 0.20 * ret_df["中债10Y"] + 0.20 * ret_df["美债10Y"]).to_numpy(dtype=float)
 
@@ -610,7 +610,7 @@ class CustomBacktestRequest(BaseModel):
 
 @app.post("/regimes/backtest-custom")
 def run_custom_backtest(req: CustomBacktestRequest) -> Dict[str, Any]:
-    """Run causal t-1 regime allocation backtest in <2ms with custom weights & transaction cost."""
+    """Run causal t-1 regime allocation backtest with custom weights & transaction cost."""
     memo = _ensure_backtest_panel()
     base_w = _default_weights(req.model)
     if req.preset and req.preset in _BT_PRESETS:
@@ -641,7 +641,10 @@ def run_custom_backtest(req: CustomBacktestRequest) -> Dict[str, Any]:
     oos_mask = memo["oos_mask"]
 
     daily_w = w_mat[prev_reg]  # shape (N, 5)
-    init_w = w_mat[1 if req.model == "gmm" else int(prev_reg[0])]
+    if req.model == "2x2":
+        # No signal is observable before the first project day.
+        daily_w[0] = [0.30, 0.30, 0.0, 0.20, 0.20]
+    init_w = daily_w[0]
     prev_daily_w = np.vstack([init_w[None, :], daily_w[:-1]])
     turnovers = 0.5 * np.abs(daily_w - prev_daily_w).sum(axis=1)
     tc_rate = float(req.tc_bps) * 1e-4

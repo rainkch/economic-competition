@@ -17,11 +17,8 @@ import org.apache.flink.kafka.shaded.org.apache.kafka.common.serialization.ByteA
 /**
  * Real Kafka -> Flink 1.19 (4 slots) -> Kafka end-to-end cluster throughput benchmark.
  *
- * Supports two modes:
- * 1) End-to-end live blast (`--mode e2e`, default): producer blasts N records into `market.price.dwd`
- *    while consumer drains `market.features.dwd` simultaneously.
- * 2) Pure Flink drain (`--mode preload`): preloads N records into `market.price.dwd` and measures exact
- *    time from first Flink output record to N-th Flink output record on `market.features.dwd`.
+ * Timed from first producer start to receipt of the full tagged output.
+ * Drain speed is diagnostic only and cannot satisfy the end-to-end gate.
  */
 public class FlinkClusterBench {
     public static void main(String[] args) throws Exception {
@@ -133,7 +130,7 @@ public class FlinkClusterBench {
                 + ",\"flink_stream_elapsed_ms\":" + Math.round(drainSec * 1000.0)
                 + ",\"e2e_eps\":" + e2eEps
                 + ",\"flink_Drain_eps\":" + flinkStreamEps
-                + ",\"meets_100k_eps\":" + (Math.max(e2eEps, flinkStreamEps) >= 100_000) + "}");
+                + ",\"meets_100k_eps\":" + (matched == total && e2eEps > 100_000) + "}");
         }
     }
 

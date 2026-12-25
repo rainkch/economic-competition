@@ -129,3 +129,107 @@ def test_time_machine_snapshot_and_custom_backtest_sandbox():
     assert r_bt_high_tc.status_code == 200 and r_bt_zero_tc.status_code == 200
     assert r_bt_zero_tc.json()["strategy_metrics"]["ann_return_pct"] >= r_bt_high_tc.json()["strategy_metrics"]["ann_return_pct"]
 
+
+
+def test_internal_service_permissions_and_local_stream():
+    from services.alert_service.main import app as alerts
+    from services.data_service.main import app as data
+
+    internal = TestClient(alerts)
+    analyst = {"Authorization": f"Bearer {create_access_token('tester', 'analyst')}"}
+    for target, path in [(client, "/api/v1/alerts/stream/simulate"), (internal, "/evaluate"),
+                         (internal, "/stream/simulate"), (client, "/api/v1/stream/benchmark")]:
+        assert target.post(path, json={}).status_code == 401
+        assert target.post(path, headers=analyst, json={}).status_code == 403
+    assert internal.get("/recipients").status_code == 401
+    assert internal.get("/dispatches", headers=analyst).status_code == 403
+    rows = TestClient(data).get("/quality/quarantine?role=admin").json()
+    assert all(row["masked_by_rbac"] for row in rows)
+
+
+def test_registry_covers_gmm_inputs():
+    from pipeline.feature_regime import CORE_COLS, FEATURE_REGISTRY
+    assert set(CORE_COLS) <= {r[0] for r in FEATURE_REGISTRY}
+
+
+def test_diagnostic_representations_match():
+    path = "/api/v1/features/diagnostics"
+    plain = reader.get(path, headers={"Accept-Encoding": "gzip;q=0, identity"})
+    packed = reader.get(path, headers={"Accept-Encoding": "gzip"})
+    assert plain.status_code == packed.status_code == 200
+    assert "content-encoding" not in plain.headers
+    assert packed.headers["content-encoding"] == "gzip"
+    assert "accept-encoding" in {v.strip().lower() for v in packed.headers["vary"].split(",")}
+    assert packed.content == plain.content
+
+
+def test_cockpit_keeps_the_selected_full_nav_and_validates_cache_tags():
+    path = "/api/v1/features/diagnostics"
+    full = reader.get(path)
+    data = full.json()
+    for model in ("2x2", "gmm"):
+        url = f"{path}?view=cockpit&model={model}"
+        response = reader.get(url)
+        assert response.status_code == 200
+        doc = response.json()
+        assert len(response.content) < len(full.content) // 2
+        assert doc["quadrant"]["latest"] == data["quadrant"]["latest"]
+        select = lambda d: d["quadrant"]["curves"] if model == "2x2" else d["backtest"]
+        for key in ("dates", "strategy_nav", "benchmark_nav"):
+            assert select(doc)[key] == select(data)[key]
+        headers = {"If-None-Match": response.headers["etag"], "Accept-Encoding": "identity"}
+        hit = reader.get(url, headers=headers)
+        assert hit.status_code == 304 and not hit.content
+        assert reader.get(path, headers=headers).status_code == 200
+    assert reader.get(path + "?view=bad").status_code == 422
+
+
+def test_concurrent_overview_misses_share_one_fetch(monkeypatch):
+    import asyncio
+    from fastapi.responses import Response
+    from services.api_gateway import main as gateway
+    from services.common.security import LocalTTLCache
+
+    async def run():
+        calls = []
+        async def load(*args):
+            calls.append(True)
+            await asyncio.sleep(0.01)
+            gateway.json_cache.set("data:overview", b"{}")
+            return Response(b"{}")
+        monkeypatch.setattr(gateway, "_load_get", load)
+        monkeypatch.setattr(gateway, "_snapshot_locks", {})
+        monkeypatch.setattr(gateway, "json_cache", LocalTTLCache(use_redis=False))
+        responses = await asyncio.gather(*(gateway.gw_data_overview() for _ in range(24)))
+        assert all(r.body == b"{}" for r in responses)
+        assert len(calls) == 1
+
+    asyncio.run(run())
+
+
+def test_shared_read_quota_is_atomic_and_releases_expired_slots(tmp_path, monkeypatch):
+    import sys
+    import pytest
+    from concurrent.futures import ThreadPoolExecutor
+    from services.api_gateway import main as gateway
+    if sys.platform != "linux":
+        pytest.skip("shared tmpfs window is only used by Linux read containers")
+    monkeypatch.setattr(gateway.time, "monotonic_ns", lambda: 1)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert sum(pool.map(lambda _: gateway._shared_allow("peer", 10, tmp_path), range(40))) == 10
+    assert gateway._shared_allow("other", 10, tmp_path)
+    monkeypatch.setattr(gateway.time, "monotonic_ns", lambda: 60_000_000_001)
+    assert gateway._shared_allow("peer", 10, tmp_path)
+
+
+def test_read_quota_falls_back_to_process_limit(monkeypatch):
+    from services.api_gateway import main as gateway
+    def unavailable(*args):
+        raise OSError()
+    monkeypatch.setattr(gateway, "_SHARED_READ", True)
+    monkeypatch.setattr(gateway, "_shared_allow", unavailable)
+    monkeypatch.setattr(gateway, "limiter", gateway.SlidingWindowRateLimiter(1))
+    monkeypatch.setattr(gateway, "_metrics", gateway._metrics.copy())
+    assert gateway._admit("peer") == (True, 1)
+    assert gateway._admit("peer") == (False, 1)
+    assert gateway._metrics["quota_fallback_total"] == 2

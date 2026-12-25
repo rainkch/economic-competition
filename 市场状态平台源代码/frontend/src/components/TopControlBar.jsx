@@ -13,7 +13,7 @@ const MODEL_OPTIONS = [
     label: "跨资产因果 GMM",
     tag: "快风控",
     dot: "#0071e3",
-    desc: "22维多资产统计聚类 · 尾部波动灵敏避险",
+    desc: "16维多资产统计聚类 · 尾部波动灵敏避险",
   },
 ];
 
@@ -372,7 +372,7 @@ export default function TopControlBar({
         <button
           type="button"
           onClick={onOpenCmdK}
-          title="全局搜索资产、22维特征、衍生表与历史危机锚点 (Ctrl+K)"
+          title="全局搜索资产、23维特征、衍生表与历史危机锚点 (Ctrl+K)"
           style={pillCtrlStyle}
         >
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style={{ opacity: 0.72, flexShrink: 0 }}>

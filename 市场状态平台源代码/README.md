@@ -1,44 +1,22 @@
-# 分布式金融市场状态智能监控与资产配置决策平台
-**Market Regime Intelligence & Asset Allocation Platform · 2026 第一届上海科技大学金融科技竞赛（国元证券杯）参赛作品**
+# 分布式金融市场状态监控与资产配置平台
 
-本平台面向券商**资产配置委员会（领导宏观汇报视角）**与**量化/宏观投研团队（深度归因与沙盒验证视角）**双层受众，构建了从**五类多源异构原始数据清洗治理 → 分布式多模数仓（MySQL 8.0 + ClickHouse 24.8 + MinIO + Redis 7.4 + FTS5） → 五类数据分模态专属子模型 & 六维结构化文本因子 + 双模型（2×2 增长×通胀 + 因果平滑 GMM）状态识别 → 大类资产配置参考单与扣费回测沙盒 → Kafka 3.8 + Flink 1.19 实时流计算与飞书机器人告警闭环 → 6-Worker 读写分离高并发网关（REST + GraphQL + WebSocket）与响应式双主题工作台**的端到端生产级系统。
+面向宏观研究和风险管理。六个页面覆盖配置总览、行情和文本检索、状态推演与回测、特征分析、实时预警、质量与血缘。完整架构、数据流、ER 图和选型见 [产品与技术方案](docs/PRODUCT_FULL_REPORT.pdf)。[性能报告](docs/PERFORMANCE_LOAD_TEST_REPORT.md) 记录不同负载的差异，分项数据见 [本次验收快照](docs/verification.json)。
 
----
+## 一、环境与复现范围
 
-## 一、核心业务价值与端到端六层交付闭环
+使用 Linux 容器、Docker Engine 和支持 `up --wait` 的 Compose v2。Windows 使用 Docker Desktop。实测 Docker 可用 12 个逻辑核和约 15.4 GiB 内存，这是一组验收配置。准备足够空间容纳镜像、数据库和检查点，并确保 3100、8100、8181、9101 端口可用。首次构建需镜像及软件包下载环境或对应缓存。已有镜像时，本地核心演示可使用赛题文件。外部行情和飞书需要单独的网络或配置。
 
-1. **自然分层的金融投决动线（宏观直观总览 + 投研全链路深钻）**：
-   - **首屏三步投决动线（`1. 宏观与配置总览`）**：顶部 44px 金融行情指标带一眼呈现核心状态、VIX 风险分位、超额夏普与数据完整率；下方按 **`01 宏观定位与大类资产配置`（45/55 一体双栏：2×2 轨迹罗盘 + 五大类资产标准配置表）→ `02 驱动归因与跨市场风险` → `03 策略业绩与历史拐点复盘`** 自上而下引导阅读，并支持一键导出 UTF-8 BOM 调仓配置单 CSV 或打印四章节《投研晨报》。
-   - **投研全链路深钻（模块 2–6）**：完整覆盖五类 173.3 万条数据检索与归一化比价、跨五源「历史截面还原（2005–2026）」、黑天鹅压力推演、自定义费率（0–50 bps）组合回测沙盒、跨资产因子与相关性监控（底部折叠模型校验与五模态消融报告）、A 股实时盘口与 Flink CEP 飞书预警，以及 RAW→API 数据质量血缘审计。
-2. **可用于真实大类资产配置参考（战略 × 战术 × 多模态风险保护）**：
-   - **宏观定战略底仓（`2×2 增长×通胀`）**：由发布日对齐（Point-in-Time）的中美工业产出、制造业 PMI、CPI/PPI 加速度、期限利差、铜金比与宏观预期差等 14 项原语因果标准化合成，采用 `±0.5σ` 轴级滞回防抖，大幅降低无效换手。
-   - **跨资产与多模态定战术风控（`GMM 风险画像` + `VIX/QVIX 期权层` + `五类分模态尾部风险概率`）**：严格按 `t-1` 收盘可观测信号定 `t` 日仓位（沪深300 / 标普500 / COMEX黄金 / 中债10Y / 美债10Y），经单边 `5/10/20 bps` 换手成本与样本外（2022–2026）超额夏普检验。
-3. **五类官方竞赛数据 100% 行级与全文落库治理（共 173.35 万条记录，完整率 99.9999%）**：
-   - **① 目标资产价格**：`目标资产价格变量/` 39 个全球资产 CSV + `代码对照.csv`（314,318 行，ClickHouse 月度分区）。
-   - **② 衍生与微观指标**：`指标集1_数据.xlsx` 全部 31 个 Sheet（`X01`–`X31`）+ `商品期货日成交额.xlsx`（283,090 行）。
-   - **③ 全球宏观日历**：`日历数据.xlsx` 185,753 条全球宏观发布记录与预期差（`Fact - Forecast`）。
-   - **④ 多源新闻与社交舆情**：`新闻.zip` 全量 900,703 条去 HTML 正文 + `科技.csv` 41,413 条海外 X 推文 + `公众号.xlsx` 7,218 篇卖方首席宏观评论（共 94.9 万条 FTS5 毫秒级全文检索）。
-   - **⑤ 机构研报全文**：`全球资金信息摘要.zip` 全部 1,000 篇 Markdown 研报落盘 MinIO S3 对象存储并支持结构化资金流解析与安全富排版阅读。
+Docker 部署无需宿主机 Python。可选单机开发环境为 Python 3.12。压测计划使用 JMeter 5.6.3。重印 PDF 需要 Python 以及 Chrome 或 Edge，支持 `CHROME_BIN`。
 
----
+## 二、如何读数据
 
-## 二、五类数据价值验证、六维文本结构化与分模态消融实证
+各类输入、有效数、隔离原因及截止日见 [质量监控报告](docs/DATA_QUALITY_REPORT.md)。77 项为审计记录，包含工作表和压缩包。
 
-针对五类数据典型的**阶梯式起始时间非对称（Ragged-Start Panel：价格 1970+、衍生 2000+、日历 2012+、首席宏观公众号 2015+、90 万新闻正文 2023.08+、研报与海外推文 2024.05+）**，平台通过 `python -m pipeline.multimodal_ablation` 在严格 20 交易日因果 Embargo 隔离带下完成了完整样本外（2022–2026）实证：
+正式价格样本为 2005-01-03 至 2026-04-30 的 6,552 个项目日期，2022 年起样本外。默认 2×2 将增长和通胀按各自 ±0.5 滞回分为复苏、过热、滞胀和衰退。GMM 采用 16 个跨资产输入，保留独立权重、风险标签和规则。注册表共 23 项。VIX、QVIX 和加密市场情绪为辅助观察，延伸数据有单独日期。
 
-1. **为什么按数据类型分别训练子模型再融合（Late-Fusion）？**
-   - 五类数据起始时间不同，分别按有效时段训练，可以避免早年缺失数据填零。五个子模型预测的两两相关系数绝对值最高 `0.353`（舆情×研报），其余均不超过 `0.264`。
-   - 样本外（2022–2026）AUC：五类数据直接拼宽表为 **`0.6040`（LR）/ `0.6078`（GBDT）**，单价格基线 `0.5936`，五类融合 **`0.6174`**，融合模型最高，但领先拼宽表约 `1 pp`。
-   - 战术叠加扣 `10 bps` 费率后，收益波动比由单价格基线的 `0.612` 升至 `0.643`；2024–2026 五类数据重叠期 Top-25% 尾部风险预警 Lift 为 **`1.94×`**。
-2. **文本因子消融对比**（融合模型样本外 AUC）：
-   - 在价格、衍生与日历（`0.5914`）基础上，加入旧版 1D 标题词频为 `0.5907`（无增益），词袋正则为 `0.6029`，句法与叙事因子为 **`0.6204`**。
-   - 再加入研报与海外推文后为 `0.6174`，全样本外没有进一步提升。4.14 万条海外推文中约 `76%` 与金融科技无关，已过滤。
+空卷重建得到期末过热 50.8%、GMM Risk-On 90.7%。原始 1,733,536 条中隔离 1 条，余下包括 40 条代码参考和 1,733,495 条业务记录。五类融合压力识别的样本外 AUC 为 0.6182，宽表 LR 为 0.6063，结构化文本组为 0.6213。各模型与基准、样本内外、收益波动比与超额夏普请分开阅读。
 
-> 以上数字来自 `ads_model_diagnostics` 的 `multimodal_ablation` 记录。重跑后可能有千分位差异，以平台接口 `/api/v1/features/multimodal-ablation` 为准。
-
----
-
-## 三、零配置一键启动指南（端到端开箱即用）
+## 三、启动
 
 ### 方式 A：Docker Compose 16 服务分布式全栈（推荐评审验收）
 
@@ -56,13 +34,18 @@ data/raw/
 └── 全球资金信息摘要.zip
 ```
 
-首次启动会构建镜像并完成入库与建模，耗时取决于网络与机器性能（入库与建模在 2 核环境实测约 7 分钟）；之后启动会复用已初始化的数据。前端依赖默认从 npmmirror 下载，可用构建参数 `NPM_REGISTRY` 更换。
+原始文件按赛题提供的目录放置。复现本次报告时使用新项目卷，且 `data/warehouse/` 内不放本地数据库。初始化按已有卷、本地快照、原始文件的顺序取数据。更新镜像不会自动覆盖已有数仓。请保留已有数据卷，避免在原有环境用删除卷的方式重测。
 
-无需手动编写 `.env`（全仓零硬编码默认密码，`init-secrets` 容器首次启动自动生成高熵随机密钥与 `MySQL/ClickHouse/Redis/MinIO/JWT` 凭据）。Windows 可直接双击 [`start.cmd`](start.cmd)，或执行：
+在本目录执行以下命令。首次部署会构建镜像、生成密钥、清洗数据、训练模型并启动服务，需等数分钟。本轮仅五类导入就用了约 303 秒。
 
 ```powershell
-docker compose up -d --build
+docker compose up -d --build --wait
+docker compose ps -a
 ```
+
+Windows 可双击 [start.cmd](start.cmd)。已有旧镜像且源代码更新时用 `.\start.cmd --build`。有宿主机 Python 且首次使用启动脚本时会生成本地 `.env`。直接 Compose 启动或无 Python 时，凭据由 init-secrets 持久化到密钥卷。账号为 admin 和 analyst，默认访客可只读使用。不要提交 `.env`、本地数据库、研报镜像和原始文件。
+
+正常结果是 init-data、init-secrets 均 Exited (0)，14 个常驻容器 healthy。若失败，先运行 `docker compose logs --tail 80 init-data flink-submit web-frontend`，核对数据路径、磁盘空间、端口和容器健康。
 
 启动完成后直接访问：
 - **双视角 Web 投研与汇报终端**：http://127.0.0.1:3100
@@ -71,8 +54,6 @@ docker compose up -d --build
 - **Apache Flink 1.19 Web UI**：http://127.0.0.1:8181
 - **MinIO 对象存储控制台**：http://127.0.0.1:9101
 
-> 如需执行管理员写操作（新增 CEP 预警规则、配置飞书机器人 Webhook、触发流吞吐压测），请用 `start.cmd` 启动（需本机有 Python），或先运行 `python scripts/gen_env.py` 再启动：管理员与分析师密码会写入项目根目录的 `.env`。直接执行 `docker compose up` 时，随机密码只保存在容器密钥卷中，不会生成 `.env`。
-
 ### 方式 B：本地轻量单机模式（无需 Docker）
 
 若在空库环境首次运行，将官方五类原始数据放入 `./data/raw/`（若已有预构建 `data/warehouse/fintech_platform.db` 与 `data/minio/` 可直接跳至最后一行启动）：
@@ -80,7 +61,7 @@ docker compose up -d --build
 ```powershell
 python -m pip install -r services/requirements.txt
 python -m pipeline.ingest_all            # 1. 五类 173.3 万条数据清洗治理、FTS5 建索引与研报落盘
-python -m pipeline.feature_regime        # 2. 22 维因果特征工程、GMM 画像与历史危机检验
+python -m pipeline.feature_regime        # 2. 23 项因果特征工程、GMM 画像与历史危机检验
 python -m pipeline.quadrant_state        # 3. 2×2 增长×通胀宏观象限与滞回配置回测
 python -m pipeline.multimodal_ablation   # 4. 五类数据分模态子模型与六维结构化文本消融实验
 $env:STORAGE_MODE = "local"
@@ -89,30 +70,35 @@ uvicorn services.api_gateway.main:app --host 127.0.0.1 --port 8765
 
 ---
 
-## 四、端到端全链路验收、并发压测与自动化测试
+## 四、验收和压测
+
+下列命令在项目根目录执行。第一条命令使用 SQLite 在线备份创建独立临时副本，检查交付项、行数、Python 测试与语句覆盖率。退出后销毁测试副本。第二条通过容器内密钥完成管理员登录，会写入一条独立的模拟行情，建议用于测试环境。
 
 ```powershell
-# 1. 端到端 6 阶段活体全链路验收（容器探活 → 5类数据 → 双模型与文本消融 → 配置参考与沙盒 → 实时流预警 → 并发 P95 < 50ms）
-python scripts/verify_e2e.py --url http://127.0.0.1:3100
-
-# 2. 赛题交付物与零硬编码密钥红线静态终审（7/7 项核查）
-python scripts/verify_submission.py
-
-# 3. 120 并发用户（>100 并发要求）REST + GraphQL 压测（严格校验全部接口 0 错误且 P95 < 50ms）
-python scripts/load_test.py --url http://127.0.0.1:3100 --users 120 --rounds 25 --interval-ms 200
-
-# 4. 自动化单元与集成测试套件（覆盖清洗、文本六维提取、Flink CEP、RBAC 脱敏、配置决策、飞书推送、读写隔离）
-pytest -q
+docker compose run --rm --no-deps -v ".:/work:ro" --entrypoint python api-gateway /work/scripts/verify_submission.py --snapshot-tests
+Get-Content -Raw scripts/verify_e2e.py | docker compose exec -T api-gateway sh -c '. /run/keys/app; exec python - --url http://web-frontend'
 ```
 
----
+六阶段验收包含 20 个线程共 150 次轻量请求。120 用户另测。JMeter 结果文件需要使用未占用的新文件名。
 
-## 五、投研与宏观决策功能导览
+```powershell
+jmeter -n -t scripts/dashboard.jmx -l dashboard.jtl
+python scripts/load_test.py --url http://127.0.0.1:3100 --users 120 --rounds 25 --interval-ms 200
+docker compose exec -T flink-jobmanager java -cp '/opt/flink/lib/*:/opt/flink/usrlib/job.jar' FlinkClusterBench 1000000
+```
 
-1. **首屏直观决策（`1. 宏观与配置总览`）**：顶部行情指标带浓缩核心状态与业绩指标；**01 宏观定位与大类资产配置**直接呈现增长×通胀轨迹罗盘、双模型×五模态研判与五大类资产相对 `60/40` 基准的超配/低配配置表，支持一键点击 **`带入沙盒回测`**、**`导出配置单`** 或 **`投研晨报`** 输出标准化投决材料。
-2. **深度投研与实时风控（模块 2–6）**：通过顶栏模型胶囊在 `< 30ms` 内无刷新切换 `2×2 增长×通胀` 与 `跨资产因果 GMM`；点击任意历史拐点唤出**「历史截面还原」**横跨五类数据复盘当日行情、极值因子、宏观日历、头条舆情与机构研报；在**模块 3** 自定义权重与交易费率沙盒回测；在**模块 4（跨资产因子与相关性）**监控六维情绪资金流、跨资产相关性迁移与单因子极值（底部可按需展开模型方法论与样本外验证）；在**模块 5** 监控 A 股实时分时盘口与 `Kafka → Flink 1.19 → WebSocket + 飞书机器人 Webhook` 毫秒级极端行情预警闭环。
+最新版实测及边界见 [性能复测](docs/PERFORMANCE_LOAD_TEST_REPORT.md) 与 [分项数据](docs/verification.json) 的 `performance_update`。原 JMeter 计划请求完整诊断。要复测看板，在计划副本的诊断路径末尾加 `?view=cockpit`，保留其余参数。三档流量测试分别传入 `150000`、`300000`、`1000000`。
 
----
+流量测试使用合成键并写入 Kafka，在隔离实例执行。JMeter 分散访问与 Python 同步突发使用相同五类请求，结果不可混用。完整主报告与摘要以 `docs/verification.json` 和生成脚本中的文字为本次发布记录，重新测量后应同步校对。用 `python scripts/build_product_report.py` 重印。
+
+## 五、演示顺序
+
+1. 首屏检查截止日、双模型差异、配置参考和晨报，拖拽指标并刷新确认顺序。
+2. 在多源数据页检索行情、日历、新闻、研报，查看来源与日期。
+3. 切换模型，调整轴或风险冲击，检查组合、费率以及状态热力图。
+4. 查看特征版本、PCA、重要性、样本外指标与消融组。
+5. 到实时监控页检查行情来源、回放和事件记录，写操作需要管理员身份。
+6. 在治理页核对 77 条质量记录、23 条血缘关系与脱敏差异。
 
 ## 六、核心 API 速查表
 
@@ -125,15 +111,16 @@ pytest -q
 | **状态识别与多模态消融** | `GET /api/v1/regimes/current` / `history` | 当前与历史市场状态序列（支持 `model=2x2` 或 `model=gmm`） |
 | | `GET /api/v1/regimes/snapshot` | 跨五类数据历史任意交易日「历史截面还原」全景快照 |
 | | `POST /api/v1/regimes/simulate` | What-If 宏观双轴或跨资产黑天鹅冲击实时推演 |
-| | `GET /api/v1/features/multimodal-ablation` | **五类数据价值验证、5×5 正交矩阵与六维结构化文本消融实验报告** |
-| | `GET /api/v1/features/registry` / `versions` / `diagnostics` | 22 维特征注册表、`v1.0→v1.2` 版本谱系、防过拟合与马尔可夫转移诊断 |
+| | `GET /api/v1/features/multimodal-ablation` | **五类数据价值验证、5×5 相关矩阵与六维结构化文本消融实验报告** |
+| | `GET /api/v1/features/registry` / `versions` / `diagnostics` | 23 项特征注册表、`v1.0→v1.2` 版本谱系、防过拟合与马尔可夫转移诊断 |
 | **五类数据与质量治理** | `GET /api/v1/data/overview` / `assets` / `derived/*` | 五类数据全量统计、39 全球资产序列（ClickHouse）与 32 张衍生指标表 |
 | | `GET /api/v1/data/calendar` / `sentiment/search` / `reports/{id}` | 18.5 万宏观日历、94.9 万 FTS5 舆情全文检索与 1,000 篇 MinIO 研报原文 |
 | | `GET /api/v1/data/quality` / `quality/quarantine` / `lineage` | 三维数据质量监控、按角色动态脱敏异常隔离样本与 `RAW→API` 血缘图 |
 | **实时流、飞书告警与鉴权** | `POST /api/v1/auth/login` / `GET .../permissions` | PBKDF2 + JWT 登录认证与 `viewer / analyst / admin` 三级 RBAC 权限矩阵 |
 | | `GET/POST/DELETE /api/v1/alerts/rules` / `events` | JSON CEP 预警规则管理、告警历史与人工确认归档（写操作需 `admin` JWT） |
 | | `GET/POST /api/v1/alerts/recipients` / `notify/test` | 飞书群自定义机器人 Webhook（支持 HMAC-SHA256 签名）配置、测发与审计日志 |
-| | `POST /api/v1/alerts/stream/simulate` & `WS /ws/realtime` | `POST → Kafka → Flink 1.19 → WebSocket + 飞书` 毫秒级流式特征与冲击预警闭环 |
+| | `POST /api/v1/alerts/stream/simulate` & `WS /ws/realtime` | `POST → Kafka → Flink 1.19 → WebSocket + 飞书` 流式特征与冲击预警，飞书需配置 |
+| **缓存** | `GET /api/v1/features/latest?asset_code=SPX&bar_freq=1d` | 查询最近写入的对应热特征，须先有匹配的事件 |
 | **多协议聚合** | `POST /graphql` | Strawberry GraphQL 聚合查询（`currentRegime`、`assets`、`recentAlerts`） |
 
 ---
@@ -142,7 +129,7 @@ pytest -q
 
 ```text
 ├── docker-compose.yml              # 16 服务分布式编排（init-secrets/MySQL/ClickHouse/Redis/Kafka/MinIO/Flink/微服务/前端）
-├── start.cmd                       # Windows 零配置一键启动脚本
+├── start.cmd                       # Windows 启动脚本
 ├── .env.example                    # 环境变量模板（零硬编码密码）
 ├── docs/                           # 产品及技术方案报告（PRODUCT_FULL_REPORT.pdf，<=40页）与架构决策 ADR
 ├── openspec/                       # OpenSpec 工程规范四件套（proposal / design / tasks / specs）

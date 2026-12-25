@@ -210,6 +210,7 @@ services:
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: flink-jobmanager
         taskmanager.numberOfTaskSlots: 4
+        env.java.opts.taskmanager: -XX:TieredStopAtLevel=1
     volumes: [flink_checkpoints:/opt/flink/checkpoints]
     networks: [fintech-net]
 
@@ -307,6 +308,7 @@ services:
     environment:
       <<: *env
       API_GATEWAY_READ_REPLICA: "1"
+      API_READ_WORKERS: "${API_READ_WORKERS:-6}"
     depends_on: *gateway-dependencies
     healthcheck:
       <<: *ready

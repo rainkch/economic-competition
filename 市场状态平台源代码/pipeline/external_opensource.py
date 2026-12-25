@@ -153,7 +153,7 @@ def _compute_equity_fng_sync(cls_data: Optional[Dict[str, Any]] = None) -> Dict[
         )
         return {
             "name": name,
-            "status": "LIVE",
+            "status": "SNAPSHOT",
             "as_of": latest_dt,
             "latest_value": latest_val,
             "classification": zone_en,
