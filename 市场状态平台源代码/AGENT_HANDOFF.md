@@ -11,7 +11,8 @@ Install the dependencies, then start the gateway from the project root.
 ```powershell
 python -m pip install -r services/requirements.txt
 $env:STORAGE_MODE = "local"
-python -m uvicorn services.api_gateway.main:app --host 127.0.0.1 --port 8765
+python -m scripts.serve_local --check
+python -m scripts.serve_local
 ```
 
 Open http://127.0.0.1:8765/. Run the ingestion and modeling commands in README.md if the local snapshot is absent.
@@ -27,8 +28,10 @@ docker compose run --rm --no-deps -v ".:/work:ro" --entrypoint python api-gatewa
 Live API smoke checks:
 - `GET http://127.0.0.1:8765/health` -> `{"status":"ok","service":"api-gateway","storage_mode":"local"}`
 - `GET http://127.0.0.1:8765/api/v1/data/sentiment/search?source_type=news&keyword=会上董秘` -> `total: 338`
-- `GET http://127.0.0.1:8765/api/v1/features/diagnostics` -> 5/5 historical events passed, Full GMM return/volatility `0.782`, OOS GMM return/volatility `0.348`
+- `GET http://127.0.0.1:8765/api/v1/features/diagnostics` -> three of five selected historical windows match the expected state. GMM full-sample return / volatility is `0.638` and the out-of-sample value is `0.450`.
+- `GET http://127.0.0.1:8765/api/v1/system/release` should return `aligned=true`, `model_version=2026.12-holiday-v2`, 6,552 states, 1,581 signals and end date 2026-04-30.
+- The December 27 release was tested locally. The Docker client in the test environment could parse Compose but could not manage the Linux engine. Validate a separate empty volume and an upgraded volume before quoting fresh production results.
 
 ## 4. Security & Confidentiality Notes
 - **Never commit `data/raw/`, `data/warehouse/*.db`, or `.env` to any public Git repository** (`.gitignore` already excludes them).
-- Write endpoints (e.g., creating/deleting alert rules) require JWT `admin` role. To set a known local admin password on a fresh DB, export `ADMIN_DEFAULT_PASSWORD=<your-strong-password>` and `JWT_SECRET=<32-char-secret>` before starting.
+- Write endpoints (e.g., creating/deleting alert rules) require JWT `admin` role. The local launcher preserves existing user hashes. Use the documented setup process on a fresh isolated deployment. Keep all credentials outside the repository.

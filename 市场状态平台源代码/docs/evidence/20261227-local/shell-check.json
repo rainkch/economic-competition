@@ -1,0 +1,24 @@
+{
+  "visible_ms": [
+    1187.4,
+    405.0,
+    380.0,
+    396.0,
+    371.3
+  ],
+  "errors": [],
+  "viewport": [
+    1920,
+    1080
+  ],
+  "checks": [
+    "production UI",
+    "model sync",
+    "historical snapshot",
+    "theme",
+    "ECharts",
+    "GraphQL",
+    "model retained",
+    "calendar availability"
+  ]
+}

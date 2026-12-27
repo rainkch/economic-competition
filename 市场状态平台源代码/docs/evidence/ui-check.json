@@ -1,0 +1,19 @@
+{
+  "first_visible_ms": 458.2,
+  "2x2": {
+    "primary": "过热",
+    "secondary": "Risk-On 增长扩张",
+    "weights_verified": 20,
+    "window": "样本外可评价至 2026-04-10。基准为同一时段全部有效日的发生率。只计完整观察窗口，连续触发合并为一段，多个触发日的窗口可能重叠。提前覆盖单独统计过去 20 个项目日回撤首次达到 5% 前的 10 日预警。"
+  },
+  "gmm": {
+    "primary": "Risk-On 增长扩张",
+    "secondary": "过热",
+    "weights_verified": 20,
+    "window": "样本外可评价至 2026-04-10。基准为同一时段全部有效日的发生率。只计完整观察窗口，连续触发合并为一段，多个触发日的窗口可能重叠。提前覆盖单独统计过去 20 个项目日回撤首次达到 5% 前的 10 日预警。"
+  },
+  "stale_header_warning": "injected then cleared",
+  "modules": 6,
+  "beyond_sample": "2026-12-04",
+  "errors": []
+}

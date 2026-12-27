@@ -7,6 +7,10 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+from pathlib import Path
+import subprocess
+import sys
+import threading
 import time
 from typing import Any, Dict, List, Optional
 
@@ -321,13 +325,50 @@ def _build_fng_ai_attribution(
     }
 
 
+_CLS_WORKER = Path(__file__).with_name("cls_feed_worker.py")
+_CLS_TIMEOUT = 5.0
+_cls_lock = threading.Lock()
+_cls_frame = None
+_cls_next_attempt = 0.0
+
+
+def _get_cls_frame() -> pd.DataFrame:
+    """Bound AKShare's own retries and coalesce calls from both dashboard views."""
+    global _cls_frame, _cls_next_attempt
+    if not _cls_lock.acquire(timeout=_CLS_TIMEOUT):
+        raise TimeoutError("CLS fetch still in progress")
+    try:
+        if time.monotonic() < _cls_next_attempt:
+            if _cls_frame is None:
+                raise RuntimeError("CLS provider temporarily unavailable")
+            return _cls_frame.copy()
+        try:
+            # A cancelled asyncio.to_thread() cannot stop a blocking network retry.
+            # run() terminates and waits for this isolated worker on timeout.
+            response = subprocess.run(
+                [sys.executable, "-B", str(_CLS_WORKER)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                check=True, timeout=_CLS_TIMEOUT,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            payload = json.loads(response.stdout)
+            frame = pd.DataFrame(payload["data"], columns=payload["columns"])
+            if frame.empty:
+                raise ValueError("Empty CLS response")
+        except Exception:
+            _cls_frame = None
+            _cls_next_attempt = time.monotonic() + 15.0
+            raise
+        _cls_frame = frame
+        _cls_next_attempt = time.monotonic() + 30.0
+        return frame.copy()
+    finally:
+        _cls_lock.release()
+
+
 def _fetch_akshare_cls_sync() -> Dict[str, Any]:
     """Fetch latest live Cailian Press (财联社) global financial newsflash via AKShare."""
-    import akshare as ak
-
-    df = ak.stock_news_global_cls()
-    if df is None or df.empty:
-        raise RuntimeError("empty cls response")
+    df = _get_cls_frame()
     title_col = next((c for c in df.columns if "标题" in str(c) or "title" in str(c).lower()), df.columns[0])
     content_col = next((c for c in df.columns if "内容" in str(c) or "content" in str(c).lower()), df.columns[min(1, len(df.columns) - 1)])
     time_col = next((c for c in df.columns if "时间" in str(c) or "time" in str(c).lower()), None)
@@ -364,11 +405,7 @@ def fetch_live_cls_corpus(keyword: Optional[str] = None, limit: int = 50) -> Dic
     status = "LIVE"
     if not items or (now - _cls_live_cache["ts"]) > 60.0:
         try:
-            import akshare as ak
-
-            df = ak.stock_news_global_cls()
-            if df is None or df.empty:
-                raise RuntimeError("empty cls response")
+            df = _get_cls_frame()
             title_col = next((c for c in df.columns if "标题" in str(c) or "title" in str(c).lower()), df.columns[0])
             content_col = next((c for c in df.columns if "内容" in str(c) or "content" in str(c).lower()), df.columns[min(1, len(df.columns) - 1)])
             date_col = next((c for c in df.columns if "日期" in str(c) or "date" in str(c).lower()), None)

@@ -1,0 +1,272 @@
+[
+  {
+    "path": "/api/v1/data/overview",
+    "method": "GET",
+    "server_ms": 0.31
+  },
+  {
+    "path": "/api/v1/regimes/current",
+    "method": "GET",
+    "server_ms": 0.47
+  },
+  {
+    "path": "/api/v1/features/diagnostics",
+    "method": "GET",
+    "server_ms": 5.35
+  },
+  {
+    "path": "/api/v1/data/quality",
+    "method": "GET",
+    "server_ms": 0.38
+  },
+  {
+    "path": "/api/v1/regimes/macro",
+    "method": "GET",
+    "server_ms": 26.2
+  },
+  {
+    "path": "/api/v1/alerts/events",
+    "method": "GET",
+    "server_ms": 17.92
+  },
+  {
+    "path": "/api/v1/regimes/allocation-advice",
+    "method": "GET",
+    "server_ms": 29.57
+  },
+  {
+    "path": "/api/v1/market/ashare/live",
+    "method": "GET",
+    "server_ms": 60.75
+  },
+  {
+    "path": "/api/v1/market/ashare/intraday",
+    "method": "GET",
+    "server_ms": 25.16
+  },
+  {
+    "path": "/api/v1/data/assets/000300.SH/series",
+    "method": "GET",
+    "server_ms": 4.04
+  },
+  {
+    "path": "/api/v1/features/diagnostics",
+    "method": "GET",
+    "server_ms": 2.74
+  },
+  {
+    "path": "/api/v1/regimes/history",
+    "method": "GET",
+    "server_ms": 53.07
+  },
+  {
+    "path": "/api/v1/regimes/simulate",
+    "method": "POST",
+    "server_ms": 4.73
+  },
+  {
+    "path": "/api/v1/regimes/backtest-custom",
+    "method": "POST",
+    "server_ms": 915.1
+  },
+  {
+    "path": "/api/v1/regimes/backtest-custom",
+    "method": "POST",
+    "server_ms": 11.89
+  },
+  {
+    "path": "/api/v1/market/ashare/live",
+    "method": "GET",
+    "server_ms": 1.87
+  },
+  {
+    "path": "/api/v1/regimes/backtest-custom",
+    "method": "POST",
+    "server_ms": 8.17
+  },
+  {
+    "path": "/api/v1/regimes/backtest-custom",
+    "method": "POST",
+    "server_ms": 7.16
+  },
+  {
+    "path": "/api/v1/regimes/backtest-custom",
+    "method": "POST",
+    "server_ms": 12.18
+  },
+  {
+    "path": "/api/v1/alerts/rules",
+    "method": "GET",
+    "server_ms": 0.72
+  },
+  {
+    "path": "/api/v1/alerts/events",
+    "method": "GET",
+    "server_ms": 0.32
+  },
+  {
+    "path": "/api/v1/regimes/snapshot",
+    "method": "GET",
+    "server_ms": 11.4
+  },
+  {
+    "path": "/api/v1/market/ashare/live",
+    "method": "GET",
+    "server_ms": 5.71
+  },
+  {
+    "path": "/api/v1/regimes/current",
+    "method": "GET",
+    "server_ms": 6.05
+  },
+  {
+    "path": "/api/v1/alerts/events",
+    "method": "GET",
+    "server_ms": 9.09
+  },
+  {
+    "path": "/api/v1/regimes/allocation-advice",
+    "method": "GET",
+    "server_ms": 23.78
+  },
+  {
+    "path": "/api/v1/data/external",
+    "method": "GET",
+    "server_ms": 7272.64
+  },
+  {
+    "path": "/api/v1/regimes/history",
+    "method": "GET",
+    "server_ms": 72.88
+  },
+  {
+    "path": "/api/v1/regimes/simulate",
+    "method": "POST",
+    "server_ms": 5.08
+  },
+  {
+    "path": "/api/v1/regimes/backtest-custom",
+    "method": "POST",
+    "server_ms": 12.2
+  },
+  {
+    "path": "/api/v1/regimes/backtest-custom",
+    "method": "POST",
+    "server_ms": 18.09
+  },
+  {
+    "path": "/api/v1/regimes/backtest-custom",
+    "method": "POST",
+    "server_ms": 6.9
+  },
+  {
+    "path": "/api/v1/market/ashare/live",
+    "method": "GET",
+    "server_ms": 1.55
+  },
+  {
+    "path": "/api/v1/regimes/backtest-custom",
+    "method": "POST",
+    "server_ms": 11.17
+  },
+  {
+    "path": "/api/v1/alerts/rules",
+    "method": "GET",
+    "server_ms": 3.0
+  },
+  {
+    "path": "/api/v1/alerts/events",
+    "method": "GET",
+    "server_ms": 0.33
+  },
+  {
+    "path": "/api/v1/regimes/snapshot",
+    "method": "GET",
+    "server_ms": 0.3
+  },
+  {
+    "path": "/api/v1/market/ashare/live",
+    "method": "GET",
+    "server_ms": 1.53
+  },
+  {
+    "path": "/api/v1/regimes/snapshot",
+    "method": "GET",
+    "server_ms": 0.32
+  },
+  {
+    "path": "/api/v1/regimes/snapshot",
+    "method": "GET",
+    "server_ms": 11.29
+  },
+  {
+    "path": "/api/v1/data/assets",
+    "method": "GET",
+    "server_ms": 0.67
+  },
+  {
+    "path": "/api/v1/regimes/history",
+    "method": "GET",
+    "server_ms": 0.23
+  },
+  {
+    "path": "/api/v1/data/assets/000300.SH/series",
+    "method": "GET",
+    "server_ms": 45.42
+  },
+  {
+    "path": "/api/v1/data/asset-extensions",
+    "method": "GET",
+    "server_ms": 1.47
+  },
+  {
+    "path": "/api/v1/market/ashare/live",
+    "method": "GET",
+    "server_ms": 1.93
+  },
+  {
+    "path": "/api/v1/features/registry",
+    "method": "GET",
+    "server_ms": 0.61
+  },
+  {
+    "path": "/api/v1/features/series",
+    "method": "GET",
+    "server_ms": 11.52
+  },
+  {
+    "path": "/api/v1/data/lineage",
+    "method": "GET",
+    "server_ms": 0.39
+  },
+  {
+    "path": "/api/v1/data/quality",
+    "method": "GET",
+    "server_ms": 0.1
+  },
+  {
+    "path": "/api/v1/system/release",
+    "method": "GET",
+    "server_ms": 29.93
+  },
+  {
+    "path": "/api/v1/system/services",
+    "method": "GET",
+    "server_ms": 113.85
+  },
+  {
+    "path": "/api/v1/alerts/rules",
+    "method": "GET",
+    "server_ms": 0.23
+  },
+  {
+    "path": "/api/v1/alerts/events",
+    "method": "GET",
+    "server_ms": 0.18
+  },
+  {
+    "path": "/api/v1/market/ashare/live",
+    "method": "GET",
+    "server_ms": 1.5
+  }
+]

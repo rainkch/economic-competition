@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>4 分 45 秒 · 市场状态平台录制提词</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f4f6f8;--card:#fff;--ink:#152230;--grey:#536675;--line:#dce4e9;--active:#055ec8;--soft:#eaf3ff;--warm:#aa5306;--tint:#027563;--progress:0%;color-scheme:light}
+body{margin:0;background:var(--bg);font:16px/1.5 system-ui,"Microsoft YaHei UI",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main{max-width:1290px;margin:auto;padding:clamp(16px,3.2vw,46px)}
+button,select{font:inherit;cursor:pointer;border:1px solid var(--line);padding:10px 16px;border-radius:12px;background:var(--card);color:var(--ink);font-weight:600}
+button:disabled{cursor:default;opacity:.45}
+button:not(:disabled):hover{background:var(--soft);color:var(--active)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--active);outline-offset:3px}
+header,.row,footer,.buttons,.timebar{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{padding-bottom:24px}
+h1,h2,p,ol,li{margin:0}
+h1{letter-spacing:-.6px;font-size:clamp(22px,2vw,30px)}
+.muted,.next,footer{color:var(--grey);font-size:14px}
+.tag{color:var(--active);font-weight:650;padding:5px 11px;font-size:14px;background:var(--soft);border-radius:18px;white-space:nowrap}
+.lay{display:grid;grid-template-columns:minmax(0,1fr) 252px;gap:20px;align-items:start}
+.card{background:var(--card);border-radius:24px;box-shadow:0 5px 20px #163f6010;border:1px solid #71819c1a;padding:clamp(19px,3vw,38px)}
+.time{text-align:right;font-size:15px;font-weight:500}
+#now{font-size:clamp(34px,4vw,52px);line-height:1.05;font-weight:650;letter-spacing:-1px;display:inline-block;color:var(--active)}
+#scene{font-size:clamp(20px,2.1vw,30px);margin-top:6px}
+#count{font-weight:600;color:var(--grey);font-size:15px}
+.actions{margin:25px 0 18px;padding:13px 18px;border-radius:14px;background:var(--soft);font-size:clamp(16px,1.4vw,19px);color:var(--active);line-height:1.58}
+#voice{letter-spacing:.01em;font-weight:570;line-height:1.64;font-size:clamp(26px,2.5vw,38px);min-height:7em;text-wrap:pretty}
+.next{margin:20px 0;border-top:1px solid var(--line);padding-top:14px;min-height:3em;line-height:1.55}
+#nextName{color:var(--tint);font-weight:650;margin-right:8px}
+.buttons{gap:9px;flex-wrap:wrap;justify-content:start}
+#play{min-width:140px;border:1px solid var(--active);color:white;background:var(--active)}
+#play:hover{filter:brightness(1.1)}
+.timebar{background:var(--line);height:6px;border-radius:4px;margin:10px 0 0;overflow:hidden}
+.timebar i{background:var(--active);height:100%;width:var(--progress)}
+.lower{font-size:14px;color:var(--grey);margin-top:8px}
+#left{color:var(--tint);font-weight:650}
+#left.near{color:var(--warm)}
+aside{padding:18px 14px!important}
+aside>p{padding:0 10px 11px;color:var(--grey);font-weight:650;font-size:14px}
+ol{list-style:none;padding:0}
+li+li{margin-top:3px}
+li button{background:transparent;display:flex;align-items:center;width:100%;justify-content:start;text-align:left;gap:14px;font-size:15px;font-weight:500;padding:8px 10px;border:0}
+li button[aria-current=true]{background:var(--soft);color:var(--active);font-weight:670}
+li span{color:var(--grey);font-size:13px;min-width:42px}
+footer{padding:16px 4px;flex-wrap:wrap}
+kbd{font:inherit;border:1px solid var(--line);border-radius:5px;background:var(--card);padding:1px 5px}
+#choose{display:none}
+@media(max-width:930px){.lay{grid-template-columns:1fr}aside{display:none}#choose{display:block;width:100%;margin-bottom:12px;background:transparent}#voice{min-height:auto}header{padding-bottom:12px}}
+@media(max-width:620px){#status{display:none}header .muted{font-size:12px}.card{border-radius:17px}#play{min-width:86px;flex:1}button{padding:10px 9px;font-size:14px}.buttons{gap:6px}#count,.time,.lower{font-size:13px}.actions{margin:17px 0;padding:12px;font-size:15px}#voice{font-size:24px;line-height:1.58}.next{margin:15px 0}.keyhelp{display:none}}
+@media(min-width:931px) and (max-height:850px){main{padding:17px 32px}header{padding-bottom:14px}.card{padding:22px 27px}.actions{margin:16px 0}.next{margin:13px 0}.next,.next span{line-height:1.4}#voice{font-size:clamp(25px,2.3vw,33px);min-height:6.5em}li button{padding:7px 10px}footer{padding:10px 1px}}
+@media(max-width:620px){header .muted{line-height:1.4}#voice{font-size:clamp(20px,5.75vw,24px)}.next{font-size:13px}.actions{font-size:14px}#choose{padding:8px 12px}.card{padding:15px}}
+@media(prefers-color-scheme:dark){:root{--bg:#0e151e;--card:#192532;--ink:#f4f8fc;--grey:#acbfd0;--line:#39485a;--active:#78b6ff;--soft:#1a3555;--warm:#ffbb6b;--tint:#6bd4b8;color-scheme:dark}#play{color:var(--bg)}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>市场状态平台 · 录制提词</h1><p class="muted">计划 04:45　/　上限 05:00　·　仅提词，无录制功能</p></div><span class="tag" id="status" role="status">准备开始</span></header>
+<select id="choose" aria-label="跳到分镜"></select>
+<div class="lay">
+<section class="card">
+<div class="row">
+<div><div id="count"></div><h2 id="scene"></h2></div>
+<div class="time"><time id="now">00:00</time><div class="muted">已用时间</div></div>
+</div>
+<div class="timebar" role="progressbar" aria-label="总进度" id="track" aria-valuemin="0" aria-valuemax="285" aria-valuenow="0"><i></i></div>
+<div class="row lower"><span id="left"></span><span id="remain"></span></div>
+<div class="actions" id="action"></div>
+<p id="voice"></p>
+<div class="next"><span id="nextName"></span><span id="nextAction"></span></div>
+<div class="buttons"><button id="play">开始计时</button><button id="prev">上一段</button><button id="next">下一段</button><button id="reset">从头来</button></div>
+</section>
+<aside class="card"><p>分镜目录</p><ol id="menu"></ol></aside>
+</div>
+<footer><div class="keyhelp"><kbd>空格</kbd> 开始或暂停　 <kbd>←</kbd> <kbd>→</kbd> 切换分镜　 <kbd>Home</kbd> 复位</div><div>建议另屏显示，录制窗口只保留平台和报告。</div></footer>
+</main>
+<script>
+"use strict";
+const scenes=/*SCENES*/[], by=id=>document.getElementById(id);
+const total=scenes[scenes.length-1].end;
+const stamp=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,"0")).join(":");
+const put=(id,text)=>{if(by(id).textContent!==text)by(id).textContent=text};
+let offset=0,running=false,base=0,selected=-1;
+const entries=scenes.map((s,i)=>{
+ const item=document.createElement("li"),button=document.createElement("button"),tag=document.createElement("span");
+ tag.textContent=stamp(s.start);
+ button.append(tag,document.createTextNode(s.name));
+ button.onclick=()=>jump(i);item.append(button);by("menu").append(item);
+ by("choose").add(new Option(stamp(s.start)+"　"+s.name,i));
+ return button;
+});
+const elapsed=()=>Math.min(total,offset+(running?(performance.now()-base)/1000:0));
+function show(){
+ const t=elapsed();
+ if(t>=total){offset=total;running=false}
+ let idx=0;
+ while(idx<scenes.length-1 && scenes[idx+1].start<=t)idx++;
+ const s=scenes[idx],next=scenes[idx+1];
+ if(idx!==selected){
+  selected=idx;put("scene",s.name);put("count",String(idx+1).padStart(2,"0")+" / "+scenes.length+"　·　"+s.when);
+  put("voice",s.spoken);put("action","操作　"+s.action);
+  put("nextName",next?"下一段　"+next.name:"收尾");put("nextAction",next?next.action:"画面停两秒，停止录制。检查声音、隐私、时长与分辨率。");
+  by("prev").disabled=!idx;by("next").disabled=!next;by("choose").value=idx;
+  entries.forEach((button,i)=>button.setAttribute("aria-current",String(idx===i)));
+ }
+ const done=t>=total;
+ put("now",stamp(t));put("left",done?"完成，记得停止录屏":"本段还剩 "+Math.ceil(s.end-t)+" 秒");
+ by("left").classList.toggle("near",s.end-t<=4);
+ put("remain","全程剩余 "+stamp(Math.ceil(total-t)));
+ put("play",done?"重新排练":running?"暂停":t===0?"开始计时":"继续计时");
+ put("status",done?"本次排练结束":running?"计时中":t===0?"准备开始":"已暂停");
+ by("track").style.setProperty("--progress",(t/total*100)+"%");
+ by("track").setAttribute("aria-valuenow",Math.floor(t));
+}
+function jump(i){if(i>=0 && i<scenes.length){offset=scenes[i].start;base=performance.now();show()}}
+function toggle(){offset=elapsed();if(offset===total){offset=0;running=false}base=performance.now();running=!running;show()}
+function reset(){running=false;jump(0)}
+by("choose").onchange=e=>jump(Number(e.target.value));
+by("play").onclick=toggle;by("prev").onclick=()=>jump(selected-1);by("next").onclick=()=>jump(selected+1);by("reset").onclick=reset;
+document.addEventListener("keydown",ev=>{
+ if(ev.altKey||ev.metaKey||ev.ctrlKey||ev.target.tagName==="SELECT")return;
+ const fn={Space:toggle,ArrowLeft:()=>jump(selected-1),ArrowRight:()=>jump(selected+1),Home:reset}[ev.code];
+ if(fn){ev.preventDefault();if(!ev.repeat)fn()}
+});
+show();setInterval(()=>{if(running)show()},100);
+</script>
+</body>
+</html>

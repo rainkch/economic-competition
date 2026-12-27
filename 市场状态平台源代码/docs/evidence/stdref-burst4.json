@@ -1,0 +1,109 @@
+{
+  "url": "http://127.0.0.1:18769",
+  "users": 120,
+  "rounds_per_user": 25,
+  "interval_ms": 200,
+  "target_ms": 50,
+  "warmup_status": {
+    "200": 120
+  },
+  "passed": true,
+  "overall": {
+    "status": {
+      "200": 3000
+    },
+    "ok": 3000,
+    "total": 3000,
+    "under_target": 3000,
+    "client_p50": 22.196199977770448,
+    "client_p95": 31.800099997781217,
+    "client_p99": 38.82280003745109,
+    "server_p95": 16.97
+  },
+  "endpoints": {
+    "/api/v1/regimes/current": {
+      "status": {
+        "200": 600
+      },
+      "ok": 600,
+      "total": 600,
+      "under_target": 600,
+      "client_p50": 20.312100066803396,
+      "client_p95": 32.98499993979931,
+      "client_p99": 43.425000039860606,
+      "server_p95": 0.16
+    },
+    "/api/v1/data/overview": {
+      "status": {
+        "200": 600
+      },
+      "ok": 600,
+      "total": 600,
+      "under_target": 600,
+      "client_p50": 20.537200034596026,
+      "client_p95": 30.524399946443737,
+      "client_p99": 35.25780001655221,
+      "server_p95": 0.1
+    },
+    "/api/v1/data/assets": {
+      "status": {
+        "200": 600
+      },
+      "ok": 600,
+      "total": 600,
+      "under_target": 600,
+      "client_p50": 20.031399908475578,
+      "client_p95": 30.910100089386106,
+      "client_p99": 34.971100045368075,
+      "server_p95": 0.13
+    },
+    "/api/v1/features/diagnostics": {
+      "status": {
+        "200": 600
+      },
+      "ok": 600,
+      "total": 600,
+      "under_target": 600,
+      "client_p50": 22.86880009341985,
+      "client_p95": 32.406099955551326,
+      "client_p99": 38.82280003745109,
+      "server_p95": 0.15
+    },
+    "/graphql": {
+      "status": {
+        "200": 600
+      },
+      "ok": 600,
+      "total": 600,
+      "under_target": 600,
+      "client_p50": 24.909100029617548,
+      "client_p95": 32.98360004555434,
+      "client_p99": 38.60870003700256,
+      "server_p95": 24.76
+    }
+  },
+  "websocket_probe": {
+    "supported": true,
+    "connect_and_first_msg_ms": 45.24,
+    "first_msg_type": "regime_heartbeat"
+  },
+  "server_metrics": {
+    "hot_cache_errors": 0,
+    "requests_total": 12484,
+    "rate_limited_total": 0,
+    "rate_limit_per_min": 36000,
+    "quota_fallback_total": 0,
+    "avg_latency_ms": 0.146,
+    "search_avg_latency_ms": 0.0,
+    "all_avg_latency_ms": 1.4,
+    "ws_connections": 0,
+    "l1_cache": {
+      "backend": "L1_LOCAL",
+      "entries": 22,
+      "hits": 2499,
+      "l2_hits": 0,
+      "misses": 24,
+      "hit_rate_pct": 99.05
+    }
+  }
+}

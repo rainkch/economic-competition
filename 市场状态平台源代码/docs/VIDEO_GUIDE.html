@@ -1,0 +1,99 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>录制流程与逐段口播</title><style>@page{size:A4 landscape;margin:0}
+:root{--ink:#132d3b;--navy:#0d2c3d;--muted:#4e6571;--line:#dce5e5;--soft:#eff5f5;--green:#027762;--mint:#a2ead4;--blue:#295d9c;--amber:#a04b13}
+*{box-sizing:border-box}
+body{margin:0;background:#dce5e7;color:var(--ink);font-family:"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;font-size:16px;line-height:1.55;font-variant-numeric:tabular-nums;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.page{position:relative;width:297mm;height:209.8mm;margin:22px auto;padding:32px 51px 54px;background:#fff;break-after:page;box-shadow:0 12px 48px #1334451a;overflow:hidden}
+.page:last-of-type{break-after:auto}
+header,footer,.row,.head,.legend{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{height:28px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line);padding:0 0 10px}
+header b{color:var(--green);font-weight:650;letter-spacing:1.4px}
+footer{position:absolute;bottom:19px;left:51px;right:51px;border-top:1px solid var(--line);padding-top:9px;font-size:12px;color:var(--muted)}
+footer b{font-size:13px;white-space:nowrap;letter-spacing:1.15px}
+h1,h2,h3,p,figure,ul,ol{margin:0}h1{font-size:33px;line-height:1.32;font-weight:670;letter-spacing:-.7px;margin:20px 0 9px}
+h2{font-size:20px;line-height:1.42;margin:0 0 9px}h3{font-size:17px;margin:0 0 5px}
+p{line-height:1.62}p+p{margin-top:9px}
+.lede{font-size:17px;line-height:1.55;color:var(--muted);margin-bottom:19px}
+strong,.accent{color:var(--green)}.bad{color:var(--amber)}.blue{color:var(--blue)}
+b,strong{font-weight:650}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.wide{grid-template-columns:1.6fr 1fr}.shotgrid{grid-template-columns:2.2fr 1fr;gap:23px}
+.box,.panel{padding:17px 19px;border:1px solid var(--line);border-radius:13px;min-width:0}
+.panel{border-color:transparent;background:var(--soft)}
+.box p,.panel p{font-size:15px}
+.mini,small,figcaption{font-size:13px;line-height:1.55;color:var(--muted)}
+figcaption{margin-top:8px}
+.sub{font-size:14px;color:var(--muted)}
+.note{background:#e8f6f2;border-left:4px solid var(--green);border-radius:0 9px 9px 0;padding:13px 17px;margin-top:17px;font-size:15px}
+.warn{background:#fff3e7;border-color:#c67032}
+.note.warn b,.note.warn strong{color:var(--amber)}
+.mt{margin-top:18px}.sm{margin-top:10px}.mb{margin-bottom:16px}
+.tile{border-top:2px solid var(--green);padding:11px 0}
+.tile span{display:block;color:var(--muted);font-size:14px}
+.tile b{display:block;font-size:27px;line-height:1.45;letter-spacing:-.4px}
+.caps{font-size:12px;color:var(--green);letter-spacing:1.45px;font-weight:680}
+.dark{background:var(--navy);color:#f8fcff}.dark strong,.dark h2,.dark b{color:var(--mint)}
+.dark .sub,.dark .mini{color:#c1d9dc}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.44}
+th{font-size:13.5px;color:#385463;background:var(--soft);font-weight:650}
+td,th{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.compact td,.compact th{padding:7px 10px;font-size:14px}
+.tiny td,.tiny th{padding:6px 9px;font-size:13.4px}
+.num td:not(:first-child),.num th:not(:first-child){text-align:right}
+tbody tr.mark{background:#e8f6f2;color:#006a56;font-weight:630}
+tbody tr.caution{background:#fff7ef;color:#943f11}
+tbody td:first-child{font-weight:580}
+ul,ol{padding-left:21px}li+li{margin-top:6px}li::marker{color:var(--green);font-weight:600}
+code,pre{font-family:Consolas,"Microsoft YaHei",monospace;font-size:.93em;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;color:#e6f5f6;background:var(--navy);padding:14px 17px;border-radius:11px;font-size:14px;line-height:1.65;margin:13px 0}
+img.shot{width:100%;display:block;object-fit:contain;border:1px solid #d7e3e5;border-radius:11px}
+img.coverimg{width:100%;display:block;border:1px solid #34515e;border-radius:12px}
+figure.mid{width:85%;margin:3px auto}
+.chart{display:block;width:100%;font:14px "Segoe UI","Microsoft YaHei",sans-serif}
+.slab{border-top:1px solid var(--line);padding:13px 0 11px}.slab:first-child{border:0;padding-top:0}
+.slab h3{color:var(--green)}.slab p{font-size:15px;line-height:1.56}
+.pill{display:inline-block;font-size:13px;padding:4px 10px;border-radius:8px;background:#e5f5ef;color:var(--green);font-weight:600}
+.hero{background:var(--navy);color:white}
+.hero header,.hero footer{color:#cae1e5;border-color:#405967}
+.hero header b,.hero .caps,.hero .tile b{color:var(--mint)}
+.hero h1{font-size:44px;margin:30px 0 8px;letter-spacing:.5px}
+.hero .lede{color:#c5dce2;font-size:19px;margin-bottom:28px}
+.hero .tile{border-color:#46646f}
+.hero .tile b{font-size:31px}
+.hero .tile span{color:#f3fbfc;font-size:16px}
+.hero .mini,.hero figcaption{color:#bcd5de}
+.hero .shotgrid{grid-template-columns:2.25fr 1fr;align-items:center;gap:35px}
+.flow{display:grid;grid-template-columns:115px 1fr;gap:13px;align-items:stretch;margin:10px 0}
+.flow>div{border-radius:10px;padding:11px 14px}
+.flow>.group{background:#14394c;color:white;font-weight:650;display:flex;align-items:center;justify-content:center;text-align:center}
+.flow>.path{background:var(--soft);display:flex;align-items:center;gap:8px;justify-content:space-between}
+.path>span{width:31%;font-size:14.5px}.path>i{font-style:normal;font-size:21px;color:#2a8778}
+.path b{display:block;color:var(--green);margin-bottom:2px}
+.path>span small{display:block;font-size:13px}
+.step{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.step .when{width:134px;font-size:16px;color:var(--green);font-weight:650;flex-shrink:0}
+.step>div:last-child{flex:1}
+.spoken{font-size:16px;line-height:1.56}.action{font-size:14px;color:var(--muted);margin-bottom:4px}
+@media print{body{background:white}.page{margin:0;box-shadow:none}}
+</style></head><body>
+<article class="page"><header><b>市场状态平台　/　录制准备</b><span>录制流程与逐段口播　　2026-12-27</span></header>
+        <main><h1>用 4 分 45 秒演示一次配置复核</h1><p class="lede">赛题要求 MP4、1080p、总时长不超过 5 分钟，包含架构说明和功能演示。下方采用已验证的本机路径，预留 15 秒。</p><div class="grid "><div><div class="panel"><h2>1　先验证版本</h2><p>双击项目根目录的 start-local.cmd。保持终端开启，等浏览器进入 http://127.0.0.1:8765。第 6 页核对 2026.12-holiday-v2、2026-04-30 和 1,581 个信号。</p></div><div class="mt"><div class="box"><h2>3　设置录制画面</h2><p>建议 OBS 捕获浏览器窗口，画布和输出均为 1920 × 1080，30 帧/秒。浏览器按 F11，PDF 调成整页可见。关闭聊天浮窗、通知和无关标签。不要把提词器录进去。</p></div></div></div><div><div class="panel"><h2>2　按顺序开三个标签</h2><p>同一窗口只留三个标签。先开工作台第 1 页并选 2×2，再打开《产品与技术方案》第 3 页架构图和《加分项报告合订本》第 5 页压测表。</p></div><div class="mt"><div class="box"><h2>4　先录 15 秒</h2><p>只选所需麦克风。说一句话、切一次标签，回放检查人声、文字、鼠标和画面边缘。建议先录 MKV，录后在 OBS 文件菜单中用封装转换输出 MP4，保留原件。</p></div></div></div></div><div class="flow"><div class="group">镜头路线</div><div class="path"><span><b>前 65 秒</b><small>总览 → 架构 → 数据血缘</small></span><i>→</i><span><b>中间 130 秒</b><small>双模型 → 两个日期 → 成本 → 因子</small></span><i>→</i><span><b>最后 90 秒</b><small>预警 → 监控 → 压测 → 总结</small></span></div></div><div class="note">在另一屏打开“02-离线提词器.html”。点击开始即可跟读，空格暂停，方向键切段。只有一块屏幕时用本指南的第 2 至 5 页作纸质提词卡。</div></main>
+        <footer><span>录制准备　/　录制前使用访客身份，关闭真实通知。不要展示登录密码、Webhook、个人文件路径或研报正文。</span><b>01　/　07</b></footer></article>
+<article class="page"><header><b>市场状态平台　/　分镜　00:00–01:05</b><span>录制流程与逐段口播　　2026-12-27</span></header>
+        <main><h1>开场、架构与数据来源</h1><p class="lede">第一分钟先交代使用场景和本机模式，让观众知道每个数字从哪里来。</p><div class="step"><div class="when">00:00–00:18<br><span class="mini">总览开场</span></div><div><div class="action">停在第 1 页，鼠标指向正式样本日和五项配置。</div><div class="spoken">我们要回答一个投研问题。当宏观信号和市场交易情绪给出不同判断，如何复核今天的配置？下面用同一组真实历史数据，走完从证据到风险检查的过程。</div></div></div><div class="step"><div class="when">00:18–00:43<br><span class="mini">架构说明</span></div><div><div class="action">按 Ctrl+2，展示主报告第 3 页。依次指向查询、推送、预警三行。</div><div class="spoken">平台采用分层存储。MySQL 管理规则，ClickHouse 查询时序，MinIO 保存研报。行情通过 Kafka 进入 Flink，计算结果由网关推送。下面演示的是本机模式，集群测试单独说明。</div></div></div><div class="step"><div class="when">00:43–01:05<br><span class="mini">数据入库</span></div><div><div class="action">按 Ctrl+1 回工作台，点“6. 数据质量与血缘审计”，指向时效提示、审计项和隔离数，再下滚到血缘图。</div><div class="spoken">四十七份原始文件按工作表等拆成七十七项审计，一条异常记录已隔离。五类数据中四类时效达标。日历排到了五月，有实际值的记录只到四月二十四日。沿血缘图可以追到来源。</div></div></div><div class="flow"><div class="group">画面核对</div><div class="path"><span><b>总览</b><small>2026-04-30 · 过热</small></span><i>→</i><span><b>架构图</b><small>主报告第 3 页 · 四行流程</small></span><i>→</i><span><b>质量</b><small>47 份原始文件 · 77 项审计 · 时效 4/5</small></span></div></div><div class="note">先让总览稳定，再开始计时。切换 PDF 后沿箭头缓慢移动鼠标。血缘图停两秒即可，不需要读出所有表名。</div></main>
+        <footer><span>操作顺序　/　Ctrl+1 工作台　　Ctrl+2 主报告第 3 页　　Ctrl+3 加分报告第 5 页　　时间从第一帧起计算</span><b>02　/　07</b></footer></article>
+<article class="page"><header><b>市场状态平台　/　分镜　01:05–02:12</b><span>录制流程与逐段口播　　2026-12-27</span></header>
+        <main><h1>同一天的两个判断，两个预警案例</h1><p class="lede">按顺序完整展示一次没有命中、一次达到阈值。灰字是操作提示，深色文字可以直接照读。</p><div class="step"><div class="when">01:05–01:28<br><span class="mini">双模型切换</span></div><div><div class="action">回第 1 页。先指向过热，再点顶部“2×2 增长×通胀”，选“跨资产因果 GMM”。</div><div class="spoken">正式样本截至二〇二六年四月三十日。宏观象限为过热，跨资产模型为风险偏好上升。前者看增长和通胀，后者看资产价格。切换主模型后，黄金权重从百分之二十二变为百分之十点八。</div></div></div><div class="step"><div class="when">01:28–01:52<br><span class="mini">一次未命中</span></div><div><div class="action">顶栏点“历史截面还原”，日期改成 2025-04-11，按 Tab。等双模型更新后点“事后验证”。</div><div class="spoken">二〇二五年四月十一日，宏观仍为过热，跨资产模型却提示避险。先看当天已知信息。现在单独展开后续二十个项目日，组合最低相对收益约为负百分之一点六六，没有触及百分之三的阈值。</div></div></div><div class="step"><div class="when">01:52–02:12<br><span class="mini">一次命中</span></div><div><div class="action">日期改成 2024-04-02，按 Tab，再点“事后验证”。展示阈值结果，点右上角“关闭”。</div><div class="spoken">再看二〇二四年四月二日。这次出现滞胀，后续跌幅刚刚超过百分之三。两次案例说明如何核对一个信号，模型效果还要看完整的样本外统计。</div></div></div><div class="flow"><div class="group">画面核对</div><div class="path"><span><b>配置</b><small>黄金 22.0% → 10.8%</small></span><i>→</i><span><b>2025 年案例</b><small>−1.6598% · 未达到</small></span><i>→</i><span><b>2024 年案例</b><small>−3.0018% · 达到</small></span></div></div><div class="note">日期控件按年、月、日分段输入，按 Tab 等待刷新。第二次验证后应看到 2024-04-19 和 −3.0018%。遇到日期输错，重新输入并检查标题。</div></main>
+        <footer><span>操作顺序　/　Ctrl+1 工作台　　Ctrl+2 主报告第 3 页　　Ctrl+3 加分报告第 5 页　　时间从第一帧起计算</span><b>03　/　07</b></footer></article>
+<article class="page"><header><b>市场状态平台　/　分镜　02:12–03:15</b><span>录制流程与逐段口播　　2026-12-27</span></header>
+        <main><h1>固定情景与逐日回放</h1><p class="lede">先切回 2×2 主模型。若当前仍是 GMM，页面上的收益会不同。逐日回放默认单边费率为 10 个基点。</p><div class="step"><div class="when">02:12–02:32<br><span class="mini">固定情景</span></div><div><div class="action">切回“2×2 增长×通胀”。点“固定权重试算”，在组合沙盒指向当前状态的一行和其他三行。</div><div class="spoken">这里把今天的配置放回历史上的同一种状态。固定试算回答的是假设问题，其他状态仍采用原来的权重。若要知道过去每一天会怎样配置，就要切换到逐日融合回放。</div></div></div><div class="step"><div class="when">02:32–02:55<br><span class="mini">逐日回放</span></div><div><div class="action">点“逐日融合回放”。等 10 bps 的结果稳定，拖动费率到最右侧 50 bps，停两秒。</div><div class="spoken">动态回放只使用当时能取得的状态与风险分，在五项资产都有报价的工作日收盘确定，下期生效。单边费用从十个基点调到五十个基点，样本外年化净收益从百分之六点八六降到百分之五点一二。</div></div></div><div class="step"><div class="when">02:55–03:15<br><span class="mini">查证因子</span></div><div><div class="action">点“2. 全球资产与多源数据”看走势，再点“4. 跨资产因子与相关性”，停在热力图。</div><div class="spoken">如果想核对配置依据，可以先查资产的原始报价，再从相关性矩阵观察资产是否同步变化。这里的二十个项目日按项目日期计算，各市场真正开市的天数可能不同。</div></div></div><div class="flow"><div class="group">画面核对</div><div class="path"><span><b>试算</b><small>当前状态 · 固定情景</small></span><i>→</i><span><b>逐日回放</b><small>6.86% → 5.12%</small></span><i>→</i><span><b>因子</b><small>相关性矩阵 · 注意日期窗口</small></span></div></div><div class="note">镜头按顺序停在当前状态、费率和净收益。滑块可拖到最右，也可让滑块获得焦点后按 End。等数值更新后再继续。</div></main>
+        <footer><span>操作顺序　/　Ctrl+1 工作台　　Ctrl+2 主报告第 3 页　　Ctrl+3 加分报告第 5 页　　时间从第一帧起计算</span><b>04　/　07</b></footer></article>
+<article class="page"><header><b>市场状态平台　/　分镜　03:15–04:45</b><span>录制流程与逐段口播　　2026-12-27</span></header>
+        <main><h1>从预警证据回到工程验证</h1><p class="lede">预警页只查看统计。监控页会打开新标签，关闭该页后原来的三页顺序恢复。</p><div class="step"><div class="when">03:15–03:44<br><span class="mini">预警边界</span></div><div><div class="action">顶部重新选 GMM，点第 5 页。下滚并展开“预警规则 21 年历史命中率回测与单条 Tick 注入联调”。只展示第一张统计卡。</div><div class="spoken">历史事件可以按日期复核。这里的跨资产避险信号，全期命中率约百分之四十九。到了样本外，十四个触发日集中在两段，均未达到跌幅阈值。它提醒研究员进一步核查，还不能证明稳定的提前预警能力。</div></div></div><div class="step"><div class="when">03:44–04:03<br><span class="mini">运行监控</span></div><div><div class="action">点第 6 页，点“查看运行监控”。确认已打开新标签，指向版本、模式和错误数。暂停刷新后继续刷新，再按 Ctrl+W。</div><div class="spoken">监控页标明数据来源、版本、接口耗时和错误数。这里是单个网关最近的服务端计时，访问模式变化时读数也会变化。接下来再看独立的客户端压测。</div></div></div><div class="step"><div class="when">04:03–04:26<br><span class="mini">压测证据</span></div><div><div class="action">按 Ctrl+3，展示加分报告第 5 页绿色行和数据概览行。若标签顺序改变，按标题切换。</div><div class="spoken">在此前的本机单进程对照中，JMeter 模拟一百二十个活跃用户。标准依赖下一万两千次请求全部成功，百分之九十五分位耗时三毫秒。仍有七次达到或超过五十毫秒，集中在数据概览接口。</div></div></div><div class="step"><div class="when">04:26–04:45<br><span class="mini">总结收尾</span></div><div><div class="action">按 Ctrl+1，回第 1 页，切回 2×2。停在样本日期和配置表，最后留两秒静止画面。</div><div class="spoken">从数据追溯、双模型判断，到成本试算和预警复核，每一步都能查到时间和依据。以上是历史研究演示，配置结果不构成投资建议。谢谢。</div></div></div><div class="note">全程不点确认处置、单条注入、重发和飞书测试。倒计时不足时优先删减鼠标移动与等待，保留架构和完整交互。</div></main>
+        <footer><span>操作顺序　/　Ctrl+1 工作台　　Ctrl+2 主报告第 3 页　　Ctrl+3 加分报告第 5 页　　时间从第一帧起计算</span><b>05　/　07</b></footer></article>
+<article class="page"><header><b>市场状态平台　/　录制后检查</b><span>录制流程与逐段口播　　2026-12-27</span></header>
+        <main><h1>导出后从头到尾回看一次</h1><p class="lede">保留原录屏和可编辑工程。最终交付为一个能独立打开的 MP4 文件，所有片头、转场、片尾时间都计入五分钟。</p><table class="compact"><thead><tr><th>项目</th><th>操作</th><th>通过标准</th></tr></thead><tbody><tr class=""><td>画面</td><td>建议导出 H.264、1920 × 1080、30 fps，音频 AAC。</td><td>无黑边遮挡，文字和轴标签清晰。</td></tr><tr class=""><td>时长</td><td>把 MP4 拖到项目根目录 check-video.cmd 上。</td><td>检查 1080p 和总时长，建议约 285 秒。</td></tr><tr class=""><td>声音</td><td>戴耳机听开场、切换标签、最后一句，再完整播放。</td><td>有清晰人声，无系统提示音和重复收音。</td></tr><tr class=""><td>口径</td><td>逐一核对末日、两个案例、费率、监控模式与压测环境。</td><td>不能把历史集群数据说成当前整套部署的成绩。</td></tr><tr class=""><td>隐私</td><td>暂停检查窗口、标签、弹窗、通知、录屏结尾。</td><td>不出现群名、密钥、个人信息和原始文本。</td></tr></tbody></table><div class="grid mt"><div><div class="panel"><h2>出现空白或数据不符</h2><p>先停录。查看启动终端及第 6 页，确认本机端口和模型版本。若有历史快照提示、端口占用或版本不一致，修复后重录本段。</p></div></div><div><div class="panel"><h2>录制超过五分钟</h2><p>先删去启动等待、停顿和重复滚动。仍过长时压缩补充例子，保留未命中案例及费用变化。重新导出并再次检查文件。</p></div></div></div><div class="note">建议命名为“队名_市场状态监控平台_演示.mp4”。最终以主办方提交通知为准。视频检查器只读本地文件的容器信息，无法替代实际播放。</div></main>
+        <footer><span>交付核对　/　主报告 PDF 不超过 40 页 · 源码仓库及启动说明 · 演示视频 MP4 · 加分材料及截图</span><b>06　/　07</b></footer></article>
+<article class="page"><header><b>市场状态平台　/　答辩备查</b><span>录制流程与逐段口播　　2026-12-27</span></header>
+        <main><h1>四个容易追问的结论</h1><p class="lede">以下内容用于答辩，正片不必逐条念出。需要举证时先报时间范围，再报指标及分母。</p><div class="grid "><div><div class="panel"><h2>为什么过热与 Risk-On 能同时出现？</h2><p>一个描述增长与通胀，一个描述资产价格。通胀轴约为 +0.05σ，未越过反向阈值，所以保留此前方向。两个分值都不能解释成上涨概率。</p></div><div class="mt"><div class="box"><h2>为什么要分清 3% 和 3.5%？</h2><p>状态评价用全样本起点等额持有的双指数篮子，阈值 3%。多模态标签用每日等权收益形成净值，阈值 3.5%。两者都看未来 20 个项目日。</p></div></div></div><div><div class="panel"><h2>五类输入是否都提高了预测能力？</h2><p>四类 AUC 为 0.6121，五类为 0.6105。差值 -0.0016，20 日分块的 95% 区间为 [-0.0068, +0.0036]，尚无稳定增益。</p></div><div class="mt"><div class="box"><h2>新版全链路都测过了吗？</h2><p>本机已验证界面、数据、接口与推送。12 月 25 日每秒 14.14 万条是旧版集群短批的最低记录。新版 Docker、恢复及长时间吞吐仍需独立验收。</p></div></div></div></div><h2 class="mt">现场需要补充的两个操作</h2><table class="compact"><thead><tr><th>提问</th><th>操作</th><th>观察结果</th></tr></thead><tbody><tr class=""><td>怎么证明真实查询？</td><td>点顶部“架构与接口” → “执行查询” → 返回工作台。</td><td>响应出现 currentRegime，主模型保持不变。</td></tr><tr class=""><td>能否判断样本最后一天？</td><td>历史截面选 2026-04-30，再点“事后验证”。</td><td>显示观察窗口不足，结果不可评价。</td></tr></tbody></table><div class="note">为什么时效是 80%？五类中四类达标。日历有实际值的记录截至 4 月 24 日，距 4 月 30 日相差 6 天，超过 5 天容限。排期只说明事件已列入日程。</div></main>
+        <footer><span>证据位置　/　主报告第 7、9、11、12、16、18 页 · 加分报告第 2、3、5、9 页</span><b>07　/　07</b></footer></article></body></html>

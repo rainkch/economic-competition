@@ -5,7 +5,7 @@ from datetime import date
 from threading import Lock
 from time import monotonic
 import json
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional
 
 import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -13,6 +13,7 @@ from services.common.security import resolve_data_role
 from pydantic import BaseModel
 
 from pipeline.cleaner_core import clean_series
+from pipeline.source_inventory import physical_source
 from pipeline.database import DB_PATH, MINIO_MIRROR_DIR, get_connection
 from pipeline.ingest_all import LINEAGE_EDGES
 from services.common.storage_adapters import (
@@ -20,6 +21,7 @@ from services.common.storage_adapters import (
     is_docker_mode,
     mysql_query_all,
     read_report_object,
+    read_report_objects,
 )
 
 app = FastAPI(title="Market Regime Data Service", version="1.2.0")
@@ -577,15 +579,12 @@ def get_sentiment_narrative_summary(
     limit: int = Query(default=120, ge=10, le=500),
 ) -> Dict[str, Any]:
     """Multi-source syntactic sentiment & extractive MMR narrative digest across News, WeChat, Reports & X."""
-    from pathlib import Path
     from pipeline.sentiment_nlp import summarize_financial_narratives
 
     conn = get_connection(DB_PATH)
     docs: List[Dict[str, Any]] = []
     kw = (keyword or "").strip()
     like = f"%{kw}%"
-    fallback_minio = Path(r"C:\Users\admin\.gemini\antigravity\scratch\shanghaitech-fintech-platform\data\minio\research-reports")
-    eff_minio = MINIO_MIRROR_DIR if MINIO_MIRROR_DIR.exists() else (fallback_minio if fallback_minio.exists() else MINIO_MIRROR_DIR)
 
     try:
         if source_type in ("all", "news"):
@@ -637,8 +636,9 @@ def get_sentiment_narrative_summary(
                     "SELECT report_date, institution, title, object_key, summary_preview FROM dwd_research_reports ORDER BY report_date DESC LIMIT ?",
                     (r_lim,),
                 ).fetchall()
+            contents = read_report_objects([r["object_key"] for r in rows], MINIO_MIRROR_DIR)
             for r in rows:
-                body = read_report_object(r["object_key"], eff_minio) or r["summary_preview"] or ""
+                body = contents.get(r["object_key"]) or r["summary_preview"] or ""
                 docs.append({"date": r["report_date"], "source": f"机构研报·{r['institution']}", "title": r["title"], "content": body[:500], "lang": "zh"})
 
         if source_type == "tech_x":
@@ -698,31 +698,40 @@ def analyze_custom_texts(req: SentimentAnalyzeRequest) -> Dict[str, Any]:
 def list_reports(
     keyword: Optional[str] = None,
     institution: Optional[str] = None,
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    page: Annotated[int, Query(ge=1, le=50000)] = 1,
+    page_size: Annotated[Optional[int], Query(ge=1, le=200)] = None,
 ) -> Dict[str, Any]:
+    from collections import Counter
+    size = page_size if page_size is not None else limit
     conn = get_connection(DB_PATH)
     try:
         clauses = ["1=1"]
         params: List[Any] = []
         if keyword:
-            clauses.append("(title LIKE ? OR summary_preview LIKE ?)")
-            params.extend([f"%{keyword}%", f"%{keyword}%"])
+            clauses.append("(title LIKE ? OR summary_preview LIKE ? OR topics_json LIKE ?)")
+            params.extend([f"%{keyword}%"] * 3)
         if institution:
             clauses.append("institution = ?")
             params.append(institution)
         where_sql = " AND ".join(clauses)
-        total = conn.execute(f"SELECT COUNT(*) FROM dwd_research_reports WHERE {where_sql}", params).fetchone()[0]
+        topics = Counter()
+        total = 0
+        for (encoded,) in conn.execute(f"SELECT topics_json FROM dwd_research_reports WHERE {where_sql}", params):
+            total += 1
+            topics.update(set(json.loads(encoded or "[]")))
         rows = conn.execute(
             f"SELECT id, report_date, institution, title, topics_json, sentiment_score, char_count, summary_preview "
-            f"FROM dwd_research_reports WHERE {where_sql} ORDER BY report_date DESC LIMIT ?",
-            params + [limit],
+            f"FROM dwd_research_reports WHERE {where_sql} ORDER BY report_date DESC, id DESC LIMIT ? OFFSET ?",
+            params + [size, (page-1)*size],
         ).fetchall()
         items = []
         for r in rows:
             d = dict(r)
             d["topics"] = json.loads(d.pop("topics_json") or "[]")
             items.append(d)
-        return {"total": total, "items": items}
+        return {"total": total, "items": items, "page": page, "page_size": size,
+                "topic_counts": dict(sorted(topics.items()))}
     finally:
         conn.close()
 
@@ -736,11 +745,9 @@ def get_report_detail(report_id: int) -> Dict[str, Any]:
             raise HTTPException(status_code=404, detail="研报不存在")
         d = dict(row)
         d["topics"] = json.loads(d.pop("topics_json") or "[]")
-        from pathlib import Path
-        fallback_minio = Path(r"C:\Users\admin\.gemini\antigravity\scratch\shanghaitech-fintech-platform\data\minio\research-reports")
-        eff_minio = MINIO_MIRROR_DIR if MINIO_MIRROR_DIR.exists() else (fallback_minio if fallback_minio.exists() else MINIO_MIRROR_DIR)
-        content = read_report_object(d["object_key"], eff_minio)
-        d["content_markdown"] = content if content is not None else d["summary_preview"]
+        content = read_report_object(d["object_key"], MINIO_MIRROR_DIR)
+        d["full_text_available"] = bool(content)
+        d["content_markdown"] = content or ""
         return d
     finally:
         conn.close()
@@ -762,11 +769,15 @@ def get_data_quality() -> Dict[str, Any]:
                     "SELECT * FROM dq_audit_report WHERE is_deleted = 0 ORDER BY dataset_category, source_file"
                 ).fetchall()
             )
-        # Compute per-category Timeliness (latest ingested business date vs dataset official cutoff)
+        # A scheduled release can be in the future and has no observation yet.
+        calendar_last, schedule_end, observed, scheduled = conn.execute(
+            "SELECT MAX(CASE WHEN fact_val IS NOT NULL THEN occur_date END), "
+            "MAX(occur_date), COUNT(fact_val), COUNT(*) FROM dwd_macro_calendar"
+        ).fetchone()
         latest_dates = {
             "price": (conn.execute("SELECT MAX(trade_date) FROM dwd_asset_price").fetchone()[0], "2026-04-30"),
             "derived": (conn.execute("SELECT MAX(trade_date) FROM dwd_derived_indicator").fetchone()[0], "2026-10-09"),
-            "calendar": (conn.execute("SELECT MAX(occur_date) FROM dwd_macro_calendar").fetchone()[0], "2026-04-30"),
+            "calendar": (calendar_last, "2026-04-30"),
             "news": (conn.execute("SELECT MAX(trade_date) FROM dws_sentiment_daily WHERE source_type IN ('news','tech_x','wechat')").fetchone()[0], "2026-10-13"),
             "report": (conn.execute("SELECT MAX(report_date) FROM dwd_research_reports").fetchone()[0], "2026-10-06"),
         }
@@ -784,6 +795,7 @@ def get_data_quality() -> Dict[str, Any]:
         row["completeness_pct"] = float(row["completeness_pct"])
         items.append(row)
 
+    tolerance_days = 5
     timeliness_by_category = []
     on_time_cnt = 0
     for cat, (max_dt, target_dt) in latest_dates.items():
@@ -793,7 +805,7 @@ def get_data_quality() -> Dict[str, Any]:
             lag_days = max(0, (d_tgt - d_max).days)
         except ValueError:
             lag_days = None
-        ok = lag_days is not None and lag_days <= 5
+        ok = lag_days is not None and lag_days <= tolerance_days
         if ok:
             on_time_cnt += 1
         timeliness_by_category.append(
@@ -803,11 +815,16 @@ def get_data_quality() -> Dict[str, Any]:
                 "target_cutoff_date": target_dt,
                 "lag_days": lag_days,
                 "timeliness_status": "ON_TIME" if ok else ("MISSING" if lag_days is None else "DELAYED"),
+                **({"scheduled_through": schedule_end, "observed_rows": observed,
+                    "rows_without_value": scheduled - observed} if cat == "calendar" else {}),
             }
         )
 
+    paths = {physical_source(x["source_file"]) for x in items if x.get("source_file")}
     total_in = sum(int(x["input_rows"]) for x in items)
     total_ok = sum(int(x["accepted_rows"]) for x in items)
+    reference_rows = sum(int(x["accepted_rows"]) for x in items
+                         if str(x["source_file"]).replace("\\", "/").split("/")[-1] == "代码对照.csv")
     total_bad = sum(int(x["quarantined_rows"]) for x in items)
     total_dup = sum(int(x["duplicate_rows"]) for x in items)
     comp_pct = round(100.0 * total_ok / max(total_in, 1), 4)
@@ -818,16 +835,24 @@ def get_data_quality() -> Dict[str, Any]:
 
     return {
         "summary": {
+            # Older clients expect this alias to count audit records, including Excel sheets.
             "files_audited": len(items),
+            "audit_items": len(items),
+            "physical_files": len(paths),
             "total_input_rows": total_in,
             "total_accepted_rows": total_ok,
+            "accepted_business_rows": total_ok - reference_rows,
+            "accepted_reference_rows": reference_rows,
             "total_quarantined_rows": total_bad,
             "total_duplicate_rows": total_dup,
             "overall_completeness_pct": comp_pct,
             "overall_consistency_pct": consistency_pct,
             "overall_timeliness_pct": timeliness_pct,
+            "on_time_categories": on_time_cnt,
+            "category_count": len(timeliness_by_category),
+            "timeliness_tolerance_days": tolerance_days,
             "timeliness_by_category": timeliness_by_category,
-            "denominator_note": f"有效入库 {total_ok:,} / 原始输入 {total_in:,}（隔离 {total_bad:,} 行）",
+            "denominator_note": f"有效入库 {total_ok:,} / 原始输入 {total_in:,}（业务 {total_ok-reference_rows:,} 行，代码对照 {reference_rows:,} 行，隔离 {total_bad:,} 行）",
         },
         "items": items,
     }
@@ -863,8 +888,9 @@ def get_quarantine_samples(
 
 
 def _current_lineage(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Warehouses built before table-level lineage lack the 2x2 table: serve the current definition for them."""
-    if any(r["target_node"] == "ads_quadrant_daily" for r in rows):
+    """Serve the current pipeline definition when the stored graph predates the fusion signals."""
+    routes = {(r.get("source_node"), r.get("target_node")) for r in rows}
+    if all((source, target) in routes for source, _, target, _, _ in LINEAGE_EDGES):
         return rows
     keys = ("source_node", "source_layer", "target_node", "target_layer", "transform_desc")
     return [{"id": i, **dict(zip(keys, edge))} for i, edge in enumerate(LINEAGE_EDGES, 1)]

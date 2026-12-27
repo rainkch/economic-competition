@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Deque, Dict, Optional
 
 import jwt
+from pipeline.portfolio import VERSION as CALCULATION_VERSION
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -166,7 +167,7 @@ class LocalTTLCache:
         # L2 Redis lookup if connected
         if self._redis is not None:
             try:
-                raw = self._redis.get(f"fintech:object:{key}")
+                raw = self._redis.get(f"fintech:object:{CALCULATION_VERSION}:{key}")
                 if raw is not None:
                     val = json.loads(raw)
                     with self._lock:
@@ -193,7 +194,7 @@ class LocalTTLCache:
                 self._store.popitem(last=False)
         if self._redis is not None:
             try:
-                self._redis.set(f"fintech:object:{key}", json.dumps(value, ensure_ascii=False, default=str), ex=max(int(ttl_s), 5))
+                self._redis.set(f"fintech:object:{CALCULATION_VERSION}:{key}", json.dumps(value, ensure_ascii=False, default=str), ex=max(int(ttl_s), 5))
             except Exception:
                 pass
 
@@ -204,7 +205,7 @@ class LocalTTLCache:
                 del self._store[k]
         if self._redis is not None:
             try:
-                for rk in self._redis.scan_iter(match=f"fintech:object:{prefix}*"):
+                for rk in self._redis.scan_iter(match=f"fintech:object:{CALCULATION_VERSION}:{prefix}*"):
                     self._redis.delete(rk)
             except Exception:
                 pass

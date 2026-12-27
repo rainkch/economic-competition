@@ -99,7 +99,8 @@ export default function GovernanceInspector({ model, token, permInfo, theme = "d
           <div style={{ fontSize: 22, fontWeight: 700, color: "#10b981", marginTop: 4 }}>
             {qSum.overall_completeness_pct ?? "--"}%
           </div>
-          <div style={{ color: textMuted, fontSize: 11, marginTop: 4 }}>{qSum.denominator_note || "77 个源文件审计"}</div>
+          <div style={{ color: textMuted, fontSize: 11, marginTop: 4 }}>{qSum.denominator_note || "等待数据质量明细"}</div>
+          {qSum.physical_files != null && qSum.audit_items != null && <div style={{ color: textMuted, fontSize: 11, marginTop: 4 }}>原始文件 {qSum.physical_files} 份 · 指纹审计 {qSum.audit_items} 项</div>}
         </div>
         <div style={{ background: cardBg, border: `1px solid ${borderCol}`, borderRadius: 14, padding: 14, minWidth: 0 }}>
           <div style={{ color: textMuted, fontSize: 12 }}>数据质量 · 一致性 (Consistency)</div>
@@ -111,12 +112,12 @@ export default function GovernanceInspector({ model, token, permInfo, theme = "d
           </div>
         </div>
         <div style={{ background: cardBg, border: `1px solid ${borderCol}`, borderRadius: 14, padding: 14, minWidth: 0 }}>
-          <div style={{ color: textMuted, fontSize: 12 }}>数据质量 · 时效性 (Timeliness)</div>
+          <div style={{ color: textMuted, fontSize: 12 }}>按各类截止日计算的时效达标率</div>
           <div style={{ fontSize: 22, fontWeight: 700, color: "#7c3aed", marginTop: 4 }}>
             {qSum.overall_timeliness_pct ?? "--"}%
           </div>
           <div style={{ color: textMuted, fontSize: 11, marginTop: 4 }}>
-            五类数据源最新截止日全部对齐准点 (ON_TIME)
+            {qSum.category_count ? `${qSum.on_time_categories} / ${qSum.category_count} 类达标 · 允许滞后 ${qSum.timeliness_tolerance_days} 个自然日` : "等待时效核查结果"}
           </div>
         </div>
         <div style={{ background: cardBg, border: `1px solid ${borderCol}`, borderRadius: 14, padding: 14, minWidth: 0 }}>
@@ -170,14 +171,18 @@ export default function GovernanceInspector({ model, token, permInfo, theme = "d
           </div>
 
           <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: textMain }}>
-            五类数据集时效性核查 (Timeliness Audit)
+            五类数据的可用日期与考核截止日
           </div>
           <div className="gov-time-grid">
             {(qSum.timeliness_by_category || []).map((t) => (
               <div key={t.dataset_category} style={{ background: subBg, border: `1px solid ${borderCol}`, borderRadius: 6, padding: 8, fontSize: 11 }}>
-                <div style={{ fontWeight: 700, color: textMain }}>{t.dataset_category}</div>
-                <div style={{ color: textMuted, marginTop: 2 }}>{t.latest_date}</div>
-                <div style={{ color: "#10b981", marginTop: 2, fontWeight: 600 }}>{t.timeliness_status} (滞后 {t.lag_days}d)</div>
+                <div style={{ fontWeight: 700, color: textMain }}>{{price:"资产价格",derived:"衍生指标",calendar:"宏观日历",news:"新闻与舆情",report:"研报"}[t.dataset_category] ?? t.dataset_category}</div>
+                <div style={{ color: textMuted, marginTop: 2 }}>{t.dataset_category === "calendar" ? "已有实际值至" : "最新记录至"} {t.latest_date || "—"}</div>
+                <div style={{ color: textMuted }}>截止 {t.target_cutoff_date || "—"}</div>
+                <div style={{ color: t.timeliness_status === "ON_TIME" ? (isLight ? "#06745b" : "#34d399") : (isLight ? "#aa5000" : "#ffbf6e"), marginTop: 2, fontWeight: 600 }}>
+                  {t.timeliness_status === "ON_TIME" ? "达标" : t.lag_days == null ? "缺少日期" : "未达标"}{t.lag_days != null ? ` · 滞后 ${t.lag_days} 天` : ""}
+                </div>
+                {t.scheduled_through && <div style={{ color: textMuted }}>另有排期至 {t.scheduled_through}</div>}
               </div>
             ))}
           </div>

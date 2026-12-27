@@ -21,11 +21,12 @@ if not exist ".env" (
         python scripts\gen_env.py || goto failed
     )
 )
-if /i "%~1"=="--build" (
-    docker compose up -d --build --wait || goto failed
-) else (
+if /i "%~1"=="--reuse" (
     docker compose up -d --wait || goto failed
+) else (
+    docker compose up -d --build --wait || goto failed
 )
+docker compose exec -T api-gateway python -c "import json,urllib.request as u,sys; r=json.load(u.urlopen('http://127.0.0.1:8000/api/v1/system/release',timeout=10)); print('Warehouse',r.get('origin'),r.get('as_of'),r.get('model_version')); sys.exit(0 if r.get('aligned') else 1)" || goto failed
 echo Dashboard ready at http://127.0.0.1:3100
 if exist ".env" echo Local login credentials are stored in .env
 if /i not "%~1"=="--no-browser" start "" "http://127.0.0.1:3100"

@@ -346,7 +346,7 @@ export default function TopControlBar({
         <button
           type="button"
           onClick={() => onOpenTimeMachine(regime?.trade_date)}
-          title={`历史截面还原 · 样本期末 ${regime?.trade_date || "--"}（点击回溯 2005–2026 任意交易日五类数据切面）`}
+          title={`历史截面还原 · 样本期末 ${regime?.trade_date || "--"}（点击回溯 正式样本内的项目日数据）`}
           style={pillCtrlStyle}
         >
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style={{ opacity: 0.72, flexShrink: 0 }}>

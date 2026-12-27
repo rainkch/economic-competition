@@ -8,10 +8,10 @@ Solves two core modeling challenges in heterogeneous financial datasets:
    - M4 News & Macro Commentary (900.7k full-body news 2023.08+ & 7,218 chief macro WeChat 2015.07+)
    - M5 Institutional Fund-Flow Reports & Overseas Tech Posts (1,000 MinIO Markdown reports 2024.05+ & 41.4k X posts 2024.07+)
    Training per-modality specialist models on each dataset's active lifecycle with causal availability gating (Late-Fusion)
-   prevents zero-padding bias and unlocks orthogonal alpha.
+   allows an out-of-sample comparison against early fusion.
 2. Three-Generation Financial Text Factor Evolution:
-   - Gen-1 (1D Word-Count): Naive title keyword counting (Standalone Text OOS AUC 0.4654)
-   - Gen-2 (6D Domain Regex): Topic-filtered bag-of-words counting (Standalone Text OOS AUC 0.5768; degrades in 2024-26 noisy wire era)
+   - Gen-1 (1D Word-Count): Naive title keyword counting
+   - Gen-2 (6D Domain Regex): Topic-filtered bag-of-words counting
    - Gen-3 (Syntactic Clause Parser + Causal LSA Narrative Novelty + Attention Entropy Herding + Quantitative Flow Magnitude):
      Handles contrastive pivots ('虽然A，但B'), scoped negation ('未出现违约'), action-halt ('终止回购'), expectation-failure ('降息预期落空'),
      retail Q&A question stripping, corporate PR filtering, reflation vs inflation disambiguation, pre-2022 LSA semantic unusualness
@@ -36,6 +36,8 @@ from sklearn.metrics import roc_auc_score
 from sklearn.preprocessing import StandardScaler
 
 from pipeline import quadrant_state as q_mod
+from pipeline import portfolio as pf
+from pipeline.alert_evidence import forward_loss
 from pipeline.cleaner_core import (
     CORP_NEG_ZH_RE,
     CORP_POS_ZH_RE,
@@ -73,7 +75,7 @@ def apply_measured_findings(payload: Dict[str, Any]) -> Dict[str, Any]:
     """Rewrite every metric quoted in narrative text from the measured ablation tables in the same payload."""
     full = {r["code"]: r for r in payload.get("ablation_full_oos", [])}
     rich = {r["code"]: r for r in payload.get("ablation_rich_overlap", [])}
-    if not {"EARLY_LR", "EARLY_GBDT", "M1_PRICE", "M4_OLD_1D", "M4_REGEX_6D", "M4_NEW_6D", "M1_M5_FULL"} <= set(full) or "M1_M5_FULL" not in rich:
+    if not {"EARLY_LR", "EARLY_GBDT", "M1_PRICE", "M1_M3_CAL", "M4_OLD_1D", "M4_REGEX_6D", "M4_NEW_6D", "M1_M5_FULL"} <= set(full) or "M1_M5_FULL" not in rich:
         return payload
     text_auc = payload.get("standalone_text_oos_auc")
     auc = {k: f"{r['oos_auc']:.4f}" for k, r in full.items()}
@@ -100,7 +102,7 @@ def apply_measured_findings(payload: Dict[str, Any]) -> Dict[str, Any]:
             f"句法与叙事因子单独使用为 {text_auc}。"
         ),
     }
-    system = {"1.": "M4_OLD_1D", "2.": "M4_REGEX_6D", "6.": "M1_M5_FULL"}
+    system = {"1.": "M4_OLD_1D", "2.": "M4_REGEX_6D", "6.": "M4_NEW_6D"}
     for row in payload.get("nlp_paradigm_benchmark", []):
         code = system.get(str(row.get("paradigm", ""))[:2])
         if code:
@@ -341,18 +343,15 @@ def _extract_multidim_text_daily(conn: sqlite3.Connection, minio_dir: Path = MIN
     tx_daily["tech_weighted_sent"] = tx_daily["w_score"] / tx_daily["w"].replace(0, np.nan)
 
     # 1,000 Institutional Global Fund-Flow Markdown Reports (glossary-stripped quantitative magnitude + z-score parser)
-    fallback_minio = Path(r"C:\Users\admin\.gemini\antigravity\scratch\shanghaitech-fintech-platform\data\minio\research-reports")
-    eff_minio = minio_dir if minio_dir.exists() else (fallback_minio if fallback_minio.exists() else minio_dir)
-    rep = pd.read_sql_query("SELECT report_date, title, object_key, summary_preview FROM dwd_research_reports", conn)
+    from pipeline.report_archive import report_bytes
+
+    rep = pd.read_sql_query("SELECT report_date, title, object_key FROM dwd_research_reports", conn)
+    documents = dict(report_bytes(rep.object_key, minio_dir))
     rep_rows = []
     minio_parsed = 0
     for r in rep.itertuples(index=False):
-        md_path = eff_minio / str(r.object_key)
-        if md_path.exists():
-            body = md_path.read_text(encoding="utf-8", errors="replace")
-            minio_parsed += 1
-        else:
-            body = str(r.summary_preview or "")
+        body = documents[r.object_key].decode("utf-8", errors="replace")
+        minio_parsed += 1
         full_t = f"{r.title}\n{body}"
         eq_in = len(EQ_INFLOW_RE.findall(full_t))
         eq_out = len(EQ_OUTFLOW_RE.findall(full_t))
@@ -405,10 +404,10 @@ def _extract_multidim_text_daily(conn: sqlite3.Connection, minio_dir: Path = MIN
     return cal_grid, stats
 
 
-def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
+def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH, *, audit=None, persist=True) -> Dict[str, Any]:
     """Execute strict causal 5-dataset modality-specific modeling & Gen-3 syntactic/novelty text ablation."""
     t0 = time.perf_counter()
-    from pipeline.feature_regime import build_feature_matrix
+    from pipeline.feature_regime import build_feature_matrix, ALLOC_WEIGHTS
 
     conn = get_connection(db_path)
     try:
@@ -422,6 +421,8 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
             "WHERE fact_val IS NOT NULL AND forecast_val IS NOT NULL",
             conn,
         )
+        joint = pf.joint_closes(conn, idx)
+        g_df = pd.read_sql_query("SELECT trade_date, regime_id FROM ads_market_regime ORDER BY trade_date", conn)
         q_df = pd.read_sql_query("SELECT trade_date, regime_id FROM ads_quadrant_daily ORDER BY trade_date", conn)
     finally:
         conn.close()
@@ -496,25 +497,11 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
     c_inf = cal.loc[is_inf].groupby("d")["norm_surp"].mean().reindex(t_cal.index).fillna(0.0).rolling(20, min_periods=1).sum()
     cal_f = pd.DataFrame({"cal_growth_surp20": c_gro, "cal_infl_surp20": c_inf}, index=t_cal.index).reindex(idx).ffill().fillna(0.0)
 
-    ret_df = (
-        pd.DataFrame(
-            {
-                "沪深300": panel["沪深300"].pct_change(fill_method=None),
-                "标普500": panel["标普500"].pct_change(fill_method=None),
-                "COMEX黄金": panel["COMEX黄金期货"].pct_change(fill_method=None),
-                "中债10Y": -panel["中国10年国债收益率"].diff() * 0.08,
-                "美债10Y": -panel["美国10年期国债收益率"].diff() * 0.08,
-            },
-            index=idx,
-        )
-        .replace([np.inf, -np.inf], np.nan)
-        .fillna(0.0)
-        .clip(-0.15, 0.15)
-    )
+    ret_df = pf.asset_returns(panel)
 
     eq_nav = (1.0 + 0.5 * ret_df["沪深300"] + 0.5 * ret_df["标普500"]).cumprod()
-    fwd_min20 = pd.concat([eq_nav.shift(-k) for k in range(1, 21)], axis=1).min(axis=1) / eq_nav - 1.0
-    y_stress = (fwd_min20 <= -0.035).astype(int)
+    fwd_min20 = forward_loss(eq_nav)
+    y_stress = fwd_min20.dropna().le(-.035).astype(int)
 
     m5_prob_gated = tf_tr["m5_prob"].copy()  # keep NaN prior to 2024.05 for causal availability gating!
     X_df = pd.concat([feats, deriv_enh, cal_f, tf_tr.drop(columns=["m5_prob"]).fillna(0.0)], axis=1)
@@ -603,7 +590,12 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
     s5_full = blend([(p_m1_all, 0.54), (p_m2_all, 0.12), (p_m3_all, 0.12), (p_m4_all, 0.15), (p_m5_all, 0.07)], latest_dates)
 
     q_ser = pd.Series(q_df["regime_id"].to_numpy(), index=pd.to_datetime(q_df["trade_date"])).reindex(idx).ffill().fillna(0).astype(int)
-    assets = list(q_mod.ASSETS)
+    g_ser = pd.Series(g_df["regime_id"].to_numpy(), index=pd.to_datetime(g_df["trade_date"])).reindex(idx)
+    if g_ser.isna().any() or not np.isfinite(s5_full).all():
+        raise ValueError("Incomplete regime or walk-forward signal history")
+    g_weights = np.array([[ALLOC_WEIGHTS[k][a] for a in pf.ASSETS] for k in range(4)])
+    q_weights = np.array(q_mod.WEIGHTS)
+    assets = list(pf.ASSETS)
 
     def evaluate_stage(prob_s: pd.Series, dts: pd.DatetimeIndex, code: str, title: str, arch: str) -> Dict[str, Any]:
         sp = prob_s.reindex(dts).dropna()
@@ -615,21 +607,14 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
         lift = prec / max(base_rate, 1e-6)
 
         r_sub = ret_df.loc[sp.index, assets]
-        qp = q_ser.shift(1).loc[sp.index].fillna(0).astype(int)
-        pp = prob_s.shift(1).reindex(sp.index).fillna(0.50)  # Neutral tilt when no prior forecast exists.
-        W_rows = []
-        for rq, pr in zip(qp, pp):
-            bw = np.array(q_mod.WEIGHTS[int(rq)], dtype=float)
-            tilt = float(np.clip((pr - 0.50) * 0.75, -0.12, 0.25))
-            w_n = np.clip(bw + np.array([-0.55 * tilt, -0.45 * tilt, 0.45 * tilt, 0.30 * tilt, 0.25 * tilt]), 0.0, 0.70)
-            W_rows.append(w_n / w_n.sum())
-        W = np.vstack(W_rows)
-        turn = 0.5 * np.abs(W - np.vstack([W[0:1], W[:-1]])).sum(axis=1)
-        nr = (W * r_sub.to_numpy()).sum(axis=1) - turn * 0.0010
+        # Hold the homepage anchor constant across stages. Only the stress score changes.
+        weights = pf.fusion_targets(q_weights[q_ser.loc[sp.index]], g_weights[g_ser.loc[sp.index]], sp.to_numpy())
+        nr = pf.simulate(r_sub, weights, joint.loc[sp.index]).net
         nav = (1.0 + nr).cumprod()
-        ann_ret = float((nav[-1] ** (252.0 / len(nav)) - 1.0) * 100.0)
-        sharpe = float((np.mean(nr) / np.std(nr, ddof=1)) * np.sqrt(252.0))
-        mdd = float(((nav / np.maximum.accumulate(nav)) - 1.0).min() * 100.0)
+        summary = pf.metrics(nr, pd.Series(nav, index=sp.index))
+        ann_ret = summary["ann_return_pct"]
+        sharpe = float(np.mean(nr) / max(np.std(nr, ddof=1), 1e-12) * np.sqrt(pf.frequency(sp.index)))
+        mdd = summary["max_drawdown_pct"]
         return {
             "code": code,
             "title": title,
@@ -702,7 +687,7 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
             "span": "2000-01 ~ 2026-04",
             "role": "微观流动性与拥挤度温度计",
             "specialist_model": "高低频双通道因果滚动 Z-PCA 偏离度子模型",
-            "unique_value": "与价格预测相关性仅 -0.081，在指数尚未破位前捕捉衍生品成交放量/缩量与横截面离散异常。",
+            "unique_value": f"与价格子模型得分相关系数 {corr_df.iloc[0, 1]:.3f}，用于补充成交放量、缩量与横截面离散信息。",
             "latest_stress_prob_pct": round(float(p_m2_all.iloc[-1]) * 100.0, 1),
         },
         {
@@ -722,7 +707,7 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
             "span": "公众号 2015+ / 新闻正文 2023.08+",
             "role": "句法去噪极性、LSA 叙事突变与注意力羊群放大器",
             "specialist_model": "生命周期解耦句法语用（否定/转折/问答剥离）+ 因果 LSA 语义新颖度 + 香农主题羊群熵子模型",
-            "unique_value": f"独立纯文本样本外 AUC 高达 {standalone_text_auc}（远超旧词频 0.4654 与纯正则 0.5768），见 apply_measured_findings。",
+            "unique_value": "",  # populated from the actual OOS ladder
             "latest_stress_prob_pct": round(float(p_m4_all.iloc[-1]) * 100.0, 1),
         },
         {
@@ -732,7 +717,7 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
             "span": "2024-05 ~ 2026-10",
             "role": "跨境机构资金流量级与 AI 景气慢变量",
             "specialist_model": "剥离名词释义的亿美元/亿元级申赎 + Z-Score 解析 + 否定感知对数互动加权子模型",
-            "unique_value": "剔除研报末尾名词解释字典假阳性与 67%+ 娱乐推文噪音，见 apply_measured_findings。",
+            "unique_value": "",
             "latest_stress_prob_pct": round(float(p_m5_all.dropna().iloc[-1]) * 100.0, 1) if p_m5_all.notna().any() else 50.0,
         },
     ]
@@ -783,32 +768,18 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
     ]
 
     nlp_paradigm_benchmark = [
-        {"paradigm": "1. 旧版 1D 标题词频均值", "standalone_oos_auc": 0.4654, "overlap_24_26_auc": 0.4331, "system_oos_auc": None, "verdict": "被公关软文、董秘问答与否定词稀释，低于随机基线"},
-        {"paradigm": "2. 第2代 6D 领域正则词袋计数", "standalone_oos_auc": 0.5768, "overlap_24_26_auc": 0.4707, "system_oos_auc": None, "verdict": "宏观过滤有效，但在 2024–26 海量快讯期受转折/否定/复盘回声干扰退化"},
-        {"paradigm": "3. 去水印有监督 SESTM (TF-IDF 投影)", "standalone_oos_auc": 0.4760, "overlap_24_26_auc": 0.3281, "system_oos_auc": 0.5843, "verdict": "高维 n-gram 在约 130 个独立 20 日宏观回撤周期上过拟合历史事件专名（如疫/战）"},
-        {"paradigm": "4. 从头训练多尺度 1D-TextCNN + Attention (GPU)", "standalone_oos_auc": 0.4746, "overlap_24_26_auc": 0.4932, "system_oos_auc": 0.5797, "verdict": "端到端万级参数在小样本宏观尾部标签上方差过大"},
-        {"paradigm": "5. 预训练 BGE-small-zh-v1.5 语义向量原型/探针 (GPU)", "standalone_oos_auc": 0.4289, "overlap_24_26_auc": 0.3909, "system_oos_auc": 0.5799, "verdict": "检索型语义空间按话题聚簇（『大幅降息』与『大幅加息』余弦相似度 >0.92），模糊多空符号"},
-        {"paradigm": "6. 第3代 句法语用解析 + 因果 LSA 叙事突变 + 羊群熵 + 量级资金流 (当前生产采用)", "standalone_oos_auc": standalone_text_auc, "overlap_24_26_auc": 0.5643, "system_oos_auc": None, "verdict": "12/12 语言陷阱全通过，零外部大模型下载依赖，全期与重叠期 AUC / Lift 全面领先"},
+        {"paradigm": "1. 标题词频均值"},
+        {"paradigm": "2. 六维领域词袋"},
+        {"paradigm": "6. 句法与语用、叙事突变和主题熵"},
     ]
-
+    for row, scores in zip(nlp_paradigm_benchmark, [p_m4_old_all, p_m4_reg_all, p_m4_all]):
+        for name, window in [("standalone_oos_auc", eval_dates), ("overlap_24_26_auc", overlap_dates)]:
+            observed = scores.reindex(window).dropna()
+            row[name] = round(float(roc_auc_score(y_stress.loc[observed.index], observed)), 4)
+        row["verdict"] = "按当前标签重算，独立文本得分与系统融合得分分别比较"
     payload = {
         "as_of": last_str,
         "target_definition": "未来 20 个项目日内，中美权益等权组合相对当日净值的最低收益率 ≤ -3.5%（训练与评估间隔 20 个项目日）",
-        "key_findings": {
-            "why_separate_models": (
-                "五类官方数据呈典型『阶梯式起始非对称分布』（价格1970+、衍生2000+、日历2012+、公众号2015+、新闻正文2023.08+、研报/推文2024.05+）。"
-                "若粗暴拼接成单一宽表模型（Early-Fusion），早年文本缺失填零严重扭曲分裂阈值，样本外 AUC 见消融表；"
-                "按每类数据有效生命周期独立训练专属子模型（包括将 2015+ 首席宏观公众号与 2023.09+ 90万新闻子模型特征空间彻底解耦）并做因果门控融合（Late-Fusion），"
-                "全期与重叠期指标见消融表。"
-            ),
-            "why_multidim_text": (
-                f"在扫描的 {text_stats['news_docs_scanned']:,} 条新闻与 {text_stats['tech_tweets_total']:,} 条海外推文中，"
-                f"自动剥离了 {text_stats['news_corporate_pr_filtered']:,} 条企业公关软文、投资者互动提问前缀与研报末尾名词释义噪音。"
-                f"横向实测 6 大 NLP 范式表明：从头训练神经/TF-IDF 模型易过拟合有限宏观周期，检索型通用向量易混淆同话题反极性政策；"
-                f"升级为『句法语用否定/转折解析 + 因果 LSA 语义叙事突变度 + 主题注意力羊群熵 + 资金流金额/Z-Score 解析』后，"
-                f"纯文本独立 OOS AUC 从 0.4654（旧词频）/ 0.5768（词袋正则）跃升至 {standalone_text_auc}。"
-            ),
-        },
         "text_extraction_audit": text_stats,
         "standalone_text_oos_auc": standalone_text_auc,
         "nlp_paradigm_benchmark": nlp_paradigm_benchmark,
@@ -825,7 +796,31 @@ def run_multimodal_ablation_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
     }
 
     apply_measured_findings(payload)
+    payload["calculation_version"] = pf.VERSION
+    payload["score_note"] = "风险分仅用于排序，不等于经校准的发生概率"
+    payload["portfolio_method"] = "2×2 主导的 78/22 配置逐日融合，各组仅更换风险分，单边 10bp，收益夏普按零利率"
+    payload["score_mean_pct"] = round(100 * float(s5_full.loc[eval_dates].mean()), 2)
+    payload["event_rate_pct"] = round(100 * float(y_stress.loc[eval_dates].mean()), 2)
+    payload["evaluated_to"] = str(eval_dates[-1].date())
+    payload["signal_from"] = str(latest_dates[0].date())
+    payload["signal_days"] = len(latest_dates)
+    if audit is not None:
+        # All alternatives share exactly the same dates and outcomes. The extra M5
+        # control keeps the other four coefficients in their full-model proportions.
+        four_matched = blend([(p_m1_all, .54), (p_m2_all, .12), (p_m3_all, .12), (p_m4_all, .15)], latest_dates)
+        scores = pd.DataFrame({"price": s1, "structured": s3, "text": s4_new,
+                               "matched_no_m5": four_matched, "full": s5_full}).loc[eval_dates]
+        audit(y_stress.loc[eval_dates], scores)
+    if not persist:
+        return payload
+    # Atomically publish only scores generated using the corresponding point-in-time fit.
     with db_cursor(db_path) as cur:
+        cur.execute("CREATE TABLE IF NOT EXISTS ads_fusion_signal (trade_date TEXT PRIMARY KEY, "
+                    "stress_score REAL NOT NULL CHECK(stress_score BETWEEN 0 AND 1), calculation_version TEXT NOT NULL)")
+        cur.execute("DELETE FROM ads_fusion_signal")
+        cur.executemany("INSERT INTO ads_fusion_signal VALUES (?,?,?)", [
+            (d.date().isoformat(), float(v), pf.VERSION) for d, v in s5_full.items()
+        ])
         cur.execute(
             "INSERT OR REPLACE INTO ads_model_diagnostics (diag_key, payload_json) VALUES (?, ?)",
             ("multimodal_ablation", json.dumps(payload, ensure_ascii=False)),

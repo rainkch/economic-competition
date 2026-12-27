@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from contextlib import asynccontextmanager
+import threading
 import json
 from pathlib import Path
 import sqlite3
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Literal
 
 import numpy as np
 import pandas as pd
@@ -13,11 +15,18 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from pipeline import quadrant_state as q
+from pipeline import portfolio as pf
 from pipeline.database import DB_PATH, get_connection
 from pipeline.feature_regime import ALLOC_WEIGHTS, CORE_COLS, REGIME_META, _load_price_panel, simulate_what_if_regime
 from services.common.storage_adapters import clickhouse_query_all, is_docker_mode, mysql_query_all
 
-app = FastAPI(title="Market Regime Feature & Model Service", version="1.2.0")
+@asynccontextmanager
+async def _lifespan(app):
+    warm_backtest_panel()
+    yield
+
+
+app = FastAPI(title="Market Regime Feature & Model Service", version="1.2.0", lifespan=_lifespan)
 
 
 class WhatIfRequest(BaseModel):
@@ -134,6 +143,9 @@ def get_diagnostics() -> Dict[str, Any]:
     try:
         rows = conn.execute("SELECT diag_key, payload_json FROM ads_model_diagnostics").fetchall()
         data = {r["diag_key"]: json.loads(r["payload_json"]) for r in rows}
+        data["calendar_note"] = pf.CALENDAR_NOTE
+        for record in data.get("model_comparison", []):
+            record["model"] = record["model"].replace(" (本平台主模型)", "（跨资产风险画像）")
         if "backtest" in data:
             data["backtest"]["ratio_method"] = "历史兼容字段 sharpe 为几何年化收益/年化波动；扣息超额夏普见 /api/v1/regimes/macro 的 execution"
         for row in data.get("model_comparison", []):
@@ -144,7 +156,10 @@ def get_diagnostics() -> Dict[str, Any]:
         quad = data.get("quadrant", {})
         checks = dict(quad.get("shared_alerts", {}))
         checks["R_REGIME_RISK_OFF"] = quad.get("alert_validation", {}).get("GMM避险")
+        recent = dict(quad.get("shared_alerts_oos", {}))
+        recent["R_REGIME_RISK_OFF"] = quad.get("alert_validation_oos", {}).get("GMM避险")
         for alert in data.get("alert_backtest", []):
+            alert["oos"] = recent.get(alert["rule_code"])
             stats = checks.get(alert["rule_code"])
             if stats:
                 alert.update({k: stats[k] for k in ("base_rate", "precision", "lift", "early_warnings", "episodes", "median_lead")})
@@ -279,7 +294,7 @@ def _compute_historical_features_at(conn: sqlite3.Connection, as_of: str, feat_m
     hs300, spx, ndx, hsi = col_like("沪深300"), col_like("标普500"), col_like("纳斯达克100"), col_like("恒生指数")
     gold, oil, copper, dxy = col_like("COMEX黄金"), col_like("WTI原油"), col_like("COMEX铜"), col_like("美元指数")
     us10y, cn10y, cn1y = col_like("美国10年期国债"), col_like("中国10年国债"), col_like("中国1年国债")
-    hs_r, spx_r = hs300.pct_change(fill_method=None), spx.pct_change(fill_method=None)
+    hs_r, spx_r = hs300.ffill().pct_change(fill_method=None), spx.ffill().pct_change(fill_method=None)
     eq_blend = (hs300 / max(float(hs300.bfill().iloc[0]), 1e-6) + spx / max(float(spx.bfill().iloc[0]), 1e-6)) / 2.0
 
     f_df = pd.DataFrame(index=panel.index)
@@ -287,8 +302,8 @@ def _compute_historical_features_at(conn: sqlite3.Connection, as_of: str, feat_m
     f_df["spx_ret20"] = spx.pct_change(20, fill_method=None)
     f_df["ndx_ret20"] = ndx.pct_change(20, fill_method=None)
     f_df["hsi_ret20"] = hsi.pct_change(20, fill_method=None)
-    f_df["hs300_vol20"] = hs_r.rolling(20, min_periods=10).std() * np.sqrt(252.0)
-    f_df["spx_vol20"] = spx_r.rolling(20, min_periods=10).std() * np.sqrt(252.0)
+    f_df["hs300_vol20"] = pf.realized_vol(hs_r)
+    f_df["spx_vol20"] = pf.realized_vol(spx_r)
     f_df["global_eq_dd60"] = eq_blend / eq_blend.rolling(60, min_periods=20).max() - 1.0
     f_df["gold_mom20"] = gold.pct_change(20, fill_method=None)
     f_df["oil_mom20"] = oil.pct_change(20, fill_method=None)
@@ -340,8 +355,14 @@ def _compute_historical_features_at(conn: sqlite3.Connection, as_of: str, feat_m
 
 @app.get("/regimes/snapshot")
 def get_regime_snapshot(trade_date: Optional[str] = None) -> Dict[str, Any]:
-    """Cross-5-dataset historical time-machine snapshot for any trading date (2005-2026)."""
-    req_date = (trade_date or "").strip()[:10] or None
+    """Date-close information only. Ex-post outcomes have a separate, opt-in route."""
+    req_date = (trade_date or "").strip() or None
+    if req_date:
+        try:
+            if datetime.strptime(req_date, "%Y-%m-%d").date().isoformat() != req_date:
+                raise ValueError
+        except ValueError as exc:
+            raise HTTPException(422, "请提供有效日期 YYYY-MM-DD") from exc
     conn = get_connection(DB_PATH)
     try:
         if req_date:
@@ -357,6 +378,10 @@ def get_regime_snapshot(trade_date: Optional[str] = None) -> Dict[str, Any]:
             raise HTTPException(status_code=404, detail="尚未生成市场状态序列")
 
         as_of = str(q_row["trade_date"])[:10]
+        bounds = conn.execute("SELECT MIN(trade_date), MAX(trade_date) FROM ads_quadrant_daily").fetchone()
+        alignment = "exact"
+        if req_date and req_date != as_of:
+            alignment = "after_sample" if req_date > bounds[1] else "before_sample" if req_date < bounds[0] else "missing_project_date"
         g_row = conn.execute(
             "SELECT * FROM ads_market_regime WHERE trade_date <= ? ORDER BY trade_date DESC LIMIT 1",
             (as_of,),
@@ -430,10 +455,8 @@ def get_regime_snapshot(trade_date: Optional[str] = None) -> Dict[str, Any]:
 
         dt = datetime.strptime(as_of, "%Y-%m-%d")
         d_m3 = (dt - timedelta(days=3)).strftime("%Y-%m-%d")
-        d_p3 = (dt + timedelta(days=3)).strftime("%Y-%m-%d")
         d_m2 = (dt - timedelta(days=2)).strftime("%Y-%m-%d")
         d_m25 = (dt - timedelta(days=25)).strftime("%Y-%m-%d")
-        d_p5 = (dt + timedelta(days=5)).strftime("%Y-%m-%d")
 
         cal_rows = conn.execute(
             """
@@ -443,7 +466,7 @@ def get_regime_snapshot(trade_date: Optional[str] = None) -> Dict[str, Any]:
             ORDER BY ABS(COALESCE(surprise, 0)) DESC, occur_date DESC
             LIMIT 8
             """,
-            (d_m3, d_p3),
+            (d_m3, as_of),
         ).fetchall()
 
         news_rows = conn.execute(
@@ -464,7 +487,7 @@ def get_regime_snapshot(trade_date: Optional[str] = None) -> Dict[str, Any]:
             ORDER BY ABS(COALESCE(sentiment_score, 0)) DESC, id DESC
             LIMIT 3
             """,
-            (d_m25, d_p3),
+            (d_m25, as_of),
         ).fetchall()
         headlines = [dict(r, channel="news") for r in news_rows] + [dict(r, channel="wechat") for r in wx_rows]
 
@@ -476,7 +499,7 @@ def get_regime_snapshot(trade_date: Optional[str] = None) -> Dict[str, Any]:
             ORDER BY ABS(julianday(report_date) - julianday(?)) ASC, id DESC
             LIMIT 4
             """,
-            (d_m25, d_p5, as_of),
+            (d_m25, as_of, as_of),
         ).fetchall()
         reports_out = []
         for rr in rep_rows:
@@ -486,6 +509,7 @@ def get_regime_snapshot(trade_date: Optional[str] = None) -> Dict[str, Any]:
 
         return {
             "requested_date": req_date or as_of,
+            "alignment": alignment, "sample_start": bounds[0], "sample_end": bounds[1],
             "trade_date": as_of,
             "quadrant": q_dict,
             "gmm": g_dict,
@@ -546,53 +570,93 @@ _BT_PRESETS: Dict[str, Dict[str, Dict[int, Dict[str, float]]]] = {
     },
 }
 _BT_MEMO: Dict[str, Any] = {}
+_BT_LOCK = threading.Lock()
+
+
+def warm_backtest_panel():
+    if not DB_PATH.is_file():
+        return
+    try:
+        _ensure_backtest_panel()
+    except (HTTPException, sqlite3.Error, pd.errors.DatabaseError, ValueError, KeyError):
+        # Empty development warehouses still need the other health/diagnostic routes.
+        return
 
 
 def _ensure_backtest_panel() -> Dict[str, Any]:
-    if _BT_MEMO:
+    # At most one cold load. Replace the mapping rather than modifying an in-flight backtest.
+    global _BT_MEMO
+    with _BT_LOCK:
+        key = (str(DB_PATH), DB_PATH.stat().st_mtime_ns, pf.VERSION)
+        if _BT_MEMO.get("key") != key:
+            _BT_MEMO = _build_panel(key)
         return _BT_MEMO
+
+
+def _build_panel(key):
     conn = get_connection(DB_PATH)
     try:
-        panel = _load_price_panel(conn)
-        q_df = pd.read_sql_query("SELECT trade_date, regime_id FROM ads_quadrant_daily ORDER BY trade_date", conn)
-        g_df = pd.read_sql_query("SELECT trade_date, regime_id FROM ads_market_regime ORDER BY trade_date", conn)
+        conn.execute("BEGIN")
+        # Only the five marked assets are needed. Retain all regime dates, even without quotes.
+        marks = pd.read_sql_query(
+            "SELECT trade_date,asset_name,value FROM dwd_asset_price WHERE asset_name IN (?,?,?,?,?)",
+            conn, params=pf.QUOTES, parse_dates=["trade_date"])
+        panel = marks.pivot_table(index="trade_date", columns="asset_name", values="value", aggfunc="last")
+        df = pd.read_sql_query(
+            "SELECT g.trade_date, g.regime_id AS gmm, q.regime_id AS quadrant "
+            "FROM ads_market_regime g LEFT JOIN ads_quadrant_daily q ON q.trade_date=g.trade_date "
+            "ORDER BY g.trade_date", conn, parse_dates=["trade_date"], index_col="trade_date")
+        idx = df.index
+        if df.isna().any().any() or not len(idx):
+            raise HTTPException(503, "两种状态序列尚未对齐，请先重建模型")
+        marked = panel.reindex(index=idx, columns=pf.QUOTES)
+        joint = marked.notna().all(axis=1).to_numpy() & (idx.dayofweek < 5)
+        score = pd.Series(dtype=float)
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ads_fusion_signal'").fetchone():
+            score = pd.read_sql_query(
+                "SELECT trade_date, stress_score FROM ads_fusion_signal WHERE calculation_version=? ORDER BY trade_date",
+                conn, params=(pf.VERSION,), parse_dates=["trade_date"], index_col="trade_date")["stress_score"]
     finally:
         conn.close()
-
-    g_df["dt"] = pd.to_datetime(g_df["trade_date"])
-    q_df["dt"] = pd.to_datetime(q_df["trade_date"])
-    idx = pd.DatetimeIndex(g_df["dt"])
-    panel = panel.reindex(idx)
-    ret_df = (
-        pd.DataFrame(
-            {
-                "沪深300": panel["沪深300"].pct_change(fill_method=None),
-                "标普500": panel["标普500"].pct_change(fill_method=None),
-                "COMEX黄金": panel["COMEX黄金期货"].pct_change(fill_method=None),
-                "中债10Y": -panel["中国10年国债收益率"].diff() * 0.08,
-                "美债10Y": -panel["美国10年期国债收益率"].diff() * 0.08,
-            },
-            index=idx,
-        )
-        .replace([np.inf, -np.inf], np.nan)
-        .fillna(0.0)
-        .clip(-0.15, 0.15)
+    # Raw marks still govern execution. Valuation needs the close before the first project date too.
+    values = panel.ffill().reindex(idx, method="ffill").reindex(columns=pf.QUOTES)
+    stocks = values.iloc[:, :2]
+    equity = (stocks / stocks.iloc[0]).mean(axis=1, skipna=False)
+    return dict(
+        key=key, idx=idx, joint=joint, equity=equity.to_numpy(),
+        ret_mat=pf.asset_returns(values).to_numpy(),
+        gmm=df.gmm.to_numpy(int), quadrant=df.quadrant.to_numpy(int),
+        scores=score.reindex(idx).to_numpy(), oos_mask=np.asarray(idx >= pf.SPLIT),
     )
-    g_prev = pd.Series(g_df["regime_id"].to_numpy(), index=idx).shift(1).fillna(1).astype(int).to_numpy()
-    q_ser = pd.Series(q_df["regime_id"].to_numpy(), index=pd.DatetimeIndex(q_df["dt"])).reindex(idx).ffill().fillna(0).astype(int)
-    q_prev = q_ser.shift(1).fillna(0).astype(int).to_numpy()
-    ret_mat = ret_df[_BT_ASSETS].to_numpy(dtype=float)
-    bench_ret = (0.30 * ret_df["沪深300"] + 0.30 * ret_df["标普500"] + 0.20 * ret_df["中债10Y"] + 0.20 * ret_df["美债10Y"]).to_numpy(dtype=float)
 
-    _BT_MEMO.update(
-        idx=idx,
-        ret_mat=ret_mat,
-        bench_ret=bench_ret,
-        prev_gmm=g_prev,
-        prev_2x2=q_prev,
-        oos_mask=np.asarray(idx >= pd.Timestamp("2022-01-01"), dtype=bool),
-    )
-    return _BT_MEMO
+
+@app.get("/regimes/outcome")
+def get_regime_outcome(trade_date: str):
+    """Realized 20-project-day label for retrospective inspection only."""
+    memo = _ensure_backtest_panel()
+    idx = memo["idx"]
+    try:
+        stamp = datetime.strptime(trade_date, "%Y-%m-%d")
+        if stamp.date().isoformat() != trade_date or pd.Timestamp(stamp) not in idx:
+            raise ValueError
+        pos = int(idx.get_loc(stamp))
+    except (ValueError, OverflowError):
+        raise HTTPException(422, "请选择正式样本内有效的项目日期") from None
+    future = memo["equity"][pos+1:pos+21]
+    initial = memo["equity"][pos]
+    complete = bool(len(future)==20 and np.isfinite(future).all() and np.isfinite(initial) and initial>0)
+    result = {
+        "trade_date": trade_date, "complete": complete, "available_days": len(future),
+        "horizon": 20, "threshold_pct": -3.0, "gmm_risk_off": int(memo["gmm"][pos]) == 3,
+        "quadrant": q.LABELS[int(memo["quadrant"][pos])],
+        "end_date": None, "low_date": None, "min_return_pct": None, "hit": None,
+    }
+    if complete:
+        lowest = int(np.argmin(future))
+        loss = float(future[lowest] / initial - 1)
+        result.update(end_date=idx[pos+20].date().isoformat(), low_date=idx[pos+1+lowest].date().isoformat(),
+                      min_return_pct=round(100*loss, 4), hit=bool(loss <= -.03))
+    return result
 
 
 def _default_weights(mode: q.Mode) -> Dict[int, Dict[str, float]]:
@@ -603,6 +667,7 @@ def _default_weights(mode: q.Mode) -> Dict[int, Dict[str, float]]:
 
 class CustomBacktestRequest(BaseModel):
     model: q.Mode = "2x2"
+    strategy: Literal["fixed", "dynamic"] = "fixed"
     tc_bps: float = Field(default=10.0, ge=0.0, le=100.0)
     preset: Optional[str] = None  # default | conservative | balanced | aggressive
     weights: Optional[Dict[str, Dict[str, float]]] = None
@@ -612,6 +677,24 @@ class CustomBacktestRequest(BaseModel):
 def run_custom_backtest(req: CustomBacktestRequest) -> Dict[str, Any]:
     """Run causal t-1 regime allocation backtest with custom weights & transaction cost."""
     memo = _ensure_backtest_panel()
+    if req.strategy == "dynamic":
+        if req.weights is not None or req.preset is not None:
+            raise HTTPException(422, "动态融合按逐日信号定权，请勿同时传入固定权重或预设")
+        use = memo["oos_mask"]
+        score = memo["scores"][use]
+        if not score.size or not np.isfinite(score).all():
+            raise HTTPException(503, "缺少当前版本的逐日风险分，需运行完整模型重建")
+        q_rows = np.asarray(q.WEIGHTS)[memo["quadrant"][use]]
+        g_rows = np.array([[ALLOC_WEIGHTS[k][a] for a in _BT_ASSETS] for k in range(4)])[memo["gmm"][use]]
+        primary, other = (q_rows, g_rows) if req.model == "2x2" else (g_rows, q_rows)
+        targets = pf.fusion_targets(primary, other, score)
+        result = pf.backtest(memo["idx"][use], memo["ret_mat"][use], targets, memo["joint"][use], req.tc_bps)
+        return {
+            **result, "model": req.model, "strategy": "dynamic", "assets": _BT_ASSETS,
+            "state_labels": [], "applied_weights_pct": {},
+            "latest_target_pct": dict(zip(_BT_ASSETS, (targets[-1] * 100).round(1).tolist())),
+            "method": "样本外逐日重算主模型 78% 与互补模型 22%，再按当日五类风险分调整。首期持有 60/40。",
+        }
     base_w = _default_weights(req.model)
     if req.preset and req.preset in _BT_PRESETS:
         mode_presets = _BT_PRESETS[req.preset]
@@ -634,72 +717,13 @@ def run_custom_backtest(req: CustomBacktestRequest) -> Dict[str, Any]:
         w_mat[k] = norm_v
         applied_pct[str(k)] = {a: round(float(norm_v[j] * 100.0), 1) for j, a in enumerate(_BT_ASSETS)}
 
-    prev_reg = memo["prev_2x2"] if req.model == "2x2" else memo["prev_gmm"]
-    ret_mat = memo["ret_mat"]
-    bench_ret = memo["bench_ret"]
-    idx = memo["idx"]
-    oos_mask = memo["oos_mask"]
-
-    daily_w = w_mat[prev_reg]  # shape (N, 5)
-    if req.model == "2x2":
-        # No signal is observable before the first project day.
-        daily_w[0] = [0.30, 0.30, 0.0, 0.20, 0.20]
-    init_w = daily_w[0]
-    prev_daily_w = np.vstack([init_w[None, :], daily_w[:-1]])
-    turnovers = 0.5 * np.abs(daily_w - prev_daily_w).sum(axis=1)
-    tc_rate = float(req.tc_bps) * 1e-4
-    strat_ret = (daily_w * ret_mat).sum(axis=1) - turnovers * tc_rate
-
-    strat_nav = pd.Series(np.cumprod(1.0 + strat_ret), index=idx)
-    bench_nav = pd.Series(np.cumprod(1.0 + bench_ret), index=idx)
-    oos_strat_nav = pd.Series(np.cumprod(1.0 + strat_ret[oos_mask]), index=idx[oos_mask])
-    oos_bench_nav = pd.Series(np.cumprod(1.0 + bench_ret[oos_mask]), index=idx[oos_mask])
-
-    def _perf(r_arr: np.ndarray, nav: pd.Series) -> Dict[str, float]:
-        ann_ret = float((nav.iloc[-1] ** (252.0 / len(nav)) - 1.0) * 100.0)
-        ann_vol = float(np.std(r_arr) * np.sqrt(252.0) * 100.0)
-        sharpe = round(ann_ret / max(ann_vol, 1e-6), 3)
-        mdd = float(((nav / nav.cummax()) - 1.0).min() * 100.0)
-        return {
-            "ann_return_pct": round(ann_ret, 2),
-            "ann_vol_pct": round(ann_vol, 2),
-            "sharpe": sharpe,
-            "max_drawdown_pct": round(mdd, 2),
-        }
-
-    strat_dd = (strat_nav / strat_nav.cummax() - 1.0) * 100.0
-    bench_dd = (bench_nav / bench_nav.cummax() - 1.0) * 100.0
-    weekly = (
-        pd.DataFrame(
-            {
-                "strategy": strat_nav,
-                "benchmark": bench_nav,
-                "strategy_dd": strat_dd,
-                "benchmark_dd": bench_dd,
-            }
-        )
-        .resample("W-FRI")
-        .last()
-        .dropna()
-    )
-
+    ids = memo["quadrant" if req.model == "2x2" else "gmm"]
+    result = pf.backtest(memo["idx"], memo["ret_mat"], w_mat[ids], memo["joint"], req.tc_bps)
     labels = list(q.LABELS) if req.model == "2x2" else [REGIME_META[k]["label"] for k in range(4)]
     return {
-        "model": req.model,
-        "state_labels": labels,
-        "assets": _BT_ASSETS,
-        "tc_bps": round(float(req.tc_bps), 1),
-        "applied_weights_pct": applied_pct,
-        "annual_turnover": round(float(turnovers.sum()) / (len(idx) / 252.0), 2),
-        "strategy_metrics": _perf(strat_ret, strat_nav),
-        "benchmark_metrics": _perf(bench_ret, bench_nav),
-        "oos_strategy_metrics": _perf(strat_ret[oos_mask], oos_strat_nav),
-        "oos_benchmark_metrics": _perf(bench_ret[oos_mask], oos_bench_nav),
-        "dates": [d.strftime("%Y-%m-%d") for d in weekly.index],
-        "strategy_nav": [round(float(x), 4) for x in weekly["strategy"]],
-        "benchmark_nav": [round(float(x), 4) for x in weekly["benchmark"]],
-        "strategy_dd": [round(float(x), 2) for x in weekly["strategy_dd"]],
-        "benchmark_dd": [round(float(x), 2) for x in weekly["benchmark_dd"]],
+        **result, "model": req.model, "strategy": "fixed", "state_labels": labels,
+        "assets": _BT_ASSETS, "applied_weights_pct": applied_pct,
+        "method": "固定情景，每次遇到相同状态使用同一行假设权重。按历史状态切换，不重算当日融合信号。",
     }
 
 
@@ -822,25 +846,8 @@ def get_allocation_advice(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
     # plus bounded tactical risk shield from the 5-modality ensemble stress probability.
     primary_w = w_2x2 if model == "2x2" else w_gmm
     secondary_w = w_gmm if model == "2x2" else w_2x2
-    tilt = float(np.clip((mm_prob - 0.50) * 0.40, -0.08, 0.16))
-    tactical_shift = {
-        "沪深300": -0.55 * tilt,
-        "标普500": -0.45 * tilt,
-        "COMEX黄金": 0.45 * tilt,
-        "中债10Y": 0.30 * tilt,
-        "美债10Y": 0.25 * tilt,
-    }
-    raw_syn = {
-        a: max(0.0, 0.78 * primary_w[a] + 0.22 * secondary_w[a] + tactical_shift[a])
-        for a in q.ASSETS
-    }
-    syn_sum = sum(raw_syn.values()) or 1.0
-    synergy_pct = {a: round(100.0 * raw_syn[a] / syn_sum, 1) for a in q.ASSETS}
-    # Ensure exact 100.0% sum after 1-decimal rounding
-    diff_100 = round(100.0 - sum(synergy_pct.values()), 1)
-    if abs(diff_100) > 0:
-        top_asset = max(synergy_pct, key=lambda k: synergy_pct[k])
-        synergy_pct[top_asset] = round(synergy_pct[top_asset] + diff_100, 1)
+    weights = pf.fusion_targets([primary_w[a] for a in q.ASSETS], [secondary_w[a] for a in q.ASSETS], mm_prob)
+    synergy_pct = dict(zip(q.ASSETS, (100 * weights).round(1).tolist()))
 
     # Synergy state classification for intuitive executive briefing
     macro_bull = qid in (0, 1)
@@ -877,8 +884,6 @@ def get_allocation_advice(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
 
     alloc_rows: List[Dict[str, Any]] = []
     for a in q.ASSETS:
-        tgt = synergy_pct[a] if model == "2x2" else round(w_gmm[a] * 100.0, 1)
-        # Keep synergy_pct available alongside model_base_pct; use synergy_pct as the actionable reference!
         tgt = synergy_pct[a]
         bench = _BENCHMARK_60_40[a]
         delta = round(tgt - bench, 1)
@@ -901,7 +906,7 @@ def get_allocation_advice(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
     t20_note = ""
     if mf.get("labels") and mf.get("t20"):
         pairs = sorted(zip(mf["labels"], mf["t20"]), key=lambda x: x[1], reverse=True)
-        t20_note = f"未来 20 交易日马尔可夫状态概率分布：{' / '.join(f'{k} {v:.1f}%' for k, v in pairs[:3])}。"
+        t20_note = f"未来 20 个项目日马尔可夫状态概率分布：{' / '.join(f'{k} {v:.1f}%' for k, v in pairs[:3])}。"
 
     factors = (quad_diag.get("latest_factor_breakdown") or [])[:4]
     bt_q = quad_diag.get("backtest", {})
@@ -920,10 +925,13 @@ def get_allocation_advice(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
     return {
         "as_of": str(reg_2x2["trade_date"])[:10],
         "selected_model": model,
+        "calculation_version": mm_diag.get("calculation_version"),
+        "dynamic_available": mm_diag.get("calculation_version") == pf.VERSION and mm_diag.get("as_of") == str(reg_2x2["trade_date"])[:10],
         "macro_compass": {
             "regime_id": qid,
             "regime_label": reg_2x2["regime_label"],
             "color": reg_2x2["meta"]["color"],
+            "confidence_pct": round(float(reg_2x2["confidence"]) * 100, 1),
             "growth": round(float(reg_2x2.get("growth") or 0.0), 3),
             "inflation": round(float(reg_2x2.get("inflation") or 0.0), 3),
             "hysteresis_band": q.THRESHOLD,
@@ -958,7 +966,7 @@ def get_allocation_advice(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
             "forward_20d_risk_note": t20_note,
         },
         "allocation_reference": {
-            "methodology": "因果 t-1 收盘信号定权 · 78% 主选模型基准 + 22% 互补模型锚定 + 五类多模态风险偏离保护（扣 10bps 换手成本检验）",
+            "methodology": "主模型 78% + 互补模型 22%，再按五类风险分调整。动态回放采用共同报价日收盘信号，下一期生效。",
             "benchmark_name": "全球 60/40 股债基准 (30%沪深300 + 30%标普500 + 20%中债10Y + 20%美债10Y)",
             "items": alloc_rows,
             "sandbox_weights_pct": sandbox_matrix,

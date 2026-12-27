@@ -1,0 +1,89 @@
+{
+  "seed": 42,
+  "trials": 2000,
+  "n": 1561,
+  "positive": 263,
+  "auc": {
+    "price": 0.5795286108490981,
+    "external": 0.5558390504256329
+  },
+  "from": "2022-01-01",
+  "to": "2026-04-10",
+  "blocks": {
+    "20": {
+      "external-price": {
+        "delta": -0.02369,
+        "ci95": [
+          -0.061628,
+          0.014162
+        ],
+        "valid": 2000
+      }
+    },
+    "60": {
+      "external-price": {
+        "delta": -0.02369,
+        "ci95": [
+          -0.067909,
+          0.019199
+        ],
+        "valid": 2000
+      }
+    }
+  },
+  "scope": "fixed OOS predictions; paired circular block percentile intervals; no refitting",
+  "version": "2026.12-holiday-v2",
+  "lag_calendar_days": [
+    1,
+    5
+  ],
+  "availability": {
+    "vix": 1561,
+    "vix_over_3m": 1561,
+    "vix9d_over_vix": 1561,
+    "qvix": 1510
+  },
+  "complete_external_days": 1510,
+  "years": {
+    "2022": {
+      "n": 365,
+      "positive": 135,
+      "auc": {
+        "price": 0.5118840579710144,
+        "external": 0.44888888888888895
+      }
+    },
+    "2023": {
+      "n": 365,
+      "positive": 41,
+      "auc": {
+        "price": 0.5723426678711232,
+        "external": 0.541478470340259
+      }
+    },
+    "2024": {
+      "n": 366,
+      "positive": 25,
+      "auc": {
+        "price": 0.4682697947214076,
+        "external": 0.4023460410557185
+      }
+    },
+    "2025": {
+      "n": 365,
+      "positive": 43,
+      "auc": {
+        "price": 0.6533294814386827,
+        "external": 0.6710241224902499
+      }
+    },
+    "2026": {
+      "n": 100,
+      "positive": 19,
+      "auc": {
+        "price": 0.06562703053931125,
+        "external": 0.11825860948667967
+      }
+    }
+  }
+}

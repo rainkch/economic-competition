@@ -17,7 +17,7 @@ timeout /t 10 /nobreak >nul
 goto build
 :start
 popd
-call "%~dp0start.cmd"
+call "%~dp0start.cmd" --reuse
 exit /b %errorlevel%
 :failed
 echo Build failed 6 times. The old version is still running. Check the network or VPN, then run this again.

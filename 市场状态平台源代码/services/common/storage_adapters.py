@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import sqlite3
 import socket
 import threading
 from datetime import date, datetime
@@ -85,15 +86,28 @@ def upload_report_object(object_key: str, raw_bytes: bytes, mirror_dir: Path = M
     return f"local://{object_key}"
 
 
-def read_report_object(object_key: str, mirror_dir: Path = MINIO_MIRROR_DIR) -> Optional[str]:
-    """Read report Markdown from MinIO S3 in docker mode, falling back cleanly to local mirror."""
+def read_report_objects(keys, mirror_dir: Path = MINIO_MIRROR_DIR, archive: Optional[Path] = None) -> Dict[str, str]:
+    """Return verified Markdown by key. Recover all missing objects in one pass through the ZIP."""
+    import hashlib
+    from zipfile import BadZipFile
+    from pipeline.report_archive import report_bytes, report_digest
+
     client = _get_minio_client()
-    if client is not None:
+    contents = {}
+    remaining = set(keys)
+    for key in sorted(remaining):
+        digest = report_digest(key)
+        if client is None:
+            continue
         resp = None
         try:
-            resp = client.get_object(MINIO_BUCKET, object_key)
-            return resp.read().decode("utf-8", errors="replace")
+            resp = client.get_object(MINIO_BUCKET, key)
+            data = resp.read()
+            if hashlib.sha256(data).hexdigest()[:10] == digest:
+                contents[key] = data.decode("utf-8", errors="replace")
+                remaining.remove(key)
         except Exception:
+            # The validated mirror and the original archive are independent fallbacks.
             pass
         finally:
             if resp is not None:
@@ -102,10 +116,17 @@ def read_report_object(object_key: str, mirror_dir: Path = MINIO_MIRROR_DIR) -> 
                     resp.release_conn()
                 except Exception:
                     pass
-    md_path = mirror_dir / object_key
-    if md_path.exists():
-        return md_path.read_text(encoding="utf-8", errors="replace")
-    return None
+    try:
+        for key, raw in report_bytes(remaining, mirror_dir, archive):
+            contents[key] = raw.decode("utf-8", errors="replace")
+    except (OSError, RuntimeError, BadZipFile):
+        # Callers expose a separate, explicitly marked summary for unavailable objects.
+        pass
+    return contents
+
+
+def read_report_object(object_key: str, mirror_dir: Path = MINIO_MIRROR_DIR) -> Optional[str]:
+    return read_report_objects([object_key], mirror_dir).get(object_key)
 
 
 # ==================== MySQL 8.0 Live Client & Full 7-Table Sync ====================
@@ -409,8 +430,26 @@ def _ch_insert_partitioned(client, table: str, rows: Sequence[Tuple], columns: L
     return len(rows)
 
 
-def sync_prices_to_clickhouse(price_rows: Sequence[Tuple], db_path: Path = DB_PATH) -> Dict[str, Any]:
-    """Sync ALL 7 partitioned time-series & regime tables into ClickHouse MergeTree when STORAGE_MODE=docker."""
+def _exchange_derived(client, table, rows, columns):
+    """Leave each previous table available until its entire replacement has been verified."""
+    from uuid import uuid4
+
+    if table not in {"dws_sentiment_daily", "dws_daily_features", "ads_market_regime", "ads_quadrant_daily"} or not rows:
+        raise ValueError("Expected a non-empty derived table")
+    stage = f"{table}_refresh_{uuid4().hex}"
+    client.command(f"CREATE TABLE {stage} AS {table}")
+    try:
+        count = _ch_insert_partitioned(client, stage, rows, columns)
+        if client.query(f"SELECT count() FROM {stage}").result_rows[0][0] != count:
+            raise RuntimeError(f"Failed count check for {table}")
+        client.command(f"EXCHANGE TABLES {table} AND {stage}")
+        return count
+    finally:
+        client.command(f"DROP TABLE IF EXISTS {stage}")
+
+
+def sync_prices_to_clickhouse(price_rows: Sequence[Tuple], db_path: Path = DB_PATH, *, model_only=False) -> Dict[str, Any]:
+    """Mirror the warehouse or only the four derived series during a version upgrade."""
     try:
         client = _clickhouse_client()
         if client is None:
@@ -445,55 +484,58 @@ def sync_prices_to_clickhouse(price_rows: Sequence[Tuple], db_path: Path = DB_PA
 
         table_counts: Dict[str, int] = {}
 
-        # 1. dwd_asset_price
-        p_formatted = [
-            (_to_date(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), float(r[5]), float(r[6]) if r[6] is not None else None)
-            for r in price_rows
-            if _to_date(r[0]) is not None
-        ]
-        table_counts["dwd_asset_price"] = _ch_insert_partitioned(
-            client,
-            "dwd_asset_price",
-            p_formatted,
-            ["trade_date", "asset_code", "asset_name", "asset_class", "field_type", "value", "daily_return"],
-        )
+        if not model_only:
+            # 1. dwd_asset_price
+            p_formatted = [
+                (_to_date(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), float(r[5]), float(r[6]) if r[6] is not None else None)
+                for r in price_rows
+                if _to_date(r[0]) is not None
+            ]
+            table_counts["dwd_asset_price"] = _ch_insert_partitioned(
+                client,
+                "dwd_asset_price",
+                p_formatted,
+                ["trade_date", "asset_code", "asset_name", "asset_class", "field_type", "value", "daily_return"],
+            )
 
         if db_path and Path(db_path).exists():
             with db_cursor(db_path) as scur:
-                # 2. dwd_derived_indicator (283k rows)
-                drv = [
-                    (_to_date(r[0]), str(r[1]), str(r[2]), float(r[3]), str(r[4] or ""))
-                    for r in scur.execute("SELECT trade_date, sheet_name, series_name, value, unit FROM dwd_derived_indicator").fetchall()
-                    if _to_date(r[0]) is not None
-                ]
-                table_counts["dwd_derived_indicator"] = _ch_insert_partitioned(
-                    client, "dwd_derived_indicator", drv, ["trade_date", "sheet_name", "series_name", "value", "unit"]
-                )
-
-                # 3. dwd_macro_calendar (185k rows)
-                cal = [
-                    (
-                        _to_date(r[0]),
-                        str(r[1] or ""),
-                        int(r[2] if r[2] is not None else -1),
-                        str(r[3]),
-                        float(r[4]) if r[4] is not None else None,
-                        float(r[5]) if r[5] is not None else None,
-                        float(r[6]) if r[6] is not None else None,
-                        float(r[7]) if r[7] is not None else None,
+                if not model_only:
+                    # 2. dwd_derived_indicator (283k rows)
+                    drv = [
+                        (_to_date(r[0]), str(r[1]), str(r[2]), float(r[3]), str(r[4] or ""))
+                        for r in scur.execute("SELECT trade_date, sheet_name, series_name, value, unit FROM dwd_derived_indicator").fetchall()
+                        if _to_date(r[0]) is not None
+                    ]
+                    table_counts["dwd_derived_indicator"] = _ch_insert_partitioned(
+                        client, "dwd_derived_indicator", drv, ["trade_date", "sheet_name", "series_name", "value", "unit"]
                     )
-                    for r in scur.execute(
-                        "SELECT occur_date, occur_time, country_code, indicator_name, former_val, forecast_val, fact_val, surprise FROM dwd_macro_calendar"
-                    ).fetchall()
-                    if _to_date(r[0]) is not None
-                ]
-                table_counts["dwd_macro_calendar"] = _ch_insert_partitioned(
-                    client,
-                    "dwd_macro_calendar",
-                    cal,
-                    ["occur_date", "occur_time", "country_code", "indicator_name", "former_val", "forecast_val", "fact_val", "surprise"],
-                )
 
+                    # 3. dwd_macro_calendar (185k rows)
+                    cal = [
+                        (
+                            _to_date(r[0]),
+                            str(r[1] or ""),
+                            int(r[2] if r[2] is not None else -1),
+                            str(r[3]),
+                            float(r[4]) if r[4] is not None else None,
+                            float(r[5]) if r[5] is not None else None,
+                            float(r[6]) if r[6] is not None else None,
+                            float(r[7]) if r[7] is not None else None,
+                        )
+                        for r in scur.execute(
+                            "SELECT occur_date, occur_time, country_code, indicator_name, former_val, forecast_val, fact_val, surprise FROM dwd_macro_calendar"
+                        ).fetchall()
+                        if _to_date(r[0]) is not None
+                    ]
+                    table_counts["dwd_macro_calendar"] = _ch_insert_partitioned(
+                        client,
+                        "dwd_macro_calendar",
+                        cal,
+                        ["occur_date", "occur_time", "country_code", "indicator_name", "former_val", "forecast_val", "fact_val", "surprise"],
+                    )
+
+                publish = _exchange_derived if model_only else _ch_insert_partitioned
                 # 4. dws_sentiment_daily
                 sent = [
                     (_to_date(r[0]), str(r[1]), int(r[2]), float(r[3]), float(r[4]), float(r[5]), float(r[6]))
@@ -502,7 +544,7 @@ def sync_prices_to_clickhouse(price_rows: Sequence[Tuple], db_path: Path = DB_PA
                     ).fetchall()
                     if _to_date(r[0]) is not None
                 ]
-                table_counts["dws_sentiment_daily"] = _ch_insert_partitioned(
+                table_counts["dws_sentiment_daily"] = publish(
                     client,
                     "dws_sentiment_daily",
                     sent,
@@ -515,7 +557,7 @@ def sync_prices_to_clickhouse(price_rows: Sequence[Tuple], db_path: Path = DB_PA
                     for r in scur.execute("SELECT trade_date, feature_code, feature_value, zscore_value FROM dws_daily_features").fetchall()
                     if _to_date(r[0]) is not None
                 ]
-                table_counts["dws_daily_features"] = _ch_insert_partitioned(
+                table_counts["dws_daily_features"] = publish(
                     client, "dws_daily_features", feats, ["trade_date", "feature_code", "feature_value", "zscore_value"]
                 )
 
@@ -538,7 +580,7 @@ def sync_prices_to_clickhouse(price_rows: Sequence[Tuple], db_path: Path = DB_PA
                     ).fetchall()
                     if _to_date(r[0]) is not None
                 ]
-                table_counts["ads_market_regime"] = _ch_insert_partitioned(
+                table_counts["ads_market_regime"] = publish(
                     client,
                     "ads_market_regime",
                     reg,
@@ -572,7 +614,7 @@ def sync_prices_to_clickhouse(price_rows: Sequence[Tuple], db_path: Path = DB_PA
                         ).fetchall()
                         if _to_date(r[0]) is not None
                     ]
-                    table_counts["ads_quadrant_daily"] = _ch_insert_partitioned(
+                    table_counts["ads_quadrant_daily"] = publish(
                         client,
                         "ads_quadrant_daily",
                         quad,
@@ -644,12 +686,22 @@ def probe_middleware_status() -> Dict[str, Any]:
     """Return honest runtime status & table population counts of distributed middleware stack."""
     mode = "docker" if is_docker_mode() else "local"
     if mode != "docker":
+        try:
+            if not DB_PATH.is_file():
+                raise FileNotFoundError("Missing warehouse")
+            with db_cursor(DB_PATH) as cur:
+                expected = {r[0] for r in cur.execute("SELECT object_key FROM dwd_research_reports")}
+                warehouse = bool(cur.execute("SELECT 1 FROM ads_market_regime LIMIT 1").fetchone())
+            mirrors = {p.name for p in MINIO_MIRROR_DIR.glob("*.md") if p.is_file()}
+            present = len(expected & mirrors)
+        except (OSError, sqlite3.Error):
+            expected, warehouse, present = set(), False, 0
         return {
             "storage_mode": "local",
             "components": [
-                {"name": "SQLite WAL + FTS5 Warehouse", "role": "Unified Local Store", "status": "ACTIVE"},
+                {"name": "SQLite WAL + FTS5 Warehouse", "role": "Unified Local Store", "status": "ACTIVE" if warehouse else "MISSING"},
                 {"name": "L1 In-Memory TTL Cache", "role": "Hot Feature & API Cache", "status": "ACTIVE"},
-                {"name": "Local MinIO Mirror", "role": "1,000 Research MDs", "status": "ACTIVE"},
+                {"name": "Local MinIO Mirror", "role": f"{present:,} / {len(expected):,} Research MDs", "status": "ACTIVE" if expected and present == len(expected) else "INCOMPLETE"},
                 {"name": "MySQL / ClickHouse / Redis / Kafka", "role": "Docker Distributed Stack", "status": "STANDBY (Set STORAGE_MODE=docker)"},
             ],
         }

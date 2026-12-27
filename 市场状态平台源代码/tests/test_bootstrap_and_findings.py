@@ -59,7 +59,9 @@ def test_findings_quote_measured_auc_only():
     out = apply_measured_findings(payload)
     text = str(out["dataset_utility"]) + str(out["key_findings"])
     assert "0.6221" not in text and "0.5610" not in text and "0.5700" in text
-    assert out["nlp_paradigm_benchmark"][0]["system_oos_auc"] == out["fusion_oos_auc"] == pytest.approx(0.57)
+    # The final text method is M4. The overall five-input score includes M5.
+    assert out["nlp_paradigm_benchmark"][0]["system_oos_auc"] == pytest.approx(0.56)
+    assert out["fusion_oos_auc"] == pytest.approx(0.57)
 
 
 def test_lineage_is_table_level_and_layers_match_names():

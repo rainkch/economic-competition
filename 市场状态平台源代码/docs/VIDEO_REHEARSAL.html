@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>4 分 45 秒 · 市场状态平台录制提词</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f4f6f8;--card:#fff;--ink:#152230;--grey:#536675;--line:#dce4e9;--active:#055ec8;--soft:#eaf3ff;--warm:#aa5306;--tint:#027563;--progress:0%;color-scheme:light}
+body{margin:0;background:var(--bg);font:16px/1.5 system-ui,"Microsoft YaHei UI",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main{max-width:1290px;margin:auto;padding:clamp(16px,3.2vw,46px)}
+button,select{font:inherit;cursor:pointer;border:1px solid var(--line);padding:10px 16px;border-radius:12px;background:var(--card);color:var(--ink);font-weight:600}
+button:disabled{cursor:default;opacity:.45}
+button:not(:disabled):hover{background:var(--soft);color:var(--active)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--active);outline-offset:3px}
+header,.row,footer,.buttons,.timebar{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{padding-bottom:24px}
+h1,h2,p,ol,li{margin:0}
+h1{letter-spacing:-.6px;font-size:clamp(22px,2vw,30px)}
+.muted,.next,footer{color:var(--grey);font-size:14px}
+.tag{color:var(--active);font-weight:650;padding:5px 11px;font-size:14px;background:var(--soft);border-radius:18px;white-space:nowrap}
+.lay{display:grid;grid-template-columns:minmax(0,1fr) 252px;gap:20px;align-items:start}
+.card{background:var(--card);border-radius:24px;box-shadow:0 5px 20px #163f6010;border:1px solid #71819c1a;padding:clamp(19px,3vw,38px)}
+.time{text-align:right;font-size:15px;font-weight:500}
+#now{font-size:clamp(34px,4vw,52px);line-height:1.05;font-weight:650;letter-spacing:-1px;display:inline-block;color:var(--active)}
+#scene{font-size:clamp(20px,2.1vw,30px);margin-top:6px}
+#count{font-weight:600;color:var(--grey);font-size:15px}
+.actions{margin:25px 0 18px;padding:13px 18px;border-radius:14px;background:var(--soft);font-size:clamp(16px,1.4vw,19px);color:var(--active);line-height:1.58}
+#voice{letter-spacing:.01em;font-weight:570;line-height:1.64;font-size:clamp(26px,2.5vw,38px);min-height:7em;text-wrap:pretty}
+.next{margin:20px 0;border-top:1px solid var(--line);padding-top:14px;min-height:3em;line-height:1.55}
+#nextName{color:var(--tint);font-weight:650;margin-right:8px}
+.buttons{gap:9px;flex-wrap:wrap;justify-content:start}
+#play{min-width:140px;border:1px solid var(--active);color:white;background:var(--active)}
+#play:hover{filter:brightness(1.1)}
+.timebar{background:var(--line);height:6px;border-radius:4px;margin:10px 0 0;overflow:hidden}
+.timebar i{background:var(--active);height:100%;width:var(--progress)}
+.lower{font-size:14px;color:var(--grey);margin-top:8px}
+#left{color:var(--tint);font-weight:650}
+#left.near{color:var(--warm)}
+aside{padding:18px 14px!important}
+aside>p{padding:0 10px 11px;color:var(--grey);font-weight:650;font-size:14px}
+ol{list-style:none;padding:0}
+li+li{margin-top:3px}
+li button{background:transparent;display:flex;align-items:center;width:100%;justify-content:start;text-align:left;gap:14px;font-size:15px;font-weight:500;padding:8px 10px;border:0}
+li button[aria-current=true]{background:var(--soft);color:var(--active);font-weight:670}
+li span{color:var(--grey);font-size:13px;min-width:42px}
+footer{padding:16px 4px;flex-wrap:wrap}
+kbd{font:inherit;border:1px solid var(--line);border-radius:5px;background:var(--card);padding:1px 5px}
+#choose{display:none}
+@media(max-width:930px){.lay{grid-template-columns:1fr}aside{display:none}#choose{display:block;width:100%;margin-bottom:12px;background:transparent}#voice{min-height:auto}header{padding-bottom:12px}}
+@media(max-width:620px){#status{display:none}header .muted{font-size:12px}.card{border-radius:17px}#play{min-width:86px;flex:1}button{padding:10px 9px;font-size:14px}.buttons{gap:6px}#count,.time,.lower{font-size:13px}.actions{margin:17px 0;padding:12px;font-size:15px}#voice{font-size:24px;line-height:1.58}.next{margin:15px 0}.keyhelp{display:none}}
+@media(min-width:931px) and (max-height:850px){main{padding:17px 32px}header{padding-bottom:14px}.card{padding:22px 27px}.actions{margin:16px 0}.next{margin:13px 0}.next,.next span{line-height:1.4}#voice{font-size:clamp(25px,2.3vw,33px);min-height:6.5em}li button{padding:7px 10px}footer{padding:10px 1px}}
+@media(max-width:620px){header .muted{line-height:1.4}#voice{font-size:clamp(20px,5.75vw,24px)}.next{font-size:13px}.actions{font-size:14px}#choose{padding:8px 12px}.card{padding:15px}}
+@media(prefers-color-scheme:dark){:root{--bg:#0e151e;--card:#192532;--ink:#f4f8fc;--grey:#acbfd0;--line:#39485a;--active:#78b6ff;--soft:#1a3555;--warm:#ffbb6b;--tint:#6bd4b8;color-scheme:dark}#play{color:var(--bg)}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>市场状态平台 · 录制提词</h1><p class="muted">计划 04:45　/　上限 05:00　·　仅提词，无录制功能</p></div><span class="tag" id="status" role="status">准备开始</span></header>
+<select id="choose" aria-label="跳到分镜"></select>
+<div class="lay">
+<section class="card">
+<div class="row">
+<div><div id="count"></div><h2 id="scene"></h2></div>
+<div class="time"><time id="now">00:00</time><div class="muted">已用时间</div></div>
+</div>
+<div class="timebar" role="progressbar" aria-label="总进度" id="track" aria-valuemin="0" aria-valuemax="285" aria-valuenow="0"><i></i></div>
+<div class="row lower"><span id="left"></span><span id="remain"></span></div>
+<div class="actions" id="action"></div>
+<p id="voice"></p>
+<div class="next"><span id="nextName"></span><span id="nextAction"></span></div>
+<div class="buttons"><button id="play">开始计时</button><button id="prev">上一段</button><button id="next">下一段</button><button id="reset">从头来</button></div>
+</section>
+<aside class="card"><p>分镜目录</p><ol id="menu"></ol></aside>
+</div>
+<footer><div class="keyhelp"><kbd>空格</kbd> 开始或暂停　 <kbd>←</kbd> <kbd>→</kbd> 切换分镜　 <kbd>Home</kbd> 复位</div><div>建议另屏显示，录制窗口只保留平台和报告。</div></footer>
+</main>
+<script>
+"use strict";
+const scenes=[{"start": 0, "end": 18, "when": "00:00–00:18", "name": "总览开场", "action": "停在第 1 页，鼠标指向正式样本日和五项配置。", "spoken": "我们要回答一个投研问题。当宏观信号和市场交易情绪给出不同判断，如何复核今天的配置？下面用同一组真实历史数据，走完从证据到风险检查的过程。"}, {"start": 18, "end": 43, "when": "00:18–00:43", "name": "架构说明", "action": "按 Ctrl+2，展示主报告第 3 页。依次指向查询、推送、预警三行。", "spoken": "平台采用分层存储。MySQL 管理规则，ClickHouse 查询时序，MinIO 保存研报。行情通过 Kafka 进入 Flink，计算结果由网关推送。下面演示的是本机模式，集群测试单独说明。"}, {"start": 43, "end": 65, "when": "00:43–01:05", "name": "数据入库", "action": "按 Ctrl+1 回工作台，点“6. 数据质量与血缘审计”，指向时效提示、审计项和隔离数，再下滚到血缘图。", "spoken": "四十七份原始文件按工作表等拆成七十七项审计，一条异常记录已隔离。五类数据中四类时效达标。日历排到了五月，有实际值的记录只到四月二十四日。沿血缘图可以追到来源。"}, {"start": 65, "end": 88, "when": "01:05–01:28", "name": "双模型切换", "action": "回第 1 页。先指向过热，再点顶部“2×2 增长×通胀”，选“跨资产因果 GMM”。", "spoken": "正式样本截至二〇二六年四月三十日。宏观象限为过热，跨资产模型为风险偏好上升。前者看增长和通胀，后者看资产价格。切换主模型后，黄金权重从百分之二十二变为百分之十点八。"}, {"start": 88, "end": 112, "when": "01:28–01:52", "name": "一次未命中", "action": "顶栏点“历史截面还原”，日期改成 2025-04-11，按 Tab。等双模型更新后点“事后验证”。", "spoken": "二〇二五年四月十一日，宏观仍为过热，跨资产模型却提示避险。先看当天已知信息。现在单独展开后续二十个项目日，组合最低相对收益约为负百分之一点六六，没有触及百分之三的阈值。"}, {"start": 112, "end": 132, "when": "01:52–02:12", "name": "一次命中", "action": "日期改成 2024-04-02，按 Tab，再点“事后验证”。展示阈值结果，点右上角“关闭”。", "spoken": "再看二〇二四年四月二日。这次出现滞胀，后续跌幅刚刚超过百分之三。两次案例说明如何核对一个信号，模型效果还要看完整的样本外统计。"}, {"start": 132, "end": 152, "when": "02:12–02:32", "name": "固定情景", "action": "切回“2×2 增长×通胀”。点“固定权重试算”，在组合沙盒指向当前状态的一行和其他三行。", "spoken": "这里把今天的配置放回历史上的同一种状态。固定试算回答的是假设问题，其他状态仍采用原来的权重。若要知道过去每一天会怎样配置，就要切换到逐日融合回放。"}, {"start": 152, "end": 175, "when": "02:32–02:55", "name": "逐日回放", "action": "点“逐日融合回放”。等 10 bps 的结果稳定，拖动费率到最右侧 50 bps，停两秒。", "spoken": "动态回放只使用当时能取得的状态与风险分，在五项资产都有报价的工作日收盘确定，下期生效。单边费用从十个基点调到五十个基点，样本外年化净收益从百分之六点八六降到百分之五点一二。"}, {"start": 175, "end": 195, "when": "02:55–03:15", "name": "查证因子", "action": "点“2. 全球资产与多源数据”看走势，再点“4. 跨资产因子与相关性”，停在热力图。", "spoken": "如果想核对配置依据，可以先查资产的原始报价，再从相关性矩阵观察资产是否同步变化。这里的二十个项目日按项目日期计算，各市场真正开市的天数可能不同。"}, {"start": 195, "end": 224, "when": "03:15–03:44", "name": "预警边界", "action": "顶部重新选 GMM，点第 5 页。下滚并展开“预警规则 21 年历史命中率回测与单条 Tick 注入联调”。只展示第一张统计卡。", "spoken": "历史事件可以按日期复核。这里的跨资产避险信号，全期命中率约百分之四十九。到了样本外，十四个触发日集中在两段，均未达到跌幅阈值。它提醒研究员进一步核查，还不能证明稳定的提前预警能力。"}, {"start": 224, "end": 243, "when": "03:44–04:03", "name": "运行监控", "action": "点第 6 页，点“查看运行监控”。确认已打开新标签，指向版本、模式和错误数。暂停刷新后继续刷新，再按 Ctrl+W。", "spoken": "监控页标明数据来源、版本、接口耗时和错误数。这里是单个网关最近的服务端计时，访问模式变化时读数也会变化。接下来再看独立的客户端压测。"}, {"start": 243, "end": 266, "when": "04:03–04:26", "name": "压测证据", "action": "按 Ctrl+3，展示加分报告第 5 页绿色行和数据概览行。若标签顺序改变，按标题切换。", "spoken": "在此前的本机单进程对照中，JMeter 模拟一百二十个活跃用户。标准依赖下一万两千次请求全部成功，百分之九十五分位耗时三毫秒。仍有七次达到或超过五十毫秒，集中在数据概览接口。"}, {"start": 266, "end": 285, "when": "04:26–04:45", "name": "总结收尾", "action": "按 Ctrl+1，回第 1 页，切回 2×2。停在样本日期和配置表，最后留两秒静止画面。", "spoken": "从数据追溯、双模型判断，到成本试算和预警复核，每一步都能查到时间和依据。以上是历史研究演示，配置结果不构成投资建议。谢谢。"}], by=id=>document.getElementById(id);
+const total=scenes[scenes.length-1].end;
+const stamp=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,"0")).join(":");
+const put=(id,text)=>{if(by(id).textContent!==text)by(id).textContent=text};
+let offset=0,running=false,base=0,selected=-1;
+const entries=scenes.map((s,i)=>{
+ const item=document.createElement("li"),button=document.createElement("button"),tag=document.createElement("span");
+ tag.textContent=stamp(s.start);
+ button.append(tag,document.createTextNode(s.name));
+ button.onclick=()=>jump(i);item.append(button);by("menu").append(item);
+ by("choose").add(new Option(stamp(s.start)+"　"+s.name,i));
+ return button;
+});
+const elapsed=()=>Math.min(total,offset+(running?(performance.now()-base)/1000:0));
+function show(){
+ const t=elapsed();
+ if(t>=total){offset=total;running=false}
+ let idx=0;
+ while(idx<scenes.length-1 && scenes[idx+1].start<=t)idx++;
+ const s=scenes[idx],next=scenes[idx+1];
+ if(idx!==selected){
+  selected=idx;put("scene",s.name);put("count",String(idx+1).padStart(2,"0")+" / "+scenes.length+"　·　"+s.when);
+  put("voice",s.spoken);put("action","操作　"+s.action);
+  put("nextName",next?"下一段　"+next.name:"收尾");put("nextAction",next?next.action:"画面停两秒，停止录制。检查声音、隐私、时长与分辨率。");
+  by("prev").disabled=!idx;by("next").disabled=!next;by("choose").value=idx;
+  entries.forEach((button,i)=>button.setAttribute("aria-current",String(idx===i)));
+ }
+ const done=t>=total;
+ put("now",stamp(t));put("left",done?"完成，记得停止录屏":"本段还剩 "+Math.ceil(s.end-t)+" 秒");
+ by("left").classList.toggle("near",s.end-t<=4);
+ put("remain","全程剩余 "+stamp(Math.ceil(total-t)));
+ put("play",done?"重新排练":running?"暂停":t===0?"开始计时":"继续计时");
+ put("status",done?"本次排练结束":running?"计时中":t===0?"准备开始":"已暂停");
+ by("track").style.setProperty("--progress",(t/total*100)+"%");
+ by("track").setAttribute("aria-valuenow",Math.floor(t));
+}
+function jump(i){if(i>=0 && i<scenes.length){offset=scenes[i].start;base=performance.now();show()}}
+function toggle(){offset=elapsed();if(offset===total){offset=0;running=false}base=performance.now();running=!running;show()}
+function reset(){running=false;jump(0)}
+by("choose").onchange=e=>jump(Number(e.target.value));
+by("play").onclick=toggle;by("prev").onclick=()=>jump(selected-1);by("next").onclick=()=>jump(selected+1);by("reset").onclick=reset;
+document.addEventListener("keydown",ev=>{
+ if(ev.altKey||ev.metaKey||ev.ctrlKey||ev.target.tagName==="SELECT")return;
+ const fn={Space:toggle,ArrowLeft:()=>jump(selected-1),ArrowRight:()=>jump(selected+1),Home:reset}[ev.code];
+ if(fn){ev.preventDefault();if(!ev.repeat)fn()}
+});
+show();setInterval(()=>{if(running)show()},100);
+</script>
+</body>
+</html>

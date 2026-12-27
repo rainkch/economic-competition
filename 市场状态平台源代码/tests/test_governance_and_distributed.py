@@ -18,10 +18,16 @@ def test_data_quality_completeness_consistency_timeliness():
     summary = resp.json()["summary"]
     assert summary["overall_completeness_pct"] > 99.0
     assert summary["overall_consistency_pct"] > 99.0
-    assert summary["overall_timeliness_pct"] == 100.0
+    assert summary["overall_timeliness_pct"] == 80.0
+    assert (summary["on_time_categories"], summary["category_count"]) == (4, 5)
+    assert summary["timeliness_tolerance_days"] == 5
     cats = {item["dataset_category"]: item for item in summary["timeliness_by_category"]}
     assert {"price", "derived", "calendar", "news", "report"} <= set(cats.keys())
-    assert all(item["timeliness_status"] == "ON_TIME" for item in cats.values())
+    assert all(row["timeliness_status"] == "ON_TIME" for key, row in cats.items() if key != "calendar")
+    calendar = cats["calendar"]
+    assert calendar["timeliness_status"] == "DELAYED" and calendar["lag_days"] == 6
+    assert calendar["latest_date"] == "2026-04-24" and calendar["scheduled_through"] == "2026-05-23"
+    assert (calendar["observed_rows"], calendar["rows_without_value"]) == (183663, 2090)
 
 
 def test_feature_version_management_registry():
@@ -116,11 +122,15 @@ def test_time_machine_snapshot_and_custom_backtest_sandbox():
     assert len(cal_items) > 0
     assert all(item["surprise"] is not None and abs(float(item["surprise"])) > 0 for item in cal_items)
 
-    # 3. Interactive custom allocation backtest sandbox (default GMM @ 10bps matches canonical 0.782 Sharpe)
+    # 3. The sandbox and offline GMM must agree across the whole corrected curve.
     r_bt_def = client.post("/api/v1/regimes/backtest-custom", json={"model": "gmm", "tc_bps": 10.0})
     assert r_bt_def.status_code == 200
     bt_def = r_bt_def.json()
-    assert abs(bt_def["strategy_metrics"]["sharpe"] - 0.782) < 0.01
+    canonical = client.get("/api/v1/features/diagnostics").json()["backtest"]
+    for key in ("strategy_metrics", "benchmark_metrics", "oos_strategy_metrics", "oos_benchmark_metrics",
+                "strategy_nav", "benchmark_nav", "strategy_dd", "dates"):
+        assert bt_def[key] == canonical[key]
+    assert bt_def["dates"][-1] == bt_def["end"]
     assert len(bt_def["dates"]) > 500
 
     # Higher transaction cost must strictly reduce net annual return

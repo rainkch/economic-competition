@@ -1,0 +1,56 @@
+Windows AMD64 / Python 3.14.6 / isolated SQLite copy / pytest-cov
+..................s..................................................... [ 77%]
+.....................                                                    [100%]
+============================== warnings summary ===============================
+..\..\..\..\..\..\..\..\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1
+  <site-packages>/fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.14.6-final-0 _______________
+
+Name                                     Stmts   Miss  Cover
+------------------------------------------------------------
+flink_jobs\realtime_feature_job.py          96     27    72%
+pipeline\__init__.py                         0      0   100%
+pipeline\alert_evidence.py                  42      2    95%
+pipeline\bootstrap.py                      155     96    38%
+pipeline\cleaner_core.py                   159     48    70%
+pipeline\cls_feed_worker.py                 14     14     0%
+pipeline\database.py                        73     14    81%
+pipeline\execution_validation.py            98     89     9%
+pipeline\external_opensource.py            328     44    87%
+pipeline\feature_regime.py                 402    332    17%
+pipeline\ingest_all.py                     310    271    13%
+pipeline\jump_model.py                      80      5    94%
+pipeline\market_events.py                   36     33     8%
+pipeline\market_layers.py                  150    109    27%
+pipeline\model_upgrade.py                  106     19    82%
+pipeline\multimodal_ablation.py            400    353    12%
+pipeline\portfolio.py                      105      7    93%
+pipeline\quadrant_state.py                 259    212    18%
+pipeline\refresh_market_sources.py         165    165     0%
+pipeline\report_archive.py                  36      2    94%
+pipeline\runtime_keys.py                    42      4    90%
+pipeline\sentiment_nlp.py                  310     18    94%
+pipeline\source_inventory.py                 6      0   100%
+services\__init__.py                         0      0   100%
+services\alert_service\main.py             181     49    73%
+services\api_gateway\main.py               809    188    77%
+services\api_gateway\snapshot_cache.py      91      2    98%
+services\common\__init__.py                  0      0   100%
+services\common\ashare_live.py             210    190    10%
+services\common\kafka_stream.py             96     96     0%
+services\common\notifier.py                181     21    88%
+services\common\realtime_engine.py         472    243    49%
+services\common\security.py                161     45    72%
+services\common\storage_adapters.py        309    204    34%
+services\data_service\main.py              487    142    71%
+services\feature_service\main.py           493     78    84%
+------------------------------------------------------------
+TOTAL                                     6862   3122    55%
+Required test coverage of 31% reached. Total coverage: 54.50%
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_governance_and_distributed.py:226: shared tmpfs window is only used by Linux read containers
+92 passed, 1 skipped, 1 warning in 23.27s

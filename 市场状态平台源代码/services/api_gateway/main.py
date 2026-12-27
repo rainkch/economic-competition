@@ -5,7 +5,10 @@ import asyncio
 from functools import lru_cache
 import gzip
 import hashlib
-from contextlib import asynccontextmanager, suppress
+from collections import deque
+from contextlib import asynccontextmanager, closing, suppress
+import math
+import sqlite3
 import json
 import os
 import re
@@ -26,8 +29,10 @@ from strawberry.extensions.validation_cache import ValidationCache
 from strawberry.fastapi import GraphQLRouter
 
 from pipeline import quadrant_state as q
+from pipeline import portfolio as pf
+from services.api_gateway.snapshot_cache import SnapshotResponses, responses as response_cache
 from pipeline.database import DB_PATH, PROJECT_ROOT, get_connection, init_database, verify_password
-from pipeline.external_opensource import fetch_external_alt_data, fetch_live_cls_corpus
+from pipeline.external_opensource import _compute_equity_fng_sync, fetch_external_alt_data, fetch_live_cls_corpus
 from services.alert_service import main as alert_svc
 from services.common.ashare_live import fetch_ashare_intraday, fetch_ashare_quotes
 from services.common.realtime_engine import stream_engine
@@ -63,6 +68,8 @@ async def lifespan(_app: FastAPI):
     try:
         if not READ_REPLICA:
             init_database(DB_PATH)
+        if STORAGE_MODE == "local":
+            feature_svc.warm_backtest_panel()
         warm_targets = [
             ("data:overview", data_svc.dataset_overview, 120.0),
             ("data:assets:None", lambda: data_svc.list_assets(None), 120.0),
@@ -72,9 +79,9 @@ async def lifespan(_app: FastAPI):
             ("data:cal:None:None:None:50", lambda: data_svc.query_macro_calendar(None, None, None, 50), 120.0),
             ("data:cal:None:None:None:80", lambda: data_svc.query_macro_calendar(None, None, None, 80), 120.0),
             ("data:cal:None:None:None:100", lambda: data_svc.query_macro_calendar(None, None, None, 100), 120.0),
-            ("data:rep:None:None:20", lambda: data_svc.list_reports(None, None, 20), 120.0),
-            ("data:rep:None:None:50", lambda: data_svc.list_reports(None, None, 50), 120.0),
-            ("data:rep:None:None:80", lambda: data_svc.list_reports(None, None, 80), 120.0),
+            ("data:rep:v2:None:None:20", lambda: data_svc.list_reports(None, None, 20), 120.0),
+            ("data:rep:v2:None:None:50", lambda: data_svc.list_reports(None, None, 50), 120.0),
+            ("data:rep:v2:None:None:80", lambda: data_svc.list_reports(None, None, 80), 120.0),
             ("data:quality", data_svc.get_data_quality, 180.0),
             ("data:lineage", data_svc.get_data_lineage, 180.0),
             ("feat:registry", feature_svc.list_features, 180.0),
@@ -82,6 +89,8 @@ async def lifespan(_app: FastAPI):
             ("feat:v2:diagnostics", feature_svc.get_diagnostics, 180.0),
             (f"regime:v2:{q.DEFAULT}:current", lambda: feature_svc.get_current_regime(q.DEFAULT), 60.0),
             (f"regime:v2:{q.DEFAULT}:history:None:None:1500", lambda: feature_svc.get_regime_history(None, None, 1500, q.DEFAULT), 120.0),
+            (f"regime:v2:2x2:history:None:None:15000", lambda: feature_svc.get_regime_history(None, None, 15000, "2x2"), 300.0),
+            (f"regime:v2:gmm:history:None:None:15000", lambda: feature_svc.get_regime_history(None, None, 15000, "gmm"), 300.0),
             (f"alert:rules:{q.DEFAULT}", lambda: alert_svc.list_rules(q.DEFAULT), 60.0),
             (f"alert:events:{q.DEFAULT}:15", lambda: alert_svc.list_events(15, q.DEFAULT), 30.0),
             (f"alert:events:{q.DEFAULT}:20", lambda: alert_svc.list_events(20, q.DEFAULT), 30.0),
@@ -89,9 +98,18 @@ async def lifespan(_app: FastAPI):
         ]
         for k, fn, ttl in warm_targets:
             val = _cached(k, fn, ttl=ttl)
-            json_cache.set(k, json.dumps(val, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), ttl=ttl)
+            raw = json.dumps(val, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            json_cache.set(k, raw, ttl=ttl)
+            if k in _STABLE:
+                _last_success.set(k, (time.monotonic(), raw))
     except Exception:
         pass
+    if not READ_REPLICA:
+        with suppress(Exception):
+            local_markets = await asyncio.to_thread(_compute_equity_fng_sync)
+            json_cache.set("data:external:local", {
+                "fng_markets": local_markets, "sources": [], "fetched_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            }, ttl=300.0)
     try:
         def _invalidate_alerts_cache() -> None:
             cache.invalidate_prefix("alert:")
@@ -122,6 +140,12 @@ async def lifespan(_app: FastAPI):
             kafka_task = asyncio.create_task(stream_engine.kafka.run())
         yield
     finally:
+        external_task = getattr(_app.state, "alt_refresh", None)
+        if external_task is not None and not external_task.done():
+            external_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await external_task
+        _app.state.alt_refresh = None
         if kafka_task is not None:
             await stream_engine.stop_feed(notify=False)
             kafka_task.cancel()
@@ -141,6 +165,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Admission, timing and CORS remain outside the snapshot cache on every request.
+app.add_middleware(SnapshotResponses)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -198,8 +224,12 @@ def _admit(peer: str):
     return limiter.allow(peer), limiter.max_requests
 
 
+_recent_core_ms = deque(maxlen=512)
+_started_at = time.monotonic()
 _metrics = {
+    "server_errors_total": 0,
     "quota_fallback_total": 0,
+    "snapshot_fallback_total": 0,
     "requests_total": 0,
     "hot_cache_errors": 0,
     "total_latency_ms": 0.0,
@@ -244,12 +274,15 @@ class ResponseTimingAndRateLimitMiddleware:
                 elapsed_ms = (time.perf_counter() - started) * 1000.0
                 _metrics["requests_total"] += 1
                 _metrics["total_latency_ms"] += elapsed_ms
+                if message["status"] >= 500:
+                    _metrics["server_errors_total"] += 1
                 if path == "/api/v1/data/sentiment/search":
                     _metrics["search_requests"] += 1
                     _metrics["search_latency_ms"] += elapsed_ms
                 elif path.startswith("/api/v1/") and path != "/api/v1/data/external":
                     _metrics["core_requests"] += 1
                     _metrics["core_latency_ms"] += elapsed_ms
+                    _recent_core_ms.append(elapsed_ms)
                 hdrs = MutableHeaders(scope=message)
                 hdrs["X-Response-Time-Ms"] = f"{elapsed_ms:.2f}"
                 hdrs["X-RateLimit-Limit"] = str(limit)
@@ -361,7 +394,16 @@ def health() -> Dict[str, Any]:
 def get_metrics() -> Dict[str, Any]:
     req_cnt = max(_metrics["requests_total"], 1)
     core_cnt = max(_metrics["core_requests"], 1)
+    series = list(_recent_core_ms.copy())
+    recent = sorted(series)
     return {
+        "server_errors_total": _metrics["server_errors_total"],
+        "uptime_s": int(time.monotonic() - _started_at),
+        "core_sample_n": len(recent),
+        "core_window_ms": [round(v, 3) for v in series],
+        "core_p95_ms": round(recent[math.ceil(len(recent)*.95)-1], 3) if recent else None,
+        "core_requests": _metrics["core_requests"],
+        "worker_role": "read" if READ_REPLICA else "primary",
         "hot_cache_errors": _metrics["hot_cache_errors"],
         "requests_total": _metrics["requests_total"],
         "rate_limited_total": _metrics["rate_limited_total"],
@@ -372,6 +414,9 @@ def get_metrics() -> Dict[str, Any]:
         "all_avg_latency_ms": round(_metrics["total_latency_ms"] / req_cnt, 3),
         "ws_connections": _metrics["ws_connections"],
         "l1_cache": cache.stats(),
+        "response_cache": response_cache.stats(),
+        "snapshot_fallback_total": _metrics["snapshot_fallback_total"],
+        "calculation_version": pf.VERSION,
     }
 
 
@@ -443,6 +488,30 @@ def _cached(key: str, fn, ttl: float = 30.0):
 # Only share identical public reads. A cold burst must not fan out into
 # dozens of concurrent ClickHouse FINAL scans. Each worker owns one event loop.
 _snapshot_locks = {}
+_STABLE = frozenset({"data:overview", "data:assets:None", "feat:v2:diagnostics",
+                     "regime:v2:2x2:current", "regime:v2:gmm:current"})
+_last_success = LocalTTLCache(maxsize=8, default_ttl=300, use_redis=False)
+_retry_after = LocalTTLCache(maxsize=8, default_ttl=3, use_redis=False)
+
+
+async def _refresh_snapshot(key, loader):
+    """Bound upstream waits and tell the client explicitly when using an earlier success."""
+    last = _last_success.get(key)
+    if not _retry_after.get(key):
+        try:
+            response = await asyncio.wait_for(loader(), timeout=1.5 if last else 6.0)
+            if response.status_code == 200:
+                _last_success.set(key, (time.monotonic(), response.body))
+            return response
+        except asyncio.TimeoutError:
+            _retry_after.set(key, True)
+    last = _last_success.get(key)
+    if last is None:
+        raise HTTPException(503, "数据服务超时，暂无可用快照")
+    _metrics["snapshot_fallback_total"] += 1
+    return Response(last[1], media_type="application/json", headers={
+        "X-Snapshot-Age": str(int(time.monotonic() - last[0])), "Cache-Control": "no-store",
+    })
 
 
 async def _rpc_get(service_url, path, params, fallback_fn, cache_key=None, ttl=60.0, request=None):
@@ -450,15 +519,14 @@ async def _rpc_get(service_url, path, params, fallback_fn, cache_key=None, ttl=6
         raw = json_cache.get(cache_key)
         if raw is not None:
             return Response(content=raw, media_type="application/json")
-    if request is None and cache_key in {
-        "data:overview", "data:assets:None", "feat:v2:diagnostics",
-        "regime:v2:2x2:current", "regime:v2:gmm:current",
-    }:
+    if request is None and cache_key in _STABLE:
         async with _snapshot_locks.setdefault(cache_key, asyncio.Lock()):
             raw = json_cache.get(cache_key)
             if raw is not None:
                 return Response(content=raw, media_type="application/json")
-            return await _load_get(service_url, path, params, fallback_fn, cache_key, ttl)
+            return await _refresh_snapshot(
+                cache_key, lambda: _load_get(service_url, path, params, fallback_fn, cache_key, ttl)
+            )
     return await _load_get(service_url, path, params, fallback_fn, cache_key, ttl, request)
 
 
@@ -702,13 +770,22 @@ async def gw_sentiment_analyze(req: data_svc.SentimentAnalyzeRequest):
 
 
 @app.get("/api/v1/data/reports")
-async def gw_reports(keyword: Optional[str] = None, institution: Optional[str] = None, limit: int = 50):
+async def gw_reports(
+    keyword: Optional[str] = None,
+    institution: Optional[str] = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    page: int = Query(default=1, ge=1, le=50000),
+    page_size: Optional[int] = Query(default=None, ge=1, le=200),
+):
+    size = page_size if page_size is not None else limit
+    key = (f"data:rep:v2:None:None:{size}" if not keyword and not institution and page == 1
+           else "data:rep:v2:" + json.dumps([keyword, institution, size, page], ensure_ascii=False))
     return await _rpc_get(
         DATA_SERVICE_URL,
         "/reports",
-        {"keyword": keyword, "institution": institution, "limit": limit},
-        lambda: data_svc.list_reports(keyword, institution, limit),
-        cache_key=f"data:rep:{keyword}:{institution}:{limit}",
+        {"keyword": keyword, "institution": institution, "limit": size, "page": page},
+        lambda: data_svc.list_reports(keyword, institution, size, page),
+        cache_key=key,
         ttl=120.0,
     )
 
@@ -720,7 +797,7 @@ async def gw_report_detail(report_id: int):
         f"/reports/{report_id}",
         None,
         lambda: data_svc.get_report_detail(report_id),
-        cache_key=f"data:repdetail:{report_id}",
+        cache_key=f"data:repdetail:v2:{report_id}",
         ttl=120.0,
     )
 
@@ -758,14 +835,38 @@ async def gw_clean_preview(req: data_svc.CleanPreviewRequest):
     return await _rpc_mutate("POST", DATA_SERVICE_URL, "/clean/preview", req.model_dump(), lambda: data_svc.preview_clean(req))
 
 
+async def _refresh_external():
+    try:
+        result = await asyncio.wait_for(fetch_external_alt_data(), timeout=12)
+        json_cache.set("data:external:complete", result, ttl=300.0)
+        return result
+    except Exception:
+        unavailable = {"sources": [], "status": "UNAVAILABLE", "pending": False}
+        json_cache.set("data:external:complete", unavailable, ttl=30)
+        return unavailable
+
+
 @app.get("/api/v1/data/external")
-async def gw_external_alt_data():
-    cached = cache.get("data:external")
-    if cached is not None:
+async def gw_external_alt_data(quick: bool = False):
+    """Share one refresh and let the dashboard render warehouse-based signals immediately."""
+    cached = json_cache.get("data:external:complete")
+    if cached is not None and (not quick or cached.get("fng_markets")):
         return cached
-    val = await fetch_external_alt_data()
-    cache.set("data:external", val, ttl=300.0)
-    return val
+    job = getattr(app.state, "alt_refresh", None)
+    if cached is None and (job is None or job.done()):
+        job = asyncio.create_task(_refresh_external())
+        app.state.alt_refresh = job
+    if not quick:
+        return await asyncio.shield(job)
+    local = json_cache.get("data:external:local")
+    if local is None:
+        try:
+            markets = await asyncio.to_thread(_compute_equity_fng_sync)
+        except Exception:
+            markets = {}
+        local = {"fng_markets": markets, "sources": [], "fetched_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        json_cache.set("data:external:local", local, ttl=300.0)
+    return {**local, "pending": cached is None, "status": "LOCAL_SNAPSHOT"}
 
 
 @app.get("/api/v1/regimes/export.csv")
@@ -783,6 +884,33 @@ async def gw_export_regimes_csv(limit: int = Query(15000, ge=1, le=15000), model
     )
 
 
+def _recent_alert_summary(diag, label):
+    """Use full forward windows and compare triggers with the same OOS baseline."""
+    a = diag.get("quadrant", {}).get("alert_validation_oos", {}).get(label)
+    if not a or not a.get("eligible"):
+        return "尚无具备完整观察窗口的样本外记录。"
+    window = f"{a['start']} 至 {a['last_evaluable']}"
+    baseline = f"同期基准 {a['base_hits']}/{a['eligible']} 日（{a['base_rate']:.2%}）"
+    if not a.get("triggers"):
+        return f"{window} 未触发该状态，命中率不可评价。{baseline}。"
+    return (
+        f"{window}，命中 {a['hits']}/{a['triggers']} 日（{a['precision']:.2%}），"
+        f"{baseline}。触发日集中在 {a['signal_runs']} 段，窗口可能重叠。"
+        "该口径检验中美权益期初等额持有组合在后续 20 个项目日内相对触发日是否下跌至少 3%。"
+    )
+
+
+def _quality_summary(summary):
+    """Do not report missing timeliness data as a perfect score."""
+    pct = summary.get("overall_timeliness_pct")
+    timeliness = f"{pct:g}%" if pct is not None else "待核对"
+    counts = ""
+    if summary.get("physical_files") is not None and summary.get("audit_items") is not None:
+        counts = f"{summary['physical_files']} 份原始文件对应 {summary['audit_items']} 项审计。"
+    return (f"{counts}{summary.get('denominator_note', '')}。完整率 {summary['overall_completeness_pct']}%，"
+            f"按各类数据指定截止日计算的时效达标率为 {timeliness}。")
+
+
 @app.get("/api/v1/reports/daily-brief")
 async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
     """Auto-generate an institutional Market Regime Daily Research Brief in Markdown."""
@@ -794,14 +922,12 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
     syn = advice.get("synergy", {})
     syn_items = (advice.get("allocation_reference") or {}).get("items") or []
     syn_str = " · ".join(
-        f"{it['asset']} **`{it['target_pct']}%`** ({it['stance']} `{it['active_delta_pct']:+.1f}%`)"
+        f"{it['asset']} **`{it['target_pct']}%`** ({it['stance']} `{it['active_delta_pct']:+.1f} 个百分点`)"
         for it in syn_items
     )
 
     if model == "2x2":
         stats = diag["quadrant"]
-        alert = stats["alert_validation"]["滞胀"]
-        ql = stats.get("latest", reg)
         factors = (stats.get("latest_factor_breakdown") or [])[:6]
         mf_q = stats.get("markov_forecast", {})
         bt_q = stats["backtest"]
@@ -812,7 +938,7 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
 
         ladder = {r["code"]: r["oos_auc"] for r in (diag.get("multimodal_ablation") or {}).get("ablation_full_oos", [])}
         auc_note = (
-            f"五类数据分模态融合样本外风险预警 AUC **`{ladder['M1_M5_FULL']:.4f}`**"
+            f"五类融合采用每日等权权益篮子的 20 个项目日下跌 3.5% 标签，样本外 AUC 为 **`{ladder['M1_M5_FULL']:.4f}`**"
             f"（拼宽表单模型 LR `{ladder['EARLY_LR']:.4f}` / GBDT `{ladder['EARLY_GBDT']:.4f}`）。"
             if {"M1_M5_FULL", "EARLY_LR", "EARLY_GBDT"} <= set(ladder)
             else "五类数据融合 AUC 尚未生成。"
@@ -826,7 +952,7 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
         ]
         if factors:
             f_str = "；".join(f"[{f['axis']}] {f['name']} (`{f['zscore']:+.2f}σ`)" for f in factors)
-            md_q.append(f"- **核心驱动原语 Top {len(factors)}**：{f_str}。")
+            md_q.append(f"- **主要驱动因素 Top {len(factors)}**：{f_str}。")
         compass = advice.get("macro_compass", {})
         ex2 = compass.get("extended_2x2") or {}
         if ex2:
@@ -844,16 +970,17 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
         md_q.extend(
             [
                 "",
-                "## 3. 大类资产配置建议与回测绩效",
-                f"- **双模型×五模态协同结论**：**{syn.get('headline', '')}**（五模态融合尾部回撤概率 `{syn.get('multimodal_stress_prob_pct', 50.0)}%`）—— {syn.get('action_advice', '')}",
-                f"- **当期协同配置参考单（相对 60/40 基准偏离）**：{syn_str}。",
-                f"- **象限纯战略基准权重**：{alloc_str}（单边换手成本 `10 bps`，严格以 `t-1` 收盘信号定权）。",
-                f"- **回测超额夏普表现**：全期配置超额夏普 **`{bt_q['strategy']['excess_sharpe']}`**，样本外（2022–2026）超额夏普 **`{bt_q['oos_strategy']['excess_sharpe']}`**（同期 60/40 基准 `{bt_q['oos_benchmark']['excess_sharpe']}`）；{auc_note}",
-                f"- **滞胀风险提前预警验证**：20 日内权益回撤 ≥3% 基准率 `{alert['base_rate']:.1%}`，滞胀状态命中增益 Lift **`{alert['lift']}×`**。",
+                "## 3. 配置参考与样本外检验",
+                f"- **双模型×五模态协同结论**：**{syn.get('headline', '')}**（五类尾部风险分 `{syn.get('multimodal_stress_prob_pct', 50.0)}/100`，未校准）—— {syn.get('action_advice', '')}",
+                f"- **当期协同配置参考单（括号内为较 60/40 基准的权重差）**：{syn_str}。",
+                f"- **2×2 默认固定权重**：{alloc_str}（单边换手成本 `10 bps`，共同报价日收盘信号用于下一期）。",
+                f"- **2×2 默认固定配置**：全期配置超额夏普 **`{bt_q['strategy']['excess_sharpe']}`**，样本外（2022–2026）超额夏普 **`{bt_q['oos_strategy']['excess_sharpe']}`**（同期 60/40 基准 `{bt_q['oos_benchmark']['excess_sharpe']}`）。",
+                "- **风险排序**　" + auc_note,
+                "- **滞胀信号 · 样本外**　" + _recent_alert_summary(diag, "滞胀"),
                 "",
-                "## 4. 五类数据治理健康度与近期预警",
-                f"- **数仓质量门禁**：{dq['summary'].get('denominator_note', '')}，完整率 `{dq['summary']['overall_completeness_pct']}%`，时效率 `{dq['summary'].get('overall_timeliness_pct', 100.0)}%`。",
-                f"- **近期触发预警（Top 3）**：" + ("；".join(a["title"] for a in alerts[:3]) if alerts else "当前无未处置高危预警"),
+                "## 4. 数据质量与近期预警",
+                "- **数据质量**　" + _quality_summary(dq["summary"]),
+                f"- **近期触发预警（Top 3）**：" + ("；".join(a["title"] for a in alerts[:3]) if alerts else "暂无此模型的近期预警记录"),
             ]
         )
         return {"trade_date": reg["trade_date"], "model": model, "markdown": "\n".join(md_q)}
@@ -867,7 +994,7 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
         f"# 市场状态投研简报 ({reg['trade_date']})",
         "",
         "## 1. 核心状态判断与归因",
-        f"- **最近一期历史状态**：`{reg['regime_label']}`（因果平滑后验概率 **{reg['confidence']*100:.1f}%**）",
+        f"- **最近一期历史状态**：`{reg['regime_label']}`（平滑后验权重 **{reg['confidence']*100:.1f}%**，表示对当前状态的支持程度）",
         f"- **AI 归因摘要**：{ex.get('summary_cn', '')}",
         f"- **口径说明**：{ex.get('confidence_methodology', '')}",
         "",
@@ -882,8 +1009,9 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
             "",
             "## 3. 大类资产配置参考与回测验证摘要",
             f"- **双模型×五模态协同结论**：**{syn.get('headline', '')}** —— {syn.get('action_advice', '')}",
-            f"- **当期五大类资产协同参考权重**：{syn_str}。",
-            f"- **Regime 动态配置策略 (2005–2026)**：全周期收益风险比 **`{bt['strategy_metrics']['sharpe']}`**，最大回撤 `{bt['strategy_metrics']['max_drawdown_pct']}%`（60/40 基准收益风险比 `{bt['benchmark_metrics']['sharpe']}`，最大回撤 `{bt['benchmark_metrics']['max_drawdown_pct']}%`）。",
+            "- **GMM 避险 · 样本外**　" + _recent_alert_summary(diag, "GMM避险"),
+            f"- **当期协同配置参考权重（括号内为较 60/40 基准的权重差）**：{syn_str}。",
+            f"- **GMM 默认固定配置（2005–2026）**：全周期收益风险比 **`{bt['strategy_metrics']['sharpe']}`**，最大回撤 `{bt['strategy_metrics']['max_drawdown_pct']}%`（60/40 基准收益风险比 `{bt['benchmark_metrics']['sharpe']}`，最大回撤 `{bt['benchmark_metrics']['max_drawdown_pct']}%`）。",
         ]
     )
     macro_file = PROJECT_ROOT / "data/reference/market_layers.json"
@@ -893,23 +1021,23 @@ async def gw_daily_research_brief(model: q.Mode = q.DEFAULT) -> Dict[str, Any]:
         md_lines.extend(
             [
                 "",
-                "### 美国增长与通胀（外部更新）",
+                "### 独立延伸观察 · 不计入正式样本与回测",
                 f"- {day['date']}：{day['label']}，工业产出公布于 {day['ip_released']}，CPI 公布于 {day['cpi_released']}。VIX {day['vix']}。",
             ]
         )
     for c in cases[:2]:
         md_lines.append(
-            f"- **历史切换案例 ({c['switch_date']})**：{c['from_regime']} → {c['to_regime']}（持续 {c['duration_days']} 天），后20日标普500 `{c['fwd_20d_returns_pct']['标普500']}%`、黄金 `{c['fwd_20d_returns_pct']['COMEX黄金']}%`。"
+            f"- **历史切换案例 ({c['switch_date']})**：{c['from_regime']} → {c['to_regime']}（持续 {c['duration_days']} 天），后 20 个项目日标普500 `{c['fwd_20d_returns_pct']['标普500']}%`、黄金 `{c['fwd_20d_returns_pct']['COMEX黄金']}%`。"
         )
     md_lines.extend(
         [
             "",
             "## 4. 数据治理与近期预警",
-            f"- **五类数据质量**：{dq['summary'].get('denominator_note', '')}，完整率 `{dq['summary']['overall_completeness_pct']}%`，时效率 `{dq['summary'].get('overall_timeliness_pct', 100.0)}%`。",
+            "- **数据质量**　" + _quality_summary(dq["summary"]),
             f"- **近期触发预警（Top 3）**：" + ("；".join(a["title"] for a in alerts[:3]) if alerts else "无"),
         ]
     )
-    return {"trade_date": reg["trade_date"], "markdown": "\n".join(md_lines)}
+    return {"trade_date": reg["trade_date"], "model": model, "markdown": "\n".join(md_lines)}
 
 
 # ==================== Feature & Regime Microservice Routes (:8002) ====================
@@ -976,16 +1104,32 @@ def _representations(raw: bytes):
     return 'W/"' + hashlib.sha256(raw).hexdigest() + '"', gzip.compress(raw, compresslevel=6, mtime=0)
 
 
+@lru_cache(maxsize=64)
+def _accepts_gzip(header: str) -> bool:
+    for item in header.lower().split(","):
+        coding, *params = item.split(";")
+        if coding.strip() != "gzip":
+            continue
+        try:
+            return all(0 < float(p.split("=", 1)[1]) <= 1 for p in params if p.strip().startswith("q="))
+        except (ValueError, IndexError):
+            return False
+    return False
+
+
 def _public_json(request: Request, response: Response, body: bytes | None = None):
     if response.status_code != 200:
         return response
     raw = response.body if body is None else body
     tag, packed = _representations(raw)
     headers = {"ETag": tag, "Cache-Control": "private, no-cache", "Vary": "Accept-Encoding"}
+    if "x-snapshot-age" in response.headers:
+        headers["X-Snapshot-Age"] = response.headers["x-snapshot-age"]
+        headers["Cache-Control"] = "no-store"
     candidates = request.headers.get("if-none-match", "").split(",")
     if any(item.strip().removeprefix("W/") in ("*", tag[2:]) for item in candidates):
         return Response(status_code=304, headers=headers)
-    if any(coding.strip() == "gzip" for coding in request.headers.get("accept-encoding", "").lower().split(",")):
+    if _accepts_gzip(request.headers.get("accept-encoding", "")):
         raw = packed
         headers["Content-Encoding"] = "gzip"
     return Response(raw, media_type="application/json", headers=headers)
@@ -1016,12 +1160,17 @@ async def gw_multimodal_ablation():
     )
 
 
+@lru_cache(maxsize=2)
+def _macro_payload(path, modified_ns):
+    return path.read_bytes()
+
+
 @app.get("/api/v1/regimes/macro")
-def gw_macro_layers():
+async def gw_macro_layers():
     path = PROJECT_ROOT / "data/reference/market_layers.json"
     if not path.is_file():
         raise HTTPException(503, "请先运行 python -m pipeline.market_layers")
-    return FileResponse(path, media_type="application/json", headers={"Cache-Control": "no-cache"})
+    return Response(_macro_payload(path, path.stat().st_mtime_ns), media_type="application/json", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/v1/data/asset-extensions")
@@ -1073,8 +1222,17 @@ async def gw_regime_snapshot(trade_date: Optional[str] = None):
         "/regimes/snapshot",
         {"trade_date": trade_date},
         lambda: feature_svc.get_regime_snapshot(trade_date),
-        cache_key=f"regime:v2:snapshot:{trade_date or 'latest'}",
+        cache_key=f"regime:v3:snapshot:{trade_date or 'latest'}",
         ttl=120.0,
+    )
+
+
+@app.get("/api/v1/regimes/outcome")
+async def gw_regime_outcome(trade_date: str):
+    return await _rpc_get(
+        FEATURE_SERVICE_URL, "/regimes/outcome", {"trade_date": trade_date},
+        lambda: feature_svc.get_regime_outcome(trade_date),
+        cache_key=f"regime:v3:outcome:{trade_date}", ttl=120.0,
     )
 
 
@@ -1125,6 +1283,32 @@ async def gw_allocation_advice_csv(model: q.Mode = q.DEFAULT):
     )
 
 
+@app.get("/api/v1/system/release")
+def system_release():
+    """Read actual warehouse metadata independently of the gateway's software version."""
+    from pipeline.model_upgrade import validate
+
+    info = {"gateway_version": pf.VERSION, "storage_mode": STORAGE_MODE,
+            "origin": "local" if STORAGE_MODE == "local" else "unknown", "aligned": False}
+    try:
+        with closing(sqlite3.connect(DB_PATH.resolve().as_uri()+"?mode=ro", uri=True, timeout=2)) as conn:
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE name='runtime_release'").fetchone():
+                releases = dict(conn.execute("SELECT component,version FROM runtime_release"))
+                if STORAGE_MODE == "docker":
+                    info["origin"] = releases.get("warehouse_origin", "unknown")
+                    info["mirrored_version"] = releases.get("models")
+            info["as_of"] = conn.execute("SELECT MAX(trade_date) FROM ads_market_regime").fetchone()[0]
+            info["features"] = conn.execute("SELECT COUNT(*) FROM meta_feature WHERE is_deleted=0").fetchone()[0]
+            info["states"] = conn.execute("SELECT COUNT(*) FROM ads_quadrant_daily").fetchone()[0]
+            row = conn.execute("SELECT MIN(calculation_version),COUNT(*) FROM ads_fusion_signal").fetchone()
+            info["model_version"], info["signal_days"] = row
+            validate(conn)
+            info["aligned"] = STORAGE_MODE != "docker" or info.get("mirrored_version") == pf.VERSION
+    except (sqlite3.Error, ValueError, OSError):
+        info["detail"] = "仓库缺失、版本未对齐或信号日期不完整，请先检查数据初始化日志"
+    return info
+
+
 @app.get("/api/v1/system/services")
 async def gw_service_registry() -> Dict[str, Any]:
     """Service Governance Registry: honest LOCAL_IN_PROCESS in local mode, real HTTP /health probe in docker mode."""
@@ -1140,7 +1324,7 @@ async def gw_service_registry() -> Dict[str, Any]:
                 "port": 8000,
                 "status": "UP",
                 "mode": "DOCKER_HTTP",
-                "latency_ms": 0.1,
+                "latency_ms": None,
                 "protocol": "REST+GraphQL+WS",
             }
         ]
@@ -1164,7 +1348,7 @@ async def gw_service_registry() -> Dict[str, Any]:
             )
         if _rpc_client is None:
             await client.aclose()
-        return {"gateway_mode": STORAGE_MODE, "services": svcs, "cache": cache.stats(), "middleware": probe_middleware_status()}
+        return {"gateway_mode": STORAGE_MODE, "services": svcs, "cache": cache.stats(), "middleware": await asyncio.to_thread(probe_middleware_status)}
 
     return {
         "gateway_mode": STORAGE_MODE,
@@ -1175,7 +1359,7 @@ async def gw_service_registry() -> Dict[str, Any]:
             {"name": "alert-service", "port": 8003, "status": "IN_PROCESS", "mode": "LOCAL_MODULE", "protocol": "Python Module (Docker: HTTP :8003)"},
         ],
         "cache": cache.stats(),
-        "middleware": probe_middleware_status(),
+        "middleware": await asyncio.to_thread(probe_middleware_status),
     }
 
 
@@ -1387,13 +1571,21 @@ async def websocket_realtime(ws: WebSocket):
 FRONTEND_PUBLIC = PROJECT_ROOT / "frontend" / "public"
 if FRONTEND_PUBLIC.exists():
     app.mount("/static", StaticFiles(directory=str(FRONTEND_PUBLIC)), name="static")
+    if (FRONTEND_PUBLIC / "vendor").is_dir():
+        app.mount("/vendor", StaticFiles(directory=str(FRONTEND_PUBLIC / "vendor")), name="vendor")
+
+_UI_DIST = PROJECT_ROOT / "frontend" / "dist"
+_REACT_UI = (STORAGE_MODE == "local" and (_UI_DIST / "index.html").is_file()
+             and (_UI_DIST / "assets").is_dir())
+if _REACT_UI:
+    app.mount("/assets", StaticFiles(directory=str(_UI_DIST / "assets")), name="ui-assets")
 
 
 @app.get("/", response_class=HTMLResponse)
 def serve_spa():
-    index_path = FRONTEND_PUBLIC / "standalone.html"
+    index_path = (_UI_DIST / "index.html") if _REACT_UI else (FRONTEND_PUBLIC / "standalone.html")
     if index_path.exists():
-        return FileResponse(str(index_path))
+        return FileResponse(str(index_path), headers={"Cache-Control": "no-cache"})
     return HTMLResponse("<h1>Market Regime Intelligence Platform API Gateway</h1><p>Visit <a href='/docs'>/docs</a> or <a href='/graphql'>/graphql</a>.</p>")
 
 
@@ -1402,7 +1594,7 @@ def serve_spa():
 _READ_PATH_RE = re.compile(
     r"^("
     r"/health"
-    r"|/api/v1/regimes/(current|history|macro|snapshot|allocation-advice|allocation-advice\.csv|export\.csv)"
+    r"|/api/v1/regimes/(current|history|macro|snapshot|outcome|allocation-advice|allocation-advice\.csv|export\.csv)"
     r"|/api/v1/data/(overview|assets|assets/[^/]+/series|derived/(sheets|series)|calendar|sentiment/(daily|feed|search|narrative-summary)|reports|reports/\d+|quality|quality/quarantine|lineage|asset-extensions)"
     r"|/api/v1/features/(registry|versions|series|diagnostics|multimodal-ablation)"
     r"|/api/v1/reports/daily-brief"

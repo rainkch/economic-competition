@@ -71,7 +71,7 @@ export default function RegimeChartCard({ history, model, theme = "dark" }) {
       }}
     >
       <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 8, color: isLight ? "#0f172a" : "#f1f5f9" }}>
-        近 500 交易日市场状态证据/后验概率堆叠图（React + ECharts 5 组件渲染 · 模型：{model.toUpperCase()}）
+        近 {Math.min(history?.length || 0, 500)} 个项目日 · {model === "2x2" ? "宏观象限证据分布" : "GMM 后验概率分布"}
       </div>
       <div ref={chartRef} style={{ width: "100%", height: 240 }} />
     </div>

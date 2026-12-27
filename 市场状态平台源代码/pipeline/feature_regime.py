@@ -13,6 +13,7 @@ except ImportError:
 from sklearn.ensemble import GradientBoostingClassifier
 import numpy as np
 import pandas as pd
+from pipeline import portfolio as pf
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.metrics import accuracy_score, silhouette_score
@@ -49,8 +50,8 @@ FEATURE_REGISTRY = [
     ("spx_ret20", "标普500 20日动量", "momentum", "pct_change(SPX, 20)"),
     ("ndx_ret20", "纳斯达克100 20日动量", "momentum", "pct_change(NDX, 20)"),
     ("hsi_ret20", "恒生指数 20日动量", "momentum", "pct_change(HSI, 20)"),
-    ("hs300_vol20", "沪深300 20日年化波动率", "volatility", "std(ret_HS300, 20) * sqrt(252)"),
-    ("spx_vol20", "标普500 20日年化波动率", "volatility", "std(ret_SPX, 20) * sqrt(252)"),
+    ("hs300_vol20", "沪深300 20日年化波动率", "volatility", "std(ret_HS300, 20) * sqrt(项目日年频率)"),
+    ("spx_vol20", "标普500 20日年化波动率", "volatility", "std(ret_SPX, 20) * sqrt(项目日年频率)"),
     ("global_eq_dd60", "全球权益相对60日高点回撤", "volatility", "eq_index / roll_max(60) - 1"),
     ("gold_mom20", "COMEX黄金 20日动量", "momentum", "pct_change(Gold, 20)"),
     ("oil_mom20", "WTI原油 20日动量", "momentum", "pct_change(WTI, 20)"),
@@ -148,10 +149,10 @@ def build_feature_matrix(conn) -> Tuple[pd.DataFrame, pd.DataFrame]:
     feats["ndx_ret20"] = ndx.pct_change(20, fill_method=None)
     feats["hsi_ret20"] = hsi.pct_change(20, fill_method=None)
 
-    hs_r = hs300.pct_change(fill_method=None)
-    spx_r = spx.pct_change(fill_method=None)
-    feats["hs300_vol20"] = hs_r.rolling(20, min_periods=10).std() * np.sqrt(252.0)
-    feats["spx_vol20"] = spx_r.rolling(20, min_periods=10).std() * np.sqrt(252.0)
+    hs_r = hs300.ffill().pct_change(fill_method=None)
+    spx_r = spx.ffill().pct_change(fill_method=None)
+    feats["hs300_vol20"] = pf.realized_vol(hs_r)
+    feats["spx_vol20"] = pf.realized_vol(spx_r)
 
     eq_blend = (hs300 / hs300.bfill().iloc[0] + spx / spx.bfill().iloc[0]) / 2.0
     feats["global_eq_dd60"] = eq_blend / eq_blend.rolling(60, min_periods=20).max() - 1.0
@@ -241,6 +242,7 @@ def _order_regimes_economically(gmm: GaussianMixture, X_train: np.ndarray, feats
 
 def _backtest_alert_rules(feats: pd.DataFrame, regime_ids: np.ndarray, panel: pd.DataFrame) -> List[Dict[str, Any]]:
     """Backtest historical precision/drawdown capture of key alert signals (bonus item)."""
+    panel = panel.ffill()
     eq_idx = (panel["沪深300"] / panel["沪深300"].bfill().iloc[0] + panel["标普500"] / panel["标普500"].bfill().iloc[0]) / 2.0
     fwd_min_20 = eq_idx.shift(-1).rolling(20).min().shift(-19) / eq_idx - 1.0
     fwd_ret_20 = eq_idx.shift(-20) / eq_idx - 1.0
@@ -334,6 +336,7 @@ def run_feature_and_regime_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
     conn = get_connection(db_path)
     try:
         feats, panel = build_feature_matrix(conn)
+        joint = pf.joint_closes(conn, feats.index)
     finally:
         conn.close()
 
@@ -426,17 +429,10 @@ def run_feature_and_regime_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
         "t20": [round(float(x) * 100.0, 2) for x in p_t20],
     }
 
-    ret_df = pd.DataFrame(
-        {
-            "沪深300": panel["沪深300"].pct_change(fill_method=None),
-            "标普500": panel["标普500"].pct_change(fill_method=None),
-            "COMEX黄金": panel["COMEX黄金期货"].pct_change(fill_method=None),
-            "WTI原油": panel["WTI原油"].pct_change(fill_method=None),
-            "中债10Y": -panel["中国10年国债收益率"].diff() * 0.08,
-            "美债10Y": -panel["美国10年期国债收益率"].diff() * 0.08,
-        },
-        index=feats.index,
-    ).replace([np.inf, -np.inf], np.nan).fillna(0.0).clip(-0.15, 0.15)  # Winsorize negative-oil 2020-04-20 outlier
+    returns = pf.asset_returns(panel)
+    ret_df = returns.copy()
+    ret_df["WTI原油"] = panel["WTI原油"].ffill().pct_change(fill_method=None).fillna(0).clip(-.15, .15)
+    annual_factor = pf.frequency(feats.index)
 
     regime_profiles = []
     for k in range(4):
@@ -450,7 +446,7 @@ def run_feature_and_regime_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
                 "desc": REGIME_META[k]["desc"],
                 "days": int(m.sum()),
                 "pct": round(100.0 * float(m.mean()), 2),
-                "ann_returns": {col: round(float(sub_r[col].mean() * 252.0 * 100.0), 2) for col in ret_df.columns},
+                "ann_returns": {col: round(float(sub_r[col].mean() * annual_factor * 100.0), 2) for col in ret_df.columns},
                 "win_rates_pct": {
                     col: round(float((sub_r[col] > 0).sum() / max(int((sub_r[col] != 0).sum()), 1) * 100.0), 1)
                     for col in ret_df.columns
@@ -480,57 +476,13 @@ def run_feature_and_regime_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
         )
 
     # 6. Dynamic Regime-Driven Asset Allocation Backtest (with 10bps transaction cost & OOS metrics)
-    prev_regime = pd.Series(regime_ids, index=feats.index).shift(1).fillna(1).astype(int)
-    strat_ret = np.zeros(len(feats))
-    bench_ret = (0.30 * ret_df["沪深300"] + 0.30 * ret_df["标普500"] + 0.20 * ret_df["中债10Y"] + 0.20 * ret_df["美债10Y"]).to_numpy()
-    prev_w = ALLOC_WEIGHTS[1]
-    total_turnover = 0.0
-    tc_rate = 0.0010  # 10 bps per one-way unit turnover
-    for i, r_id in enumerate(prev_regime):
-        w = ALLOC_WEIGHTS[int(r_id)]
-        turnover = 0.5 * sum(abs(w[a] - prev_w[a]) for a in w)
-        total_turnover += turnover
-        strat_ret[i] = sum(w[a] * ret_df[a].iloc[i] for a in w) - turnover * tc_rate
-        prev_w = w
-
-    strat_nav = pd.Series((1.0 + strat_ret).cumprod(), index=feats.index)
-    bench_nav = pd.Series((1.0 + bench_ret).cumprod(), index=feats.index)
-    oos_idx = feats.index >= split_date
-    oos_strat_nav = pd.Series((1.0 + strat_ret[oos_idx]).cumprod(), index=feats.index[oos_idx])
-    oos_bench_nav = pd.Series((1.0 + bench_ret[oos_idx]).cumprod(), index=feats.index[oos_idx])
-
-    def _perf(r_arr: np.ndarray, nav: pd.Series) -> Dict[str, float]:
-        ann_ret = float((nav.iloc[-1] ** (252.0 / len(nav)) - 1.0) * 100.0)
-        ann_vol = float(np.std(r_arr) * np.sqrt(252.0) * 100.0)
-        sharpe = round(ann_ret / max(ann_vol, 1e-6), 3)
-        mdd = float(((nav / nav.cummax()) - 1.0).min() * 100.0)
-        return {"ann_return_pct": round(ann_ret, 2), "ann_vol_pct": round(ann_vol, 2), "sharpe": sharpe, "max_drawdown_pct": round(mdd, 2)}
-
-    strat_dd = (strat_nav / strat_nav.cummax() - 1.0) * 100.0
-    bench_dd = (bench_nav / bench_nav.cummax() - 1.0) * 100.0
-    nav_weekly = pd.DataFrame({
-        "strategy": strat_nav, "benchmark": bench_nav,
-        "strategy_dd": strat_dd, "benchmark_dd": bench_dd,
-    }).resample("W-FRI").last().dropna()
-    backtest_payload = {
-        "strategy_metrics": _perf(strat_ret, strat_nav),
-        "benchmark_metrics": _perf(bench_ret, bench_nav),
-        "oos_strategy_metrics": _perf(strat_ret[oos_idx], oos_strat_nav),
-        "oos_benchmark_metrics": _perf(bench_ret[oos_idx], oos_bench_nav),
-        "annual_turnover": round(total_turnover / (len(feats) / 252.0), 2),
-        "tc_bps": 10,
-        "ratio_method": "Legacy geometric annual return / annual volatility; see /api/v1/regimes/macro for excess Sharpe",
-        "dates": [d.strftime("%Y-%m-%d") for d in nav_weekly.index],
-        "strategy_nav": [round(float(x), 4) for x in nav_weekly["strategy"]],
-        "benchmark_nav": [round(float(x), 4) for x in nav_weekly["benchmark"]],
-        "strategy_dd": [round(float(x), 2) for x in nav_weekly["strategy_dd"]],
-        "benchmark_dd": [round(float(x), 2) for x in nav_weekly["benchmark_dd"]],
-    }
+    gmm_weights = np.array([[ALLOC_WEIGHTS[k][a] for a in pf.ASSETS] for k in range(4)])
+    backtest_payload = pf.backtest(feats.index, returns, gmm_weights[regime_ids], joint)
 
     # 7. Cross-Asset Correlation Matrix (Latest 252d + Regime-Conditional Correlation Shift!)
     corr_assets = ["沪深300", "标普500", "纳斯达克100", "恒生指数", "COMEX黄金期货", "WTI原油", "美元指数DXY", "中国10年国债收益率", "美国10年期国债收益率"]
     avail = [a for a in corr_assets if a in panel.columns]
-    ret_all_corr = panel[avail].pct_change(fill_method=None)
+    ret_all_corr = panel[avail].ffill().pct_change(fill_method=None)
     corr_mat = ret_all_corr.tail(252).corr().fillna(0.0)
     by_regime_corr: Dict[str, List[List[float]]] = {
         "latest_252d": [[round(float(corr_mat.loc[r, c]), 3) for c in avail] for r in avail]
@@ -548,34 +500,12 @@ def run_feature_and_regime_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
 
     # 7.1 Multi-Model Out-of-Sample Benchmark (2022-2026) — ALL models net of 10bps transaction cost!
     def _eval_regime_model(name: str, r_ids: np.ndarray, note: str = "") -> Dict[str, Any]:
-        # Full-sample net drawdown & Sharpe (2005-2026)
-        r_full = pd.Series(r_ids, index=feats.index)
-        prev_full = r_full.shift(1).fillna(1).astype(int)
-        f_ret = np.zeros(len(prev_full))
-        pw_f = ALLOC_WEIGHTS[1]
-        for i in range(len(prev_full)):
-            w = ALLOC_WEIGHTS[int(prev_full.iloc[i])]
-            to = 0.5 * sum(abs(w[a] - pw_f[a]) for a in w)
-            f_ret[i] = sum(w[a] * ret_df[a].iloc[i] for a in w) - to * 0.0010
-            pw_f = w
-        f_nav = pd.Series((1.0 + f_ret).cumprod(), index=feats.index)
-        fm = _perf(f_ret, f_nav)
-
-        te_mask = feats.index >= split_date
-        r_te = pd.Series(r_ids[te_mask], index=feats.index[te_mask])
-        prev_r = r_te.shift(1).fillna(1).astype(int)
-        sub_ret_df = ret_df.loc[te_mask]
-        s_ret = np.zeros(len(prev_r))
-        prev_w = ALLOC_WEIGHTS[1]
-        for i in range(len(prev_r)):
-            w = ALLOC_WEIGHTS[int(prev_r.iloc[i])]
-            to = 0.5 * sum(abs(w[a] - prev_w[a]) for a in w)
-            s_ret[i] = sum(w[a] * sub_ret_df[a].iloc[i] for a in w) - to * 0.0010
-            prev_w = w
-        nav = pd.Series((1.0 + s_ret).cumprod(), index=r_te.index)
-        m = _perf(s_ret, nav)
+        comparison = pf.backtest(feats.index, returns, gmm_weights[r_ids], joint)
+        fm = comparison["strategy_metrics"]
+        m = comparison["oos_strategy_metrics"]
+        r_te = pd.Series(r_ids[test_mask], index=feats.index[test_mask])
         flips = int((r_te.diff().fillna(0) != 0).sum())
-        avg_hold = round(len(r_te) / max(flips, 1), 1)
+        avg_hold = round(len(r_te) / (flips + 1), 1)
         calmar = round(m["ann_return_pct"] / max(abs(m["max_drawdown_pct"]), 1e-6), 3)
         return {
             "model": name,
@@ -612,7 +542,7 @@ def run_feature_and_regime_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
         np.where(feats["us10y_chg20"] > 0.25, 2, np.where(feats["spx_ret20"] > 0.02, 0, 1))
     )
     model_comparison = [
-        _eval_regime_model("GMM + 因果马尔可夫平滑 (本平台主模型)", regime_ids, "跨资产聚类画像 · 固定先验配置"),
+        _eval_regime_model("GMM + 因果马尔可夫平滑（跨资产风险画像）", regime_ids, "跨资产聚类画像 · 固定先验配置"),
         _eval_regime_model("Statistical Jump Model (顶刊跳跃惩罚模型 λ=18)", jm_ids, "极低换手 · 长周期持有稳定度最高"),
         _eval_regime_model("K-Means 无监督聚类 (k=4)", km_ids, "无概率置信度 · 抗噪能力较弱"),
         _eval_regime_model("规则阈值基准 (波动率+利率+趋势)", rule_ids, "阈值策略回测 · 交易成本随换手计入"),
@@ -715,11 +645,13 @@ def run_feature_and_regime_pipeline(db_path: Path = DB_PATH) -> Dict[str, Any]:
             reverse=True,
         )[:3]
 
-        # Subsequent 20-trading-day & episode asset performance
+        # Subsequent 20 project dates, excluding the switch day.
+        if pos + 20 >= len(feats):
+            continue
         fwd_end = min(pos + 20, len(feats) - 1)
         fwd_perf = {}
         for asset_col in ["沪深300", "标普500", "COMEX黄金", "美债10Y"]:
-            cum_r = float((1.0 + ret_df[asset_col].iloc[pos : fwd_end + 1]).prod() - 1.0) * 100.0
+            cum_r = float((1.0 + ret_df[asset_col].iloc[pos + 1 : fwd_end + 1]).prod() - 1.0) * 100.0
             fwd_perf[asset_col] = round(cum_r, 2)
 
         transition_cases.append(

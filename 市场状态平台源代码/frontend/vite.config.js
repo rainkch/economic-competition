@@ -6,9 +6,14 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
-      "/api": "http://localhost:8000",
-      "/graphql": "http://localhost:8000",
-      "/ws": { target: "ws://localhost:8000", ws: true }
+      "/static": "http://127.0.0.1:8000",
+      "/metrics": "http://127.0.0.1:8000",
+      "/health": "http://127.0.0.1:8000",
+      "/docs": "http://127.0.0.1:8000",
+      "/openapi.json": "http://127.0.0.1:8000",
+      "/api": "http://127.0.0.1:8000",
+      "/graphql": "http://127.0.0.1:8000",
+      "/ws": { target: "ws://127.0.0.1:8000", ws: true }
     }
   }
 });

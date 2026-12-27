@@ -1,0 +1,2133 @@
+{
+  "date": "2026-12-25",
+  "units": "ms unless specified",
+  "quadrant": {
+    "profiles": [
+      {
+        "id": 0,
+        "label": "复苏",
+        "days": 1453,
+        "share_pct": 22.18,
+        "ann_return_pct": {
+          "沪深300": 6.59,
+          "标普500": 2.66,
+          "COMEX黄金": 14.14,
+          "中债10Y": 1.15,
+          "美债10Y": -0.24
+        }
+      },
+      {
+        "id": 1,
+        "label": "过热",
+        "days": 2073,
+        "share_pct": 31.64,
+        "ann_return_pct": {
+          "沪深300": 7.41,
+          "标普500": 13.75,
+          "COMEX黄金": 7.0,
+          "中债10Y": -0.96,
+          "美债10Y": -1.75
+        }
+      },
+      {
+        "id": 2,
+        "label": "滞胀",
+        "days": 1428,
+        "share_pct": 21.79,
+        "ann_return_pct": {
+          "沪深300": -1.57,
+          "标普500": 2.97,
+          "COMEX黄金": 16.65,
+          "中债10Y": 2.94,
+          "美债10Y": 2.16
+        }
+      },
+      {
+        "id": 3,
+        "label": "衰退",
+        "days": 1598,
+        "share_pct": 24.39,
+        "ann_return_pct": {
+          "沪深300": 19.29,
+          "标普500": 11.46,
+          "COMEX黄金": 5.84,
+          "中债10Y": 1.36,
+          "美债10Y": 0.34
+        }
+      }
+    ],
+    "alert_validation": {
+      "复苏": {
+        "eligible": 5711,
+        "hits": 357,
+        "triggers": 1288,
+        "base_rate": 0.3012,
+        "precision": 0.2772,
+        "lift": 0.92,
+        "lift_ci": [
+          0.711,
+          1.141
+        ],
+        "binom_p_iid_reference": 0.06389931807672523,
+        "episodes": 61,
+        "early_warnings": 11,
+        "median_lead": 10.0
+      },
+      "过热": {
+        "eligible": 5711,
+        "hits": 579,
+        "triggers": 1842,
+        "base_rate": 0.3012,
+        "precision": 0.3143,
+        "lift": 1.044,
+        "lift_ci": [
+          0.848,
+          1.234
+        ],
+        "binom_p_iid_reference": 0.22286196870321595,
+        "episodes": 61,
+        "early_warnings": 19,
+        "median_lead": 10.0
+      },
+      "滞胀": {
+        "eligible": 5711,
+        "hits": 403,
+        "triggers": 1184,
+        "base_rate": 0.3012,
+        "precision": 0.3404,
+        "lift": 1.13,
+        "lift_ci": [
+          0.872,
+          1.383
+        ],
+        "binom_p_iid_reference": 0.003560256804893159,
+        "episodes": 61,
+        "early_warnings": 18,
+        "median_lead": 10.0
+      },
+      "衰退": {
+        "eligible": 5711,
+        "hits": 381,
+        "triggers": 1397,
+        "base_rate": 0.3012,
+        "precision": 0.2727,
+        "lift": 0.906,
+        "lift_ci": [
+          0.69,
+          1.132
+        ],
+        "binom_p_iid_reference": 0.021203778825059666,
+        "episodes": 61,
+        "early_warnings": 18,
+        "median_lead": 10.0
+      },
+      "GMM避险": {
+        "eligible": 5711,
+        "hits": 321,
+        "triggers": 494,
+        "base_rate": 0.3012,
+        "precision": 0.6498,
+        "lift": 2.158,
+        "lift_ci": [
+          1.747,
+          2.663
+        ],
+        "binom_p_iid_reference": 2.7109435872048114e-57,
+        "episodes": 61,
+        "early_warnings": 11,
+        "median_lead": 10.0
+      }
+    },
+    "latest": {
+      "regime_id": 1,
+      "regime_label": "过热",
+      "prob_r0": 0.46042360961540396,
+      "prob_r1": 0.5078312997204271,
+      "prob_r2": 0.016649696785721372,
+      "prob_r3": 0.015095393878447601,
+      "confidence": 0.5078312997204271,
+      "growth": 1.7088786500339856,
+      "inflation": 0.04900117453444745,
+      "growth_sign": 1,
+      "inflation_sign": 1,
+      "growth_inputs": 8,
+      "inflation_inputs": 5,
+      "dataset_split": "test",
+      "model": "2x2"
+    },
+    "backtest": {
+      "strategy": {
+        "legacy_ratio": 0.699,
+        "excess_sharpe": 0.546
+      },
+      "benchmark": {
+        "legacy_ratio": 0.566,
+        "excess_sharpe": 0.429
+      },
+      "oos_strategy": {
+        "legacy_ratio": 0.71,
+        "excess_sharpe": 0.339
+      },
+      "oos_benchmark": {
+        "legacy_ratio": 0.218,
+        "excess_sharpe": -0.184
+      }
+    },
+    "start": "2005-01-03",
+    "end": "2026-04-30",
+    "mean_holding": 107.41,
+    "switches": 60,
+    "rows": 6552,
+    "without_hysteresis": {
+      "switches": 130,
+      "recovery_share": 0.2201,
+      "strategy": {
+        "legacy_ratio": 0.768,
+        "excess_sharpe": 0.613
+      }
+    }
+  },
+  "multimodal_ablation": {
+    "as_of": "2026-04-30",
+    "target_definition": "未来 20 个项目日内，中美权益等权组合相对当日净值的最低收益率 ≤ -3.5%（训练与评估间隔 20 个项目日）",
+    "key_findings": {
+      "why_separate_models": "五类官方数据起始时间不同（价格1970+、衍生2000+、日历2012+、公众号2015+、新闻正文2023.08+、研报/推文2024.05+），因此按有效生命周期独立训练子模型再门控融合。样本外 AUC：拼宽表 LR 0.6063 / GBDT 0.5927，单价格基线 0.5936，五类融合 0.6182；重叠期 Top-25% 预警 Lift 1.94×。",
+      "why_multidim_text": "融合模型样本外 AUC：旧词频 0.5915、词袋正则 0.6029、句法与叙事因子 0.6213；句法与叙事因子单独使用为 0.6378。"
+    },
+    "text_extraction_audit": {
+      "news_docs_scanned": 900703,
+      "news_macro_relevant_docs": 44495,
+      "news_macro_filter_ratio_pct": 4.94,
+      "news_corporate_pr_filtered": 52149,
+      "wechat_macro_articles": 7218,
+      "tech_tweets_total": 41413,
+      "tech_tweets_domain_kept": 9947,
+      "tech_noise_filtered_pct": 75.98,
+      "minio_reports_full_parsed": 1000
+    },
+    "standalone_text_oos_auc": 0.6378,
+    "nlp_paradigm_benchmark": [
+      {
+        "paradigm": "1. 旧版 1D 标题词频均值",
+        "standalone_oos_auc": 0.4654,
+        "overlap_24_26_auc": 0.4331,
+        "system_oos_auc": 0.5915,
+        "verdict": "被公关软文、董秘问答与否定词稀释，低于随机基线"
+      },
+      {
+        "paradigm": "2. 第2代 6D 领域正则词袋计数",
+        "standalone_oos_auc": 0.5768,
+        "overlap_24_26_auc": 0.4707,
+        "system_oos_auc": 0.6029,
+        "verdict": "宏观过滤有效，但在 2024–26 海量快讯期受转折/否定/复盘回声干扰退化"
+      },
+      {
+        "paradigm": "3. 去水印有监督 SESTM (TF-IDF 投影)",
+        "standalone_oos_auc": 0.476,
+        "overlap_24_26_auc": 0.3281,
+        "system_oos_auc": 0.5843,
+        "verdict": "高维 n-gram 在约 130 个独立 20 日宏观回撤周期上过拟合历史事件专名（如疫/战）"
+      },
+      {
+        "paradigm": "4. 从头训练多尺度 1D-TextCNN + Attention (GPU)",
+        "standalone_oos_auc": 0.4746,
+        "overlap_24_26_auc": 0.4932,
+        "system_oos_auc": 0.5797,
+        "verdict": "端到端万级参数在小样本宏观尾部标签上方差过大"
+      },
+      {
+        "paradigm": "5. 预训练 BGE-small-zh-v1.5 语义向量原型/探针 (GPU)",
+        "standalone_oos_auc": 0.4289,
+        "overlap_24_26_auc": 0.3909,
+        "system_oos_auc": 0.5799,
+        "verdict": "检索型语义空间按话题聚簇（『大幅降息』与『大幅加息』余弦相似度 >0.92），模糊多空符号"
+      },
+      {
+        "paradigm": "6. 第3代 句法语用解析 + 因果 LSA 叙事突变 + 羊群熵 + 量级资金流 (当前生产采用)",
+        "standalone_oos_auc": 0.6378,
+        "overlap_24_26_auc": 0.5643,
+        "system_oos_auc": 0.6182,
+        "verdict": "12/12 语言陷阱全通过，零外部大模型下载依赖，全期与重叠期 AUC / Lift 全面领先"
+      }
+    ],
+    "dataset_utility": [
+      {
+        "id": "M1",
+        "dataset": "目标资产价格 (39 全球资产)",
+        "rows": "314,318 行",
+        "span": "1970-01 ~ 2026-04",
+        "role": "同步市场风险骨架",
+        "specialist_model": "跨资产动量/波动/股债相关性正则化 Logit + GMM",
+        "unique_value": "提供全周期连续可观测的已实现波动聚簇、期限利差与风险传染基准，也是回测收益结算底座。",
+        "latest_stress_prob_pct": 13.0
+      },
+      {
+        "id": "M2",
+        "dataset": "衍生指标集 (X01–X31 + 期货成交额)",
+        "rows": "283,090 行",
+        "span": "2000-01 ~ 2026-04",
+        "role": "微观流动性与拥挤度温度计",
+        "specialist_model": "高低频双通道因果滚动 Z-PCA 偏离度子模型",
+        "unique_value": "与价格预测相关性仅 -0.081，在指数尚未破位前捕捉衍生品成交放量/缩量与横截面离散异常。",
+        "latest_stress_prob_pct": 53.6
+      },
+      {
+        "id": "M3",
+        "dataset": "全球宏观经济日历 (含预期差)",
+        "rows": "185,753 条",
+        "span": "2012-01 ~ 2026-05",
+        "role": "外生基本面拐点战略锚",
+        "specialist_model": "发布日对齐 (PIT) 增长/通胀预期差脉冲子模型",
+        "unique_value": "区分实际值相对市场一致预期的超预期冲击（Fact - Forecast），直接驱动 2×2 增长×通胀战略底仓。",
+        "latest_stress_prob_pct": 51.7
+      },
+      {
+        "id": "M4",
+        "dataset": "多渠道新闻与首席宏观公众号",
+        "rows": "907,921 篇",
+        "span": "公众号 2015+ / 新闻正文 2023.08+",
+        "role": "句法去噪极性、LSA 叙事突变与注意力羊群放大器",
+        "specialist_model": "生命周期解耦句法语用（否定/转折/问答剥离）+ 因果 LSA 语义新颖度 + 香农主题羊群熵子模型",
+        "unique_value": "独立纯文本样本外 AUC 0.6378；加入后融合 AUC 由 0.5914 变为 0.6213，Top-25% 预警命中率 28.64%。",
+        "latest_stress_prob_pct": 54.4
+      },
+      {
+        "id": "M5",
+        "dataset": "MinIO 全球资金流研报 & 海外科技 X",
+        "rows": "1,000 篇全文 + 41,413 推文",
+        "span": "2024-05 ~ 2026-10",
+        "role": "跨境机构资金流量级与 AI 景气慢变量",
+        "specialist_model": "剥离名词释义的亿美元/亿元级申赎 + Z-Score 解析 + 否定感知对数互动加权子模型",
+        "unique_value": "剔除研报名词释义与非金融推文噪音；2024–2026 五模态重叠期融合 AUC 0.5549、尾部预警 Lift 1.94×（全样本外融合 AUC 0.6182）。",
+        "latest_stress_prob_pct": 46.6
+      }
+    ],
+    "modality_orthogonality": {
+      "labels": [
+        "M1 资产价格",
+        "M2 衍生指标",
+        "M3 宏观日历",
+        "M4 句法与叙事",
+        "M5 研报与科技"
+      ],
+      "matrix": [
+        [
+          1.0,
+          -0.081,
+          0.191,
+          0.068,
+          0.264
+        ],
+        [
+          -0.081,
+          1.0,
+          -0.012,
+          0.015,
+          -0.102
+        ],
+        [
+          0.191,
+          -0.012,
+          1.0,
+          0.056,
+          0.022
+        ],
+        [
+          0.068,
+          0.015,
+          0.056,
+          1.0,
+          0.352
+        ],
+        [
+          0.264,
+          -0.102,
+          0.022,
+          0.352,
+          1.0
+        ]
+      ]
+    },
+    "ablation_full_oos": [
+      {
+        "code": "EARLY_LR",
+        "title": "五类特征粗暴拼宽表 · 单一 LR 模型",
+        "architecture": "Early-Fusion 单模型",
+        "n_days": 1561,
+        "oos_auc": 0.6063,
+        "top25_precision_pct": 24.55,
+        "top25_lift": 1.425,
+        "net_ann_return_pct": 3.68,
+        "net_sharpe_10bps": 0.544,
+        "max_drawdown_pct": -19.65
+      },
+      {
+        "code": "EARLY_GBDT",
+        "title": "五类特征粗暴拼宽表 · 单一 GBDT 树模型",
+        "architecture": "Early-Fusion 单模型",
+        "n_days": 1561,
+        "oos_auc": 0.5927,
+        "top25_precision_pct": 23.53,
+        "top25_lift": 1.365,
+        "net_ann_return_pct": 4.14,
+        "net_sharpe_10bps": 0.572,
+        "max_drawdown_pct": -19.11
+      },
+      {
+        "code": "M1_PRICE",
+        "title": "M1 仅目标资产价格基线 (39 资产)",
+        "architecture": "Late-Fusion 分模态",
+        "n_days": 1561,
+        "oos_auc": 0.5936,
+        "top25_precision_pct": 26.09,
+        "top25_lift": 1.514,
+        "net_ann_return_pct": 4.23,
+        "net_sharpe_10bps": 0.612,
+        "max_drawdown_pct": -18.87
+      },
+      {
+        "code": "M1_M2_DERIV",
+        "title": "+ M2 分高低频衍生指标 PCA & 期货活跃度",
+        "architecture": "Late-Fusion 分模态",
+        "n_days": 1561,
+        "oos_auc": 0.5916,
+        "top25_precision_pct": 25.58,
+        "top25_lift": 1.484,
+        "net_ann_return_pct": 4.3,
+        "net_sharpe_10bps": 0.621,
+        "max_drawdown_pct": -18.66
+      },
+      {
+        "code": "M1_M3_CAL",
+        "title": "+ M3 发布日对齐宏观日历增长/通胀预期差",
+        "architecture": "Late-Fusion 分模态",
+        "n_days": 1561,
+        "oos_auc": 0.5914,
+        "top25_precision_pct": 25.83,
+        "top25_lift": 1.499,
+        "net_ann_return_pct": 4.37,
+        "net_sharpe_10bps": 0.631,
+        "max_drawdown_pct": -18.59
+      },
+      {
+        "code": "M4_OLD_1D",
+        "title": "+ 第1代 1D 粗糙标题词频均值 (未去噪对照)",
+        "architecture": "Late-Fusion 对照",
+        "n_days": 1561,
+        "oos_auc": 0.5915,
+        "top25_precision_pct": 25.83,
+        "top25_lift": 1.499,
+        "net_ann_return_pct": 4.42,
+        "net_sharpe_10bps": 0.639,
+        "max_drawdown_pct": -18.52
+      },
+      {
+        "code": "M4_REGEX_6D",
+        "title": "+ 第2代 六维词袋正则计数 (无否定/转折/叙事突变)",
+        "architecture": "Late-Fusion 对照",
+        "n_days": 1561,
+        "oos_auc": 0.6029,
+        "top25_precision_pct": 28.13,
+        "top25_lift": 1.633,
+        "net_ann_return_pct": 4.59,
+        "net_sharpe_10bps": 0.663,
+        "max_drawdown_pct": -18.38
+      },
+      {
+        "code": "M4_NEW_6D",
+        "title": "+ 第3代 句法语用否定/转折 + LSA 叙事突变 & 主题羊群熵",
+        "architecture": "Late-Fusion 分模态",
+        "n_days": 1561,
+        "oos_auc": 0.6213,
+        "top25_precision_pct": 28.64,
+        "top25_lift": 1.662,
+        "net_ann_return_pct": 4.44,
+        "net_sharpe_10bps": 0.643,
+        "max_drawdown_pct": -18.44
+      },
+      {
+        "code": "M1_M5_FULL",
+        "title": "+ M5 研报资金流金额/Z-Score 量级解析 & 去噪科技推文 (全五类)",
+        "architecture": "Late-Fusion 分模态",
+        "n_days": 1561,
+        "oos_auc": 0.6182,
+        "top25_precision_pct": 28.64,
+        "top25_lift": 1.662,
+        "net_ann_return_pct": 4.45,
+        "net_sharpe_10bps": 0.643,
+        "max_drawdown_pct": -18.44
+      }
+    ],
+    "ablation_rich_overlap": [
+      {
+        "code": "EARLY_GBDT",
+        "title": "五类拼宽表单模型 GBDT (早年填零偏置)",
+        "architecture": "Early-Fusion 单模型",
+        "n_days": 696,
+        "oos_auc": 0.4998,
+        "top25_precision_pct": 12.92,
+        "top25_lift": 0.947,
+        "net_ann_return_pct": 11.72,
+        "net_sharpe_10bps": 1.302,
+        "max_drawdown_pct": -9.0
+      },
+      {
+        "code": "M1_PRICE",
+        "title": "M1 仅目标资产价格基线",
+        "architecture": "Late-Fusion 分模态",
+        "n_days": 696,
+        "oos_auc": 0.5479,
+        "top25_precision_pct": 24.71,
+        "top25_lift": 1.811,
+        "net_ann_return_pct": 11.62,
+        "net_sharpe_10bps": 1.363,
+        "max_drawdown_pct": -9.0
+      },
+      {
+        "code": "QUANT_M1_M3",
+        "title": "M1+M2+M3 纯量化数值子模型组合 (无文本)",
+        "architecture": "Late-Fusion 分模态",
+        "n_days": 696,
+        "oos_auc": 0.5494,
+        "top25_precision_pct": 24.71,
+        "top25_lift": 1.811,
+        "net_ann_return_pct": 11.85,
+        "net_sharpe_10bps": 1.387,
+        "max_drawdown_pct": -8.96
+      },
+      {
+        "code": "M4_OLD_1D",
+        "title": "+ 第1代 1D 粗糙标题词频均值",
+        "architecture": "Late-Fusion 对照",
+        "n_days": 696,
+        "oos_auc": 0.549,
+        "top25_precision_pct": 24.71,
+        "top25_lift": 1.811,
+        "net_ann_return_pct": 11.92,
+        "net_sharpe_10bps": 1.396,
+        "max_drawdown_pct": -8.95
+      },
+      {
+        "code": "M4_REGEX_6D",
+        "title": "+ 第2代 六维词袋正则计数",
+        "architecture": "Late-Fusion 对照",
+        "n_days": 696,
+        "oos_auc": 0.5471,
+        "top25_precision_pct": 25.29,
+        "top25_lift": 1.853,
+        "net_ann_return_pct": 12.18,
+        "net_sharpe_10bps": 1.426,
+        "max_drawdown_pct": -8.89
+      },
+      {
+        "code": "M4_NEW_6D",
+        "title": "+ 第3代 句法语用解析 + LSA 叙事突变 & 主题羊群熵",
+        "architecture": "Late-Fusion 分模态",
+        "n_days": 696,
+        "oos_auc": 0.5541,
+        "top25_precision_pct": 26.44,
+        "top25_lift": 1.937,
+        "net_ann_return_pct": 11.9,
+        "net_sharpe_10bps": 1.397,
+        "max_drawdown_pct": -8.9
+      },
+      {
+        "code": "M1_M5_FULL",
+        "title": "+ M5 研报资金流量级校准 & 去噪科技推文 (全五类)",
+        "architecture": "Late-Fusion 分模态",
+        "n_days": 696,
+        "oos_auc": 0.5549,
+        "top25_precision_pct": 26.44,
+        "top25_lift": 1.937,
+        "net_ann_return_pct": 11.9,
+        "net_sharpe_10bps": 1.398,
+        "max_drawdown_pct": -8.86
+      }
+    ],
+    "text_dimensions": [
+      {
+        "code": "text_macro_polarity",
+        "name": "句法语用宏观净极性 & 情绪加速度",
+        "sources": "90万新闻正文(剥离问答/公关) + 7,218篇首席宏观公众号",
+        "method": "识别跨逗号转折后置加权（虽然A但B）、14字作用域否定/终止反转、预期落空后缀及『再通胀 vs 通胀紧缩』消歧，并计算快慢 EMA 情绪动量",
+        "latest_value": -0.0189
+      },
+      {
+        "code": "text_tail_panic_z",
+        "name": "否定修正尾部恐慌与信用压力 Z-Score",
+        "sources": "财联社权威快讯 + 首席宏观风险点评",
+        "method": "剥离『未出现违约/辟谣危机』假阳性与盘后涨跌复盘回声，提取真实尾部冲击相对前序 90/180 日基线的突增标准分",
+        "latest_value": 0.849
+      },
+      {
+        "code": "text_policy_stimulus",
+        "name": "句法货币财政政策松紧语调",
+        "sources": "新闻正文 + 首席宏观政策解读",
+        "method": "区分『降息落地』与『降息预期落空/不降息』，量化实质宽松托底相对鹰派紧缩/监管收紧的净倾向",
+        "latest_value": 0.4384
+      },
+      {
+        "code": "text_novelty_and_herding_z",
+        "name": "因果 LSA 语义叙事突变度 & 主题注意力羊群熵",
+        "sources": "2015–2026 宏观语料预训练 SVD 话题空间 + 六大主题分布",
+        "method": "Glasserman-Mamaysky 语义新颖度（近5日话题向量相对前60日质心的余弦偏移）叠加香农注意力熵坍缩（危机期媒体集中度飙升）",
+        "latest_value": -0.38
+      },
+      {
+        "code": "text_disagreement_and_corp_z",
+        "name": "多空转折分歧度 & 企业基本面扩散广度",
+        "sources": "90万 A 股公告、机构调研与大宗折价正文",
+        "method": "融合单日文档极性横截面标准差、转折看空密度，以及去ST/被动免责后的『实质回购/百亿订单/机构蜂拥调研 vs 减持/高折价大宗/预亏』净广度",
+        "latest_value": 1.008
+      },
+      {
+        "code": "text_inst_flow_and_tech",
+        "name": "机构研报资金流金额/Z-Score 量级 & 否定感知科技脉冲",
+        "sources": "1,000篇 MinIO 研报全文 + 4.14万海外 X 推文",
+        "method": "剥离文末名词释义模板后提取 log(亿美元/亿元) 净申赎、显式持仓 z-score 与去风险化强度，叠加英文否定感知互动加权情绪",
+        "latest_value": 0.467
+      }
+    ],
+    "latest_ensemble_stress_prob_pct": 31.1,
+    "elapsed_sec": 57.02,
+    "fusion_oos_auc": 0.6182
+  },
+  "validation": {
+    "split_date": "2022-01-01",
+    "train_samples": 4971,
+    "test_samples": 1581,
+    "surrogate_train_accuracy": 0.9757,
+    "surrogate_test_accuracy": 0.8058,
+    "overfit_gap": 0.1698,
+    "silhouette_train": 0.0513,
+    "silhouette_test": 0.0844
+  },
+  "events": [
+    {
+      "event": "2008 全球金融危机 (GFC)",
+      "period": "2008-09-01 ~ 2009-03-31",
+      "expected": "Risk-Off 避险冲击",
+      "detected_regime": "Risk-Off 避险冲击",
+      "risk_off_or_tight_pct": 100.0,
+      "risk_on_pct": 0.0
+    },
+    {
+      "event": "2015 A股杠杆牛与股灾",
+      "period": "2015-06-15 ~ 2016-02-29",
+      "expected": "Risk-Off 避险冲击",
+      "detected_regime": "Risk-Off 避险冲击",
+      "risk_off_or_tight_pct": 60.8,
+      "risk_on_pct": 0.0
+    },
+    {
+      "event": "2020 全球新冠流动性冲击",
+      "period": "2020-02-20 ~ 2020-04-30",
+      "expected": "Risk-Off 避险冲击",
+      "detected_regime": "Risk-Off 避险冲击",
+      "risk_off_or_tight_pct": 78.9,
+      "risk_on_pct": 7.0
+    },
+    {
+      "event": "2022 美联储激进加息周期",
+      "period": "2022-03-01 ~ 2022-11-30",
+      "expected": "通胀/紧缩压力",
+      "detected_regime": "通胀/紧缩压力",
+      "risk_off_or_tight_pct": 71.6,
+      "risk_on_pct": 16.4
+    },
+    {
+      "event": "2024-2025 全球AI与降息周期",
+      "period": "2024-09-01 ~ 2025-12-31",
+      "expected": "Risk-On 增长扩张",
+      "detected_regime": "Risk-On 增长扩张",
+      "risk_off_or_tight_pct": 15.8,
+      "risk_on_pct": 70.0
+    }
+  ],
+  "model_comparison": [
+    {
+      "model": "GMM + 因果马尔可夫平滑 (本平台主模型)",
+      "full_sharpe": 0.782,
+      "full_max_dd_pct": -17.23,
+      "oos_ann_return_pct": 2.6,
+      "oos_sharpe": 0.348,
+      "oos_max_dd_pct": -17.23,
+      "oos_calmar": 0.151,
+      "regime_flips": 82,
+      "avg_holding_days": 19.3,
+      "note": "跨资产画像；先验配置"
+    },
+    {
+      "model": "Statistical Jump Model (顶刊跳跃惩罚模型 λ=18)",
+      "full_sharpe": 0.74,
+      "full_max_dd_pct": -23.07,
+      "oos_ann_return_pct": 3.07,
+      "oos_sharpe": 0.378,
+      "oos_max_dd_pct": -23.0,
+      "oos_calmar": 0.133,
+      "regime_flips": 24,
+      "avg_holding_days": 65.9,
+      "note": "极低换手 · 长周期持有稳定度最高"
+    },
+    {
+      "model": "K-Means 无监督聚类 (k=4)",
+      "full_sharpe": 0.653,
+      "full_max_dd_pct": -26.4,
+      "oos_ann_return_pct": 0.98,
+      "oos_sharpe": 0.126,
+      "oos_max_dd_pct": -25.5,
+      "oos_calmar": 0.038,
+      "regime_flips": 170,
+      "avg_holding_days": 9.3,
+      "note": "无概率置信度 · 抗噪能力较弱"
+    },
+    {
+      "model": "规则阈值基准 (波动率+利率+趋势)",
+      "full_sharpe": 0.862,
+      "full_max_dd_pct": -26.99,
+      "oos_ann_return_pct": 6.04,
+      "oos_sharpe": 0.881,
+      "oos_max_dd_pct": -13.6,
+      "oos_calmar": 0.444,
+      "regime_flips": 229,
+      "avg_holding_days": 6.9,
+      "note": "规则执行对照"
+    }
+  ],
+  "data": {
+    "mysql": {
+      "dim_asset": 39,
+      "dq_audit_report": 77,
+      "data_lineage": 23,
+      "meta_feature": 23,
+      "alert_rule": 6,
+      "alert_event": 142,
+      "sys_user": 2
+    },
+    "ch": {
+      "dwd_asset_price": 314318,
+      "dwd_derived_indicator": 283090,
+      "dwd_macro_calendar": 185753,
+      "dws_sentiment_daily": 5196,
+      "dws_daily_features": 34500,
+      "ads_market_regime": 6552,
+      "ads_quadrant_daily": 6552
+    },
+    "quality": {
+      "files_audited": 77,
+      "total_input_rows": 1733536,
+      "total_accepted_rows": 1733535,
+      "total_quarantined_rows": 1,
+      "total_duplicate_rows": 0,
+      "overall_completeness_pct": 99.9999,
+      "overall_consistency_pct": 99.9999,
+      "overall_timeliness_pct": 100.0,
+      "timeliness_by_category": [
+        {
+          "dataset_category": "price",
+          "latest_date": "2026-04-30",
+          "target_cutoff_date": "2026-04-30",
+          "lag_days": 0,
+          "timeliness_status": "ON_TIME"
+        },
+        {
+          "dataset_category": "derived",
+          "latest_date": "2026-10-09",
+          "target_cutoff_date": "2026-10-09",
+          "lag_days": 0,
+          "timeliness_status": "ON_TIME"
+        },
+        {
+          "dataset_category": "calendar",
+          "latest_date": "2026-05-23",
+          "target_cutoff_date": "2026-04-30",
+          "lag_days": 0,
+          "timeliness_status": "ON_TIME"
+        },
+        {
+          "dataset_category": "news",
+          "latest_date": "2026-10-13",
+          "target_cutoff_date": "2026-10-13",
+          "lag_days": 0,
+          "timeliness_status": "ON_TIME"
+        },
+        {
+          "dataset_category": "report",
+          "latest_date": "2026-10-06",
+          "target_cutoff_date": "2026-10-06",
+          "lag_days": 0,
+          "timeliness_status": "ON_TIME"
+        }
+      ],
+      "denominator_note": "有效入库 1,733,535 / 原始输入 1,733,536（隔离 1 行）"
+    },
+    "objects": 1000,
+    "registry": 23,
+    "openapi_paths": 61,
+    "2x2": [
+      "过热",
+      0.5078312997204271,
+      "2026-04-30",
+      6552
+    ],
+    "gmm": [
+      "Risk-On 增长扩张",
+      0.9067,
+      "2026-04-30",
+      6552
+    ],
+    "2x20": {
+      "ann_return_pct": 5.83,
+      "ann_vol_pct": 8.24,
+      "sharpe": 0.707,
+      "max_drawdown_pct": -37.46
+    },
+    "2x210": {
+      "ann_return_pct": 5.76,
+      "ann_vol_pct": 8.24,
+      "sharpe": 0.699,
+      "max_drawdown_pct": -37.59
+    },
+    "2x250": {
+      "ann_return_pct": 5.48,
+      "ann_vol_pct": 8.24,
+      "sharpe": 0.664,
+      "max_drawdown_pct": -38.1
+    },
+    "gmm0": {
+      "ann_return_pct": 6.43,
+      "ann_vol_pct": 7.69,
+      "sharpe": 0.836,
+      "max_drawdown_pct": -16.67
+    },
+    "gmm10": {
+      "ann_return_pct": 6.01,
+      "ann_vol_pct": 7.69,
+      "sharpe": 0.782,
+      "max_drawdown_pct": -17.23
+    },
+    "gmm50": {
+      "ann_return_pct": 4.37,
+      "ann_vol_pct": 7.72,
+      "sharpe": 0.566,
+      "max_drawdown_pct": -22.19
+    }
+  },
+  "performance": {
+    "jmeter_docker": {
+      "active": 120,
+      "errors": 0,
+      "all": {
+        "p50": 2,
+        "p95": 9,
+        "p99": 28,
+        "max": 180,
+        "n": 12000
+      },
+      "data/assets": {
+        "p50": 2,
+        "p95": 12,
+        "p99": 33,
+        "max": 157,
+        "n": 2400
+      },
+      "data/overview": {
+        "p50": 1,
+        "p95": 7,
+        "p99": 21,
+        "max": 64,
+        "n": 2400
+      },
+      "features/diagnostics": {
+        "p50": 2,
+        "p95": 12,
+        "p99": 35,
+        "max": 180,
+        "n": 2400
+      },
+      "graphql": {
+        "p50": 2,
+        "p95": 9,
+        "p99": 20,
+        "max": 55,
+        "n": 2400
+      },
+      "regimes/current": {
+        "p50": 1,
+        "p95": 8,
+        "p99": 67,
+        "max": 126,
+        "n": 2400
+      }
+    },
+    "jmeter_published_port": {
+      "active": 120,
+      "errors": 0,
+      "all": {
+        "p50": 6,
+        "p95": 29,
+        "p99": 69,
+        "max": 1480,
+        "n": 12000
+      },
+      "data/assets": {
+        "p50": 5,
+        "p95": 24,
+        "p99": 39,
+        "max": 121,
+        "n": 2400
+      },
+      "data/overview": {
+        "p50": 4,
+        "p95": 20,
+        "p99": 42,
+        "max": 1480,
+        "n": 2400
+      },
+      "features/diagnostics": {
+        "p50": 12,
+        "p95": 59,
+        "p99": 96,
+        "max": 168,
+        "n": 2400
+      },
+      "graphql": {
+        "p50": 5,
+        "p95": 25,
+        "p99": 44,
+        "max": 90,
+        "n": 2400
+      },
+      "regimes/current": {
+        "p50": 5,
+        "p95": 21,
+        "p99": 66,
+        "max": 333,
+        "n": 2400
+      }
+    },
+    "jmeter_during_bootstrap": {
+      "active": 120,
+      "errors": 0,
+      "all": {
+        "p50": 4,
+        "p95": 165,
+        "p99": 742,
+        "max": 1056,
+        "n": 3000
+      },
+      "data/assets": {
+        "p50": 4,
+        "p95": 30,
+        "p99": 98,
+        "max": 962,
+        "n": 600
+      },
+      "data/overview": {
+        "p50": 2,
+        "p95": 12,
+        "p99": 27,
+        "max": 894,
+        "n": 600
+      },
+      "features/diagnostics": {
+        "p50": 6,
+        "p95": 400,
+        "p99": 944,
+        "max": 1056,
+        "n": 600
+      },
+      "graphql": {
+        "p50": 5,
+        "p95": 43,
+        "p99": 261,
+        "max": 888,
+        "n": 600
+      },
+      "regimes/current": {
+        "p50": 3,
+        "p95": 230,
+        "p99": 280,
+        "max": 282,
+        "n": 600
+      }
+    },
+    "burst_python_host": {
+      "url": "http://127.0.0.1:23100",
+      "users": 120,
+      "rounds_per_user": 25,
+      "interval_ms": 200,
+      "target_ms": 50,
+      "warmup_status": {
+        "200": 120
+      },
+      "passed": false,
+      "overall": {
+        "status": {
+          "200": 3000
+        },
+        "ok": 3000,
+        "total": 3000,
+        "under_target": 1926,
+        "client_p50": 42.77800000272691,
+        "client_p95": 78.10849999077618,
+        "client_p99": 130.10840001516044,
+        "server_p95": 1.86
+      },
+      "endpoints": {
+        "/api/v1/regimes/current": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 475,
+          "client_p50": 36.31760005373508,
+          "client_p95": 68.5560000129044,
+          "client_p99": 117.14300001040101,
+          "server_p95": 0.97
+        },
+        "/api/v1/data/overview": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 482,
+          "client_p50": 36.22370003722608,
+          "client_p95": 72.65510002616793,
+          "client_p99": 122.45949998032302,
+          "server_p95": 0.57
+        },
+        "/api/v1/data/assets": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 395,
+          "client_p50": 41.85999999754131,
+          "client_p95": 76.34459994733334,
+          "client_p99": 128.7274999776855,
+          "server_p95": 1.16
+        },
+        "/api/v1/features/diagnostics": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 208,
+          "client_p50": 56.10300006810576,
+          "client_p95": 82.78439997229725,
+          "client_p99": 121.5546999592334,
+          "server_p95": 0.8
+        },
+        "/graphql": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 366,
+          "client_p50": 45.19600002095103,
+          "client_p95": 79.23329994082451,
+          "client_p99": 142.83630007412285,
+          "server_p95": 4.58
+        }
+      },
+      "websocket_probe": {
+        "supported": true,
+        "connect_and_first_msg_ms": 168.52,
+        "first_msg_type": "regime_heartbeat"
+      },
+      "server_metrics": {
+        "hot_cache_errors": 0,
+        "requests_total": 68,
+        "rate_limited_total": 0,
+        "rate_limit_per_min": 6000,
+        "avg_latency_ms": 71.562,
+        "search_avg_latency_ms": 0.0,
+        "all_avg_latency_ms": 34.856,
+        "ws_connections": 0,
+        "l1_cache": {
+          "backend": "L1_LOCAL+REDIS_L2",
+          "entries": 24,
+          "hits": 0,
+          "l2_hits": 3,
+          "misses": 23,
+          "hit_rate_pct": 11.54
+        }
+      }
+    },
+    "burst_python_internal": {
+      "url": "http://web-frontend",
+      "users": 120,
+      "rounds_per_user": 25,
+      "interval_ms": 200,
+      "target_ms": 50,
+      "warmup_status": {
+        "200": 120
+      },
+      "passed": false,
+      "overall": {
+        "status": {
+          "200": 3000
+        },
+        "ok": 3000,
+        "total": 3000,
+        "under_target": 2352,
+        "client_p50": 28.492454999877737,
+        "client_p95": 110.69024000016725,
+        "client_p99": 191.86463100004403,
+        "server_p95": 1.87
+      },
+      "endpoints": {
+        "/api/v1/regimes/current": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 505,
+          "client_p50": 20.20404499990036,
+          "client_p95": 107.0107669997924,
+          "client_p99": 231.39601799994125,
+          "server_p95": 2.68
+        },
+        "/api/v1/data/overview": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 500,
+          "client_p50": 19.676498999842806,
+          "client_p95": 96.43131200004973,
+          "client_p99": 185.46121000008498,
+          "server_p95": 0.5
+        },
+        "/api/v1/data/assets": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 481,
+          "client_p50": 29.007801000034306,
+          "client_p95": 97.31521200001225,
+          "client_p99": 186.2943839998934,
+          "server_p95": 0.87
+        },
+        "/api/v1/features/diagnostics": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 390,
+          "client_p50": 42.30533700001615,
+          "client_p95": 122.73154300009992,
+          "client_p99": 217.02872400010165,
+          "server_p95": 0.82
+        },
+        "/graphql": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 476,
+          "client_p50": 27.885233999995762,
+          "client_p95": 120.24250900003608,
+          "client_p99": 187.2805350001272,
+          "server_p95": 6.32
+        }
+      },
+      "websocket_probe": {
+        "supported": true,
+        "connect_and_first_msg_ms": 60.96,
+        "first_msg_type": "regime_heartbeat"
+      },
+      "server_metrics": {
+        "hot_cache_errors": 0,
+        "requests_total": 70,
+        "rate_limited_total": 0,
+        "rate_limit_per_min": 6000,
+        "avg_latency_ms": 71.562,
+        "search_avg_latency_ms": 0.0,
+        "all_avg_latency_ms": 33.893,
+        "ws_connections": 0,
+        "l1_cache": {
+          "backend": "L1_LOCAL+REDIS_L2",
+          "entries": 24,
+          "hits": 1,
+          "l2_hits": 3,
+          "misses": 23,
+          "hit_rate_pct": 14.81
+        }
+      }
+    },
+    "burst_node_host": {
+      "url": "http://127.0.0.1:23100",
+      "users": 120,
+      "rounds": 25,
+      "interval": 200,
+      "stats": {
+        "all": {
+          "n": 3000,
+          "p50": 92.25,
+          "p95": 138.32,
+          "p99": 165.06,
+          "wave_p95": 143.88
+        },
+        "/api/v1/regimes/current": {
+          "n": 600,
+          "p50": 92.06,
+          "p95": 136.89,
+          "p99": 170.91,
+          "wave_p95": 141.62
+        },
+        "/api/v1/data/overview": {
+          "n": 600,
+          "p50": 92.01,
+          "p95": 137.56,
+          "p99": 158.84,
+          "wave_p95": 143.82
+        },
+        "/api/v1/data/assets": {
+          "n": 600,
+          "p50": 93.25,
+          "p95": 138.31,
+          "p99": 162.99,
+          "wave_p95": 143.22
+        },
+        "/api/v1/features/diagnostics": {
+          "n": 600,
+          "p50": 89.15,
+          "p95": 138.35,
+          "p99": 165.06,
+          "wave_p95": 143.72
+        },
+        "/graphql": {
+          "n": 600,
+          "p50": 94.45,
+          "p95": 139.76,
+          "p99": 163.48,
+          "wave_p95": 145.18
+        }
+      }
+    },
+    "throughput": [
+      {
+        "scope": "kafka_flink_1.19_cluster",
+        "parallelism": 4,
+        "events_sent": 150000,
+        "events_processed": 150000,
+        "e2e_elapsed_ms": 2123,
+        "flink_stream_elapsed_ms": 2078,
+        "e2e_eps": 70656,
+        "flink_Drain_eps": 72188,
+        "meets_100k_eps": false
+      },
+      {
+        "scope": "kafka_flink_1.19_cluster",
+        "parallelism": 4,
+        "events_sent": 300000,
+        "events_processed": 300000,
+        "e2e_elapsed_ms": 2039,
+        "flink_stream_elapsed_ms": 2014,
+        "e2e_eps": 147119,
+        "flink_Drain_eps": 148927,
+        "meets_100k_eps": true
+      },
+      {
+        "scope": "kafka_flink_1.19_cluster",
+        "parallelism": 4,
+        "events_sent": 1000000,
+        "events_processed": 1000000,
+        "e2e_elapsed_ms": 6319,
+        "flink_stream_elapsed_ms": 6294,
+        "e2e_eps": 158262,
+        "flink_Drain_eps": 158891,
+        "meets_100k_eps": true
+      },
+      {
+        "scope": "kafka_flink_1.19_cluster",
+        "parallelism": 4,
+        "events_sent": 150000,
+        "events_processed": 150000,
+        "e2e_elapsed_ms": 1717,
+        "flink_stream_elapsed_ms": 1676,
+        "e2e_eps": 87363,
+        "flink_Drain_eps": 89475,
+        "meets_100k_eps": false
+      },
+      {
+        "scope": "kafka_flink_1.19_cluster",
+        "parallelism": 4,
+        "events_sent": 300000,
+        "events_processed": 300000,
+        "e2e_elapsed_ms": 4348,
+        "flink_stream_elapsed_ms": 4325,
+        "e2e_eps": 68997,
+        "flink_Drain_eps": 69361,
+        "meets_100k_eps": false
+      },
+      {
+        "scope": "kafka_flink_1.19_cluster",
+        "parallelism": 4,
+        "events_sent": 1000000,
+        "events_processed": 1000000,
+        "e2e_elapsed_ms": 6944,
+        "flink_stream_elapsed_ms": 6915,
+        "e2e_eps": 144016,
+        "flink_Drain_eps": 144616,
+        "meets_100k_eps": true
+      }
+    ],
+    "stream": {
+      "ws_p95": 27.300000071525574,
+      "mature_ws_p95": 23.799999952316284,
+      "render_p95": 30.899999976158142,
+      "mature_render_p95": 27.699999928474426,
+      "paint_p95": 41.89999997615814,
+      "mature_paint_p95": 41.5,
+      "feature_p95": 0.218,
+      "mature_feature_p95": 0.188,
+      "model_p95": 0.09574000000611704,
+      "mature_model_p95": 0.2862229999891497
+    },
+    "n_stream": [
+      110,
+      110
+    ],
+    "redis": {
+      "p50": 0.1758965000817625,
+      "p95": 0.6326410000383476,
+      "n": 500
+    },
+    "browser_ms": [
+      {
+        "load": 196.10000002384186,
+        "visible": 914.3999999761581
+      },
+      {
+        "load": 135.80000007152557,
+        "visible": 597.8999999761581
+      },
+      {
+        "load": 130.29999995231628,
+        "visible": 657.2000000476837
+      },
+      {
+        "load": 119,
+        "visible": 579
+      },
+      {
+        "load": 126.60000002384186,
+        "visible": 629.8999999761581
+      },
+      {
+        "load": 136.39999997615814,
+        "visible": 618.1999999284744
+      }
+    ],
+    "pages": {
+      "cockpit": {
+        "count": 5,
+        "active": "tab-cockpit",
+        "charts": 4,
+        "width": 1536,
+        "viewport": 1536
+      },
+      "datahub": {
+        "count": 1,
+        "active": "tab-datahub",
+        "charts": 2,
+        "width": 1536,
+        "viewport": 1536
+      },
+      "regime": {
+        "count": 1,
+        "active": "tab-regime",
+        "charts": 7,
+        "width": 1536,
+        "viewport": 1536
+      },
+      "features": {
+        "count": 23,
+        "active": "tab-features",
+        "charts": 6,
+        "width": 1536,
+        "viewport": 1536
+      },
+      "alerts": {
+        "count": 1,
+        "active": "tab-alerts",
+        "charts": 2,
+        "width": 1536,
+        "viewport": 1536
+      },
+      "governance": {
+        "count": 77,
+        "active": "tab-governance",
+        "charts": 1,
+        "width": 1536,
+        "viewport": 1536
+      }
+    },
+    "recovery": {
+      "before": "{\"open\": 110.0, \"high\": 110.0, \"low\": 110.0, \"close\": 110.0, \"count\": 1}",
+      "after": "{\"open\": 110.0, \"high\": 125.0, \"low\": 110.0, \"close\": 125.0, \"count\": 2}",
+      "checkpoint": 21
+    },
+    "burst_python_3100": {
+      "url": "http://127.0.0.1:3100",
+      "users": 120,
+      "rounds_per_user": 25,
+      "interval_ms": 200,
+      "target_ms": 50,
+      "warmup_status": {
+        "200": 120
+      },
+      "passed": false,
+      "overall": {
+        "status": {
+          "200": 3000
+        },
+        "ok": 3000,
+        "total": 3000,
+        "under_target": 1633,
+        "client_p50": 47.86339995916933,
+        "client_p95": 81.69270004145801,
+        "client_p99": 95.64290009438992,
+        "server_p95": 1.64
+      },
+      "endpoints": {
+        "/api/v1/regimes/current": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 420,
+          "client_p50": 39.76889990735799,
+          "client_p95": 73.289499967359,
+          "client_p99": 88.0702999420464,
+          "server_p95": 1.15
+        },
+        "/api/v1/data/overview": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 406,
+          "client_p50": 40.64980009570718,
+          "client_p95": 78.07029993273318,
+          "client_p99": 88.92060001380742,
+          "server_p95": 0.8
+        },
+        "/api/v1/data/assets": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 340,
+          "client_p50": 46.79990001022816,
+          "client_p95": 78.28490005340427,
+          "client_p99": 91.65170008782297,
+          "server_p95": 0.73
+        },
+        "/api/v1/features/diagnostics": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 196,
+          "client_p50": 57.68620001617819,
+          "client_p95": 85.50349995493889,
+          "client_p99": 94.81700009200722,
+          "server_p95": 0.77
+        },
+        "/graphql": {
+          "status": {
+            "200": 600
+          },
+          "ok": 600,
+          "total": 600,
+          "under_target": 271,
+          "client_p50": 52.69670009147376,
+          "client_p95": 88.17609993275255,
+          "client_p99": 102.69730002619326,
+          "server_p95": 3.44
+        }
+      },
+      "websocket_probe": {
+        "supported": true,
+        "connect_and_first_msg_ms": 108.89,
+        "first_msg_type": "regime_heartbeat"
+      },
+      "server_metrics": {
+        "hot_cache_errors": 0,
+        "requests_total": 47,
+        "rate_limited_total": 0,
+        "rate_limit_per_min": 6000,
+        "avg_latency_ms": 0.427,
+        "search_avg_latency_ms": 0.0,
+        "all_avg_latency_ms": 1.155,
+        "ws_connections": 0,
+        "l1_cache": {
+          "backend": "L1_LOCAL+REDIS_L2",
+          "entries": 22,
+          "hits": 0,
+          "l2_hits": 4,
+          "misses": 19,
+          "hit_rate_pct": 17.39
+        }
+      }
+    }
+  },
+  "performance_update": {
+    "date": "2026-12-25",
+    "process": "Windows Docker Desktop, port 3100. Measurements run separately.",
+    "flow_batches": {
+      "before": [
+        {
+          "scope": "kafka_flink_1.19_cluster",
+          "parallelism": 4,
+          "events_sent": 150000,
+          "events_processed": 150000,
+          "e2e_elapsed_ms": 2367,
+          "flink_stream_elapsed_ms": 2317,
+          "e2e_eps": 63375,
+          "flink_Drain_eps": 64735,
+          "meets_100k_eps": false
+        },
+        {
+          "scope": "kafka_flink_1.19_cluster",
+          "parallelism": 4,
+          "events_sent": 300000,
+          "events_processed": 300000,
+          "e2e_elapsed_ms": 2553,
+          "flink_stream_elapsed_ms": 2531,
+          "e2e_eps": 117526,
+          "flink_Drain_eps": 118534,
+          "meets_100k_eps": true
+        },
+        {
+          "scope": "kafka_flink_1.19_cluster",
+          "parallelism": 4,
+          "events_sent": 1000000,
+          "events_processed": 1000000,
+          "e2e_elapsed_ms": 8347,
+          "flink_stream_elapsed_ms": 8327,
+          "e2e_eps": 119802,
+          "flink_Drain_eps": 120090,
+          "meets_100k_eps": true
+        }
+      ],
+      "after_restart_sequence": [
+        {
+          "scope": "kafka_flink_1.19_cluster",
+          "parallelism": 4,
+          "events_sent": 150000,
+          "events_processed": 150000,
+          "e2e_elapsed_ms": 1061,
+          "flink_stream_elapsed_ms": 983,
+          "e2e_eps": 141380,
+          "flink_Drain_eps": 152625,
+          "meets_100k_eps": true
+        },
+        {
+          "scope": "kafka_flink_1.19_cluster",
+          "parallelism": 4,
+          "events_sent": 300000,
+          "events_processed": 300000,
+          "e2e_elapsed_ms": 1608,
+          "flink_stream_elapsed_ms": 1570,
+          "e2e_eps": 186575,
+          "flink_Drain_eps": 191079,
+          "meets_100k_eps": true
+        },
+        {
+          "scope": "kafka_flink_1.19_cluster",
+          "parallelism": 4,
+          "events_sent": 1000000,
+          "events_processed": 1000000,
+          "e2e_elapsed_ms": 5126,
+          "flink_stream_elapsed_ms": 5080,
+          "e2e_eps": 195095,
+          "flink_Drain_eps": 196863,
+          "meets_100k_eps": true
+        }
+      ],
+      "after_warm_sequence": [
+        {
+          "scope": "kafka_flink_1.19_cluster",
+          "parallelism": 4,
+          "events_sent": 150000,
+          "events_processed": 150000,
+          "e2e_elapsed_ms": 919,
+          "flink_stream_elapsed_ms": 881,
+          "e2e_eps": 163144,
+          "flink_Drain_eps": 170177,
+          "meets_100k_eps": true
+        },
+        {
+          "scope": "kafka_flink_1.19_cluster",
+          "parallelism": 4,
+          "events_sent": 300000,
+          "events_processed": 300000,
+          "e2e_elapsed_ms": 1472,
+          "flink_stream_elapsed_ms": 1427,
+          "e2e_eps": 203745,
+          "flink_Drain_eps": 210182,
+          "meets_100k_eps": true
+        },
+        {
+          "scope": "kafka_flink_1.19_cluster",
+          "parallelism": 4,
+          "events_sent": 1000000,
+          "events_processed": 1000000,
+          "e2e_elapsed_ms": 4225,
+          "flink_stream_elapsed_ms": 4185,
+          "e2e_eps": 236701,
+          "flink_Drain_eps": 238948,
+          "meets_100k_eps": true
+        }
+      ]
+    },
+    "flow_scope": "Kafka input to matching Kafka features. Original 2000 warm-up messages per test. First batch only is the first run after restart.",
+    "jmeter_5_6_3": {
+      "description": "120 users, 2s ramp-up, 20 loops of 5 requests, 200 ms delay. Windows local then container via host.docker.internal. Page adds ?view=cockpit to diagnostics.",
+      "localhost_full": {
+        "errors": 0,
+        "active": 120,
+        "all": {
+          "p50": 3,
+          "p95": 6,
+          "p99": 10,
+          "max": 35,
+          "n": 12000
+        },
+        "data/assets": {
+          "p50": 3,
+          "p95": 6,
+          "p99": 9,
+          "max": 18,
+          "n": 2400
+        },
+        "data/overview": {
+          "p50": 2,
+          "p95": 5,
+          "p99": 8,
+          "max": 20,
+          "n": 2400
+        },
+        "features/diagnostics": {
+          "p50": 4,
+          "p95": 7,
+          "p99": 11,
+          "max": 25,
+          "n": 2400
+        },
+        "graphql": {
+          "p50": 3,
+          "p95": 6,
+          "p99": 10,
+          "max": 22,
+          "n": 2400
+        },
+        "regimes/current": {
+          "p50": 3,
+          "p95": 6,
+          "p99": 10,
+          "max": 35,
+          "n": 2400
+        }
+      },
+      "localhost_cockpit": {
+        "errors": 0,
+        "active": 120,
+        "all": {
+          "p50": 3,
+          "p95": 8,
+          "p99": 17,
+          "max": 233,
+          "n": 12000
+        },
+        "data/assets": {
+          "p50": 3,
+          "p95": 8,
+          "p99": 17,
+          "max": 119,
+          "n": 2400
+        },
+        "data/overview": {
+          "p50": 3,
+          "p95": 7,
+          "p99": 13,
+          "max": 30,
+          "n": 2400
+        },
+        "features/diagnostics": {
+          "p50": 3,
+          "p95": 8,
+          "p99": 17,
+          "max": 130,
+          "n": 2400
+        },
+        "graphql": {
+          "p50": 4,
+          "p95": 9,
+          "p99": 17,
+          "max": 140,
+          "n": 2400
+        },
+        "regimes/current": {
+          "p50": 3,
+          "p95": 8,
+          "p99": 18,
+          "max": 233,
+          "n": 2400
+        }
+      },
+      "docker_via_host_full": {
+        "errors": 0,
+        "active": 120,
+        "all": {
+          "p50": 6,
+          "p95": 26,
+          "p99": 60,
+          "max": 176,
+          "n": 12000
+        },
+        "data/assets": {
+          "p50": 5,
+          "p95": 21,
+          "p99": 45,
+          "max": 92,
+          "n": 2400
+        },
+        "data/overview": {
+          "p50": 4,
+          "p95": 15,
+          "p99": 25,
+          "max": 81,
+          "n": 2400
+        },
+        "features/diagnostics": {
+          "p50": 12,
+          "p95": 53,
+          "p99": 84,
+          "max": 176,
+          "n": 2400
+        },
+        "graphql": {
+          "p50": 6,
+          "p95": 21,
+          "p99": 38,
+          "max": 65,
+          "n": 2400
+        },
+        "regimes/current": {
+          "p50": 4,
+          "p95": 16,
+          "p99": 68,
+          "max": 118,
+          "n": 2400
+        }
+      },
+      "docker_via_host_cockpit": {
+        "errors": 0,
+        "active": 120,
+        "all": {
+          "p50": 4,
+          "p95": 21,
+          "p99": 79,
+          "max": 806,
+          "n": 12000
+        },
+        "data/assets": {
+          "p50": 4,
+          "p95": 18,
+          "p99": 36,
+          "max": 79,
+          "n": 2400
+        },
+        "data/overview": {
+          "p50": 4,
+          "p95": 20,
+          "p99": 261,
+          "max": 806,
+          "n": 2400
+        },
+        "features/diagnostics": {
+          "p50": 6,
+          "p95": 31,
+          "p99": 71,
+          "max": 160,
+          "n": 2400
+        },
+        "graphql": {
+          "p50": 5,
+          "p95": 19,
+          "p99": 36,
+          "max": 178,
+          "n": 2400
+        },
+        "regimes/current": {
+          "p50": 4,
+          "p95": 22,
+          "p99": 132,
+          "max": 157,
+          "n": 2400
+        }
+      },
+      "before_docker_via_host_full": {
+        "errors": 0,
+        "active": 120,
+        "all": {
+          "p50": 8,
+          "p95": 48,
+          "p99": 144,
+          "max": 432,
+          "n": 12000
+        },
+        "data/assets": {
+          "p50": 7,
+          "p95": 32,
+          "p99": 59,
+          "max": 299,
+          "n": 2400
+        },
+        "data/overview": {
+          "p50": 5,
+          "p95": 25,
+          "p99": 87,
+          "max": 241,
+          "n": 2400
+        },
+        "features/diagnostics": {
+          "p50": 17,
+          "p95": 98,
+          "p99": 184,
+          "max": 432,
+          "n": 2400
+        },
+        "graphql": {
+          "p50": 7,
+          "p95": 35,
+          "p99": 158,
+          "max": 266,
+          "n": 2400
+        },
+        "regimes/current": {
+          "p50": 6,
+          "p95": 31,
+          "p99": 158,
+          "max": 262,
+          "n": 2400
+        }
+      }
+    },
+    "windows_burst": {
+      "python_full_before": {
+        "status": {
+          "200": 3000
+        },
+        "ok": 3000,
+        "total": 3000,
+        "under_target": 1505,
+        "client_p50": 49.922000034712255,
+        "client_p95": 87.41450007073581,
+        "client_p99": 105.36229994613677,
+        "server_p95": 3.23
+      },
+      "python_full_after": {
+        "url": "http://127.0.0.1:3100",
+        "users": 120,
+        "rounds_per_user": 25,
+        "interval_ms": 200,
+        "target_ms": 50,
+        "warmup_status": {
+          "200": 120
+        },
+        "passed": false,
+        "overall": {
+          "status": {
+            "200": 3000
+          },
+          "ok": 3000,
+          "total": 3000,
+          "under_target": 2246,
+          "client_p50": 38.23900001589209,
+          "client_p95": 69.17859998065978,
+          "client_p99": 91.6529999813065,
+          "server_p95": 3.92
+        },
+        "endpoints": {
+          "/api/v1/regimes/current": {
+            "status": {
+              "200": 600
+            },
+            "ok": 600,
+            "total": 600,
+            "under_target": 523,
+            "client_p50": 31.287799938581884,
+            "client_p95": 61.093099997378886,
+            "client_p99": 89.89019994623959,
+            "server_p95": 2.59
+          },
+          "/api/v1/data/overview": {
+            "status": {
+              "200": 600
+            },
+            "ok": 600,
+            "total": 600,
+            "under_target": 528,
+            "client_p50": 29.037400032393634,
+            "client_p95": 58.6847000522539,
+            "client_p99": 72.83509999979287,
+            "server_p95": 2.92
+          },
+          "/api/v1/data/assets": {
+            "status": {
+              "200": 600
+            },
+            "ok": 600,
+            "total": 600,
+            "under_target": 472,
+            "client_p50": 37.756399950012565,
+            "client_p95": 64.89210005383939,
+            "client_p99": 88.06629991158843,
+            "server_p95": 2.6
+          },
+          "/api/v1/features/diagnostics": {
+            "status": {
+              "200": 600
+            },
+            "ok": 600,
+            "total": 600,
+            "under_target": 284,
+            "client_p50": 50.88870006147772,
+            "client_p95": 84.24879994709045,
+            "client_p99": 99.9318000394851,
+            "server_p95": 3.66
+          },
+          "/graphql": {
+            "status": {
+              "200": 600
+            },
+            "ok": 600,
+            "total": 600,
+            "under_target": 439,
+            "client_p50": 40.42370000388473,
+            "client_p95": 67.49879999551922,
+            "client_p99": 86.80389996152371,
+            "server_p95": 6.0
+          }
+        },
+        "websocket_probe": {
+          "supported": true,
+          "connect_and_first_msg_ms": 99.6,
+          "first_msg_type": "regime_heartbeat"
+        },
+        "server_metrics": {
+          "hot_cache_errors": 0,
+          "requests_total": 12,
+          "rate_limited_total": 0,
+          "rate_limit_per_min": 6000,
+          "quota_fallback_total": 0,
+          "avg_latency_ms": 142.543,
+          "search_avg_latency_ms": 0.0,
+          "all_avg_latency_ms": 97.273,
+          "ws_connections": 0,
+          "l1_cache": {
+            "backend": "L1_LOCAL+REDIS_L2",
+            "entries": 23,
+            "hits": 1,
+            "l2_hits": 5,
+            "misses": 18,
+            "hit_rate_pct": 25.0
+          }
+        }
+      },
+      "dotnet_full_before": {
+        "/api/v1/regimes/current": {
+          "n": 600,
+          "p50": 31.1145,
+          "p95": 54.9252,
+          "p99": 74.9719,
+          "max": 106.9969
+        },
+        "/api/v1/data/overview": {
+          "n": 600,
+          "p50": 28.1184,
+          "p95": 55.0126,
+          "p99": 76.1386,
+          "max": 101.6887
+        },
+        "/api/v1/data/assets": {
+          "n": 600,
+          "p50": 31.0917,
+          "p95": 56.3664,
+          "p99": 81.2721,
+          "max": 105.0564
+        },
+        "/api/v1/features/diagnostics": {
+          "n": 600,
+          "p50": 32.7501,
+          "p95": 56.4257,
+          "p99": 74.2571,
+          "max": 101.5285
+        },
+        "/graphql": {
+          "n": 600,
+          "p50": 30.2278,
+          "p95": 54.9037,
+          "p99": 75.3549,
+          "max": 88.7483
+        },
+        "all": {
+          "n": 3000,
+          "p50": 30.92,
+          "p95": 55.7377,
+          "p99": 76.1386,
+          "max": 106.9969
+        }
+      },
+      "dotnet_full_after": {
+        "/api/v1/regimes/current": {
+          "n": 600,
+          "p50": 30.8834,
+          "p95": 69.244,
+          "p99": 83.6652,
+          "max": 106.3699
+        },
+        "/api/v1/data/overview": {
+          "n": 600,
+          "p50": 30.4238,
+          "p95": 67.5704,
+          "p99": 83.4076,
+          "max": 111.1457
+        },
+        "/api/v1/data/assets": {
+          "n": 600,
+          "p50": 30.5083,
+          "p95": 70.0326,
+          "p99": 86.5536,
+          "max": 110.6458
+        },
+        "/api/v1/features/diagnostics": {
+          "n": 600,
+          "p50": 32.1123,
+          "p95": 69.345,
+          "p99": 90.3362,
+          "max": 112.9932
+        },
+        "/graphql": {
+          "n": 600,
+          "p50": 29.3795,
+          "p95": 69.0921,
+          "p99": 89.4517,
+          "max": 108.0978
+        },
+        "all": {
+          "n": 3000,
+          "p50": 30.7336,
+          "p95": 69.244,
+          "p99": 86.4529,
+          "max": 112.9932
+        }
+      },
+      "dotnet_cockpit_after": {
+        "/api/v1/regimes/current": {
+          "n": 600,
+          "p50": 21.2151,
+          "p95": 46.5066,
+          "p99": 71.7398,
+          "max": 75.6477
+        },
+        "/api/v1/data/overview": {
+          "n": 600,
+          "p50": 21.157,
+          "p95": 47.3066,
+          "p99": 62.6332,
+          "max": 93.3523
+        },
+        "/api/v1/data/assets": {
+          "n": 600,
+          "p50": 21.2404,
+          "p95": 45.2939,
+          "p99": 64.7224,
+          "max": 76.3505
+        },
+        "/api/v1/features/diagnostics": {
+          "n": 600,
+          "p50": 21.5951,
+          "p95": 45.7888,
+          "p99": 66.0761,
+          "max": 75.4173
+        },
+        "/graphql": {
+          "n": 600,
+          "p50": 21.9364,
+          "p95": 47.339,
+          "p99": 65.3614,
+          "max": 77.2977
+        },
+        "all": {
+          "n": 3000,
+          "p50": 21.5053,
+          "p95": 46.7868,
+          "p99": 66.1814,
+          "max": 93.3523
+        }
+      }
+    },
+    "chrome_ms": [
+      708.9,
+      573.5,
+      615.6,
+      551.4,
+      730.6,
+      726.7
+    ],
+    "model_switch": [
+      {
+        "start": {
+          "title": "GMM 跨资产因子归因 (2026-04-30 · Risk-On 增长扩张)",
+          "model": "gmm",
+          "points": 1113
+        },
+        "end": {
+          "title": "2×2 宏观核心因子拆解 (2026-04-30 · 过热)",
+          "model": "2x2",
+          "points": 1113
+        }
+      },
+      {
+        "start": {
+          "title": "2×2 宏观核心因子拆解 (2026-04-30 · 过热)",
+          "model": "2x2",
+          "points": 1113
+        },
+        "end": {
+          "title": "GMM 跨资产因子归因 (2026-04-30 · Risk-On 增长扩张)",
+          "model": "gmm",
+          "points": 1113
+        }
+      }
+    ],
+    "pytest": {
+      "passed": 47,
+      "coverage": 48.99
+    },
+    "e2e_passed": 6
+  }
+}

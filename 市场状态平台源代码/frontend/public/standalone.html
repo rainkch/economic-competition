@@ -729,7 +729,10 @@
       .bt-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .datahub-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-  </style>
+    #regime-sandbox-card [hidden] { display:none !important; }
+  #regime-sandbox-card h3,.hero-pane--right .pane-hd { flex-wrap:wrap; gap:8px; }
+  #bt-metrics-summary[aria-busy="true"] { opacity:.6; }
+</style>
   <link rel="stylesheet" href="/static/apple-theme.css?v=20261216a" />
 </head>
 <body>
@@ -776,6 +779,7 @@
 
 <main>
   <!-- ==================== TAB 1: INSTITUTIONAL MACRO & ALLOCATION OVERVIEW ==================== -->
+  <div hidden id="snapshot-warning" role="alert" style="padding:10px 16px;margin:10px 0;color:#93400d;background:#fff4e3;border:1px solid #edc88c;border-radius:12px;font-size:13px"></div>
   <section id="tab-cockpit" class="tab-panel active">
     <!-- Compact Market Tape Strip (Replaces 4 redundant giant KPI boxes) -->
     <div class="market-tape" id="kpi-grid">
@@ -787,7 +791,7 @@
         </div>
       </div>
       <div class="tape-item" data-kpi="gmm">
-        <span class="tape-k">跨资产风控画像 (GMM)</span>
+        <span class="tape-k" id="tape-secondary-title">GMM 跨资产画像</span>
         <div class="tape-v-row">
           <span class="tape-val" id="tape-gmm-label">--</span>
           <span class="tape-sub" id="tape-gmm-conf">--</span>
@@ -846,11 +850,11 @@
             <span class="syn-v" id="exec-synergy-action" style="font-size:11.5px;font-weight:600;line-height:1.4">--</span>
           </div>
           <div class="syn-cell" id="exec-mm-tooltip-wrap" title="五类子模型 20日尾部回撤风险分">
-            <span class="syn-k">五类数据 20日尾部风险分</span>
+            <span class="syn-k">五类风险分 · 20 个项目日</span>
             <span class="syn-v" id="exec-sig-mm">--</span>
           </div>
           <div class="syn-cell">
-            <span class="syn-k">未来 20 交易日转移展望</span>
+            <span class="syn-k">未来 20 个项目日转移展望</span>
             <span class="syn-v" id="exec-forward-note" style="font-size:11.5px;font-weight:600;line-height:1.4">--</span>
           </div>
         </div>
@@ -860,8 +864,9 @@
       <div class="hero-pane hero-pane--right">
         <div class="pane-hd">
           <span class="pane-hd-title">当期大类资产配置参考 <span class="tag tag-INFO" style="margin-left:4px">双模型融合权重</span></span>
-          <div style="display:flex;align-items:center;gap:8px">
-            <button type="button" class="btn btn-ghost" style="padding:4px 11px;font-size:11.5px;border-radius:999px" onclick="jumpToSandboxWithAdvice()">带入沙盒回测</button>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost" style="padding:4px 11px;font-size:11.5px;border-radius:999px" onclick="jumpToSandboxWithAdvice()" title="将本期权重固定到对应状态">固定权重试算</button>
+            <button type="button" class="btn btn-ghost" style="padding:4px 11px;font-size:11.5px;border-radius:999px" onclick="jumpToSandboxWithAdvice(true)">动态回放</button>
             <a class="btn" id="exec-export-csv-btn" style="padding:4px 12px;font-size:11.5px;border-radius:999px;text-decoration:none" href="/api/v1/regimes/allocation-advice.csv" download>导出配置单</a>
           </div>
         </div>
@@ -871,7 +876,7 @@
               <tr>
                 <th style="width:34%">资产标的</th>
                 <th class="num" style="width:28%">目标权重</th>
-                <th class="num" style="width:20%">较 60/40 基准</th>
+                <th class="num" style="width:20%" title="目标权重减去 60/40 基准权重，单位为百分点">较 60/40 基准</th>
                 <th class="num" style="width:18%">同态历史年化</th>
               </tr>
             </thead>
@@ -971,7 +976,7 @@
     </div>
 
     <div class="card" style="margin-bottom:18px">
-      <h3>典型历史状态切换复盘（切换日期 · 触发依据 · 持续天数 · 切换后 20 交易日实际资产表现）</h3>
+      <h3>典型历史状态切换复盘（切换日期 · 触发依据 · 持续天数 · 切换后 20 个项目日实际资产表现）</h3>
       <div class="table-wrap">
         <table>
           <thead>
@@ -1152,8 +1157,14 @@
     <div id="sub-reports" class="card" style="display:none;margin-bottom:16px">
       <div class="toolbar">
         <input id="rep-keyword" placeholder="搜索研报标题或主题，如 美债 / 资金流 / 黄金 / AI..." style="width:300px" onkeydown="if(event.key==='Enter')loadReports()" />
-        <button type="button" class="btn" onclick="loadReports()">检索 1,000 篇研报</button>
-        <span id="rep-total" class="kpi-sub"></span>
+        <button type="button" class="btn" onclick="loadReports()">检索研报</button>
+        <span id="rep-total" role="status" class="kpi-sub" style="font-variant-numeric:tabular-nums"></span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto" aria-label="研报分页">
+          <button type="button" class="btn btn-ghost" id="rep-first" onclick="loadReports(1)" disabled>首页</button>
+          <button type="button" class="btn btn-ghost" id="rep-prev" onclick="loadReports(reportPage-1)" disabled>上一页</button>
+          <button type="button" class="btn btn-ghost" id="rep-next" onclick="loadReports(reportPage+1)" disabled>下一页</button>
+          <button type="button" class="btn btn-ghost" id="rep-last" onclick="loadReports(reportPages)" disabled>末页</button>
+        </div>
       </div>
       <div class="reports-split-grid">
         <div id="chart-rep-topics" class="chart-md" style="height:310px"></div>
@@ -1193,14 +1204,18 @@
         <span class="kicker-num">01</span>
         <span class="kicker-title">定制组合配置与沙盒回测</span>
       </div>
-      <span class="kicker-desc">按风控偏好调整四种市场状态下的资产权重，实时检验 20 年净值与样本外表现（因果 t-1 收盘定权）</span>
+      <span class="kicker-desc">选择固定情景检验权重，或用当时可见的信号回放融合策略。两种模式均扣除换手费用。</span>
     </div>
 
     <div class="card" id="regime-sandbox-card" style="margin-bottom:14px">
       <h3>
         <span>交互式组合配置回测沙盒 <span class="tag tag-INFO single-model-tag" style="margin-left:4px">仅 2×2 模型权重</span></span>
-        <span class="kpi-sub">自动按行归一化 100% · 支持 0–50 bps 交易成本敏感度</span>
+        <span role="group" aria-label="回测方式" style="display:flex;gap:6px">
+          <button type="button" class="preset-chip is-selected" data-bt-strategy="fixed" aria-pressed="true" onclick="setBtStrategy('fixed')">固定情景</button>
+          <button type="button" class="preset-chip" data-bt-strategy="dynamic" aria-pressed="false" onclick="setBtStrategy('dynamic')">逐日融合回放</button>
+        </span>
       </h3>
+      <p class="kpi-sub" id="bt-mode-hint" style="margin:0 0 8px"></p>
       <div class="preset-strip" id="bt-preset-strip">
         <span class="preset-label">风险偏好预设：</span>
         <button type="button" class="preset-chip is-selected" data-bt-preset="default" onclick="applyBtPreset('default')">模型基准</button>
@@ -1209,19 +1224,19 @@
         <button type="button" class="preset-chip" data-bt-preset="aggressive" onclick="applyBtPreset('aggressive')">进取自营高弹性</button>
         <label style="margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)">
           单边交易费率：<b id="bt-bps-lbl" style="color:var(--accent);font-variant-numeric:tabular-nums">10 bps</b>
-          <input id="bt-bps-slider" type="range" min="0" max="50" step="5" value="10" style="width:104px;accent-color:#1e40af" oninput="document.getElementById('bt-bps-lbl').textContent=this.value+' bps';runCustomBacktest()" />
+          <input id="bt-bps-slider" type="range" min="0" max="50" step="5" value="10" style="width:104px;accent-color:#1e40af" oninput="document.getElementById('bt-bps-lbl').textContent=this.value+' bps';clearTimeout(btTimer);btTimer=setTimeout(runCustomBacktest,120)" />
         </label>
         <button type="button" class="btn" style="padding:5px 12px;font-size:12px" onclick="runCustomBacktest()">重算回测</button>
       </div>
       <div class="grid-2" style="align-items:start;margin-bottom:0">
         <div>
-          <div class="table-wrap" style="max-height:245px">
+          <div class="table-wrap" id="bt-fixed-matrix" style="max-height:245px">
             <table>
               <thead><tr><th>状态 (按行归一化)</th><th>沪深300</th><th>标普500</th><th>黄金</th><th>中债10Y</th><th>美债10Y</th></tr></thead>
               <tbody id="bt-weights-body"></tbody>
             </table>
           </div>
-          <div id="bt-metrics-summary" style="margin-top:10px;font-size:12.5px">正在加载默认配置权重与回测基线...</div>
+          <div id="bt-metrics-summary" aria-live="polite" style="margin-top:10px;font-size:12.5px">正在加载默认配置权重与回测基线...</div>
         </div>
         <div id="chart-custom-bt" class="chart-box" style="height:315px"></div>
       </div>
@@ -1246,7 +1261,7 @@
         <span class="kicker-num">02</span>
         <span class="kicker-title">极端情景推演与未来状态展望</span>
       </div>
-      <span class="kicker-desc">加载历史黑天鹅冲击测试组合抗压能力，并基于马尔可夫转移矩阵预判未来 5–20 交易日状态走向</span>
+      <span class="kicker-desc">加载历史黑天鹅冲击测试组合抗压能力，并基于马尔可夫转移矩阵预判未来 5–20 个项目日状态走向</span>
     </div>
 
     <div class="card" style="margin-bottom:14px">
@@ -1346,7 +1361,7 @@
                 <tbody id="macro-execution"></tbody>
               </table>
             </div>
-            <p class="kpi-sub" style="margin-top:8px">前一交易日收盘后定权，单边换手成本 10bps；以美国三个月国债收益率作现金利率代理。GMM 用于画像，规则和训练期估计权重用于模拟配置。</p>
+            <p class="kpi-sub" style="margin-top:8px">五项资产均有报价的工作日收盘后定权，下期生效。单边成本为 10 个基点，以美国三个月国债收益率作现金利率代理。GMM 用于画像，规则和训练期估计权重用于模拟配置。</p>
           </div>
           <div class="card">
             <h3>风险信号的提前量与误报检验</h3>
@@ -1425,7 +1440,7 @@
       <h3>
         <span>跨资产滚动相关性热力图</span>
         <select id="corr-regime-select" onchange="renderCorrHeatmap()">
-          <option value="latest_252d">近 252 个交易日</option>
+          <option value="latest_252d">近 252 个项目日</option>
           <option value="regime_0">Risk-On 增长扩张期</option>
           <option value="regime_1">震荡轮动期</option>
           <option value="regime_2">通胀/紧缩压力期</option>
@@ -1452,9 +1467,9 @@
         <h3>
           <span>单因子历史时序与 Z-Score 极值带 <span id="feat-series-badge" class="tag tag-INFO">加载中</span></span>
           <select id="feat-limit-select" onchange="if(activeFeatureCode)loadFeatureSeries(activeFeatureCode)">
-            <option value="500">近 500 交易日</option>
-            <option value="1200" selected>近 1,200 交易日 (~5年)</option>
-            <option value="2000">近 2,000 交易日 (~8年)</option>
+            <option value="500">近 500 个项目日</option>
+            <option value="1200" selected>近 1,200 个项目日</option>
+            <option value="2000">近 2,000 个项目日</option>
           </select>
         </h3>
         <div id="chart-feature-series" class="chart-box"></div>
@@ -1528,7 +1543,7 @@
                   <th style="text-align:right">Top-25% 命中率</th>
                   <th style="text-align:right">预警 Lift</th>
                   <th style="text-align:right">净年化 (扣10bps)</th>
-                  <th style="text-align:right">扣费夏普</th>
+                  <th style="text-align:right">净收益夏普（零利率）</th>
                   <th style="text-align:right">最大回撤</th>
                 </tr>
               </thead>
@@ -1756,22 +1771,23 @@
       <div class="model-audit-body">
         <div class="card" style="margin-bottom:16px">
           <h3 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-            <span>所选模型状态预警能力 · 中美权益组合未来 20 交易日下跌 ≥ 3%</span>
+            <span>所选模型状态预警能力 · 中美权益组合未来 20 个项目日下跌 ≥ 3%</span>
             <span id="state-alert-base-badge" class="tag tag-INFO">全样本基准回撤率 --</span>
           </h3>
           <div id="state-alert-evidence" class="state-ev-grid"></div>
+          <p class="kpi-sub" id="state-window-note" style="margin-top:12px"></p>
         </div>
 
         <div class="grid-2" style="margin-bottom:16px">
           <div class="card">
-            <h3>预警规则 21 年大回撤命中率可视化 (%)</h3>
+            <h3>预警规则全期命中率 (%)</h3>
             <div id="chart-alert-hitrate" class="chart-md"></div>
           </div>
           <div class="card">
             <h3>预警规则历史准确率回测明细 (2005–2026)</h3>
             <div class="table-wrap" style="max-height:250px">
               <table>
-                <thead><tr><th>规则名称</th><th>触发次数</th><th>20日大回撤命中率</th><th>平均最大回撤</th><th>20日均收益</th></tr></thead>
+                <thead><tr><th>规则名称</th><th>全期触发日</th><th>全期命中率</th><th>2022 年起命中率</th><th>平均最大回撤</th><th>20日均收益</th></tr></thead>
                 <tbody id="alert-backtest-body"></tbody>
               </table>
             </div>
@@ -1800,13 +1816,15 @@
         <span class="kicker-num">01</span>
         <span class="kicker-title">全量数据质量与异常隔离审计</span>
       </div>
-      <span class="kicker-desc">核验五类 77 份官方源文件完整率、SHA-256 指纹与异常隔离行；点击隔离行可按 RBAC 角色脱敏或解敏核查</span>
+      <span id="release-brief" class="kicker-desc" role="status">正在核对数据版本…</span>
+      <a class="btn btn-ghost" id="open-runtime-monitor" href="/static/monitoring.html?v=20261227" rel="noopener" target="_blank" style="font-size:13px;white-space:nowrap;text-decoration:none">查看运行监控 ↗</a>
     </div>
 
-    <div class="bt-kpi-strip" id="gov-dq-kpis" style="margin:0 0 14px">
+    <div id="gov-timeliness" role="status" class="kpi-sub" style="margin:0 0 12px;line-height:1.65" hidden></div>
+    <div class="bt-kpi-strip" id="gov-dq-kpis" style="margin:0 0 10px">
       <div class="bt-kpi-cell"><span class="bt-kpi-k">全量接收完整率</span><span class="bt-kpi-v" id="gov-kpi-comp" style="color:#059669">--%</span><span class="bt-kpi-sub">五类官方数据源汇总</span></div>
-      <div class="bt-kpi-cell"><span class="bt-kpi-k">有效入库总记录</span><span class="bt-kpi-v" id="gov-kpi-acc">--</span><span class="bt-kpi-sub">零静默丢弃留痕</span></div>
-      <div class="bt-kpi-cell"><span class="bt-kpi-k">SHA-256 审计文件</span><span class="bt-kpi-v" id="gov-kpi-files">--</span><span class="bt-kpi-sub">批次指纹防篡改</span></div>
+      <div class="bt-kpi-cell"><span class="bt-kpi-k">有效业务记录</span><span class="bt-kpi-v" id="gov-kpi-acc">--</span><span class="bt-kpi-sub" id="gov-kpi-ref"></span></div>
+      <div class="bt-kpi-cell"><span class="bt-kpi-k">SHA-256 审计项</span><span class="bt-kpi-v" id="gov-kpi-files">--</span><span class="bt-kpi-sub" id="gov-file-note">按文件、工作表或压缩包核对指纹</span></div>
       <div class="bt-kpi-cell"><span class="bt-kpi-k">隔离异常记录</span><span class="bt-kpi-v" id="gov-kpi-quar" style="color:#d97706">--</span><span class="bt-kpi-sub">可下钻逐行审阅</span></div>
     </div>
 
@@ -1943,12 +1961,12 @@
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <div>
         <h3 style="margin:0;font-size:17px">历史截面还原（Point-in-Time 跨五类数据情景复盘）</h3>
-        <div class="kpi-sub">任选 2005–2026 交易日，同屏对齐双模型判定、23维特征极值、大类资产涨跌、宏观预期差、新闻与研报</div>
+        <div class="kpi-sub">任选 2005–2026 项目日，同屏对齐双模型判定、23维特征极值、大类资产涨跌、宏观预期差、新闻与研报</div>
       </div>
       <button class="btn btn-ghost" onclick="closeTimeMachine()">✕ 关闭</button>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)">
-      <input type="date" id="tm-date-input" min="2005-01-03" max="2026-10-15" onchange="loadTimeMachine(this.value)" />
+      <input type="date" id="tm-date-input" onchange="loadTimeMachine(this.value)" />
       <button class="btn btn-ghost" style="padding:4px 9px;font-size:11.5px" onclick="loadTimeMachine('2008-10-15')">2008 雷曼危机</button>
       <button class="btn btn-ghost" style="padding:4px 9px;font-size:11.5px" onclick="loadTimeMachine('2015-07-08')">2015 A股异动</button>
       <button class="btn btn-ghost" style="padding:4px 9px;font-size:11.5px" onclick="loadTimeMachine('2020-03-16')">2020 疫情熔断</button>
@@ -2011,6 +2029,9 @@ function notifyParent(payload) {
 async function switchEngine(value) {
   if (!value || (value !== "2x2" && value !== "gmm") || value === engine) return;
   engine = value;
+  ++btRequest;
+  clearTimeout(btTimer);
+  btStrategy = "fixed";
   const sel = document.getElementById("engine-mode");
   if (sel) sel.value = engine;
   const lbl = document.getElementById("engine-dd-label");
@@ -2066,7 +2087,7 @@ let diagnosticsPending = null;
 function loadDiagnostics() {
   if (diagCache) return Promise.resolve(diagCache);
   if (!diagnosticsPending) {
-    diagnosticsPending = fetch("/api/v1/features/diagnostics")
+    diagnosticsPending = readPublicSnapshot("/api/v1/features/diagnostics")
       .then(r => { if (!r.ok) throw new Error("诊断数据加载失败"); return r.json(); })
       .then(data => (diagCache = data))
       .finally(() => { diagnosticsPending = null; });
@@ -2079,7 +2100,7 @@ let featRegistryCache = [];
 let activeFeatureCode = "";
 let compareAssetCodes = [];
 let alertWorkbenchEvents = [];
-let alertWorkbenchGroups = [];
+let alertWorkbenchGroups = [], cockpitEventGroups = [];
 const chartRegistry = {};
 
 function getChart(id) {
@@ -2578,10 +2599,11 @@ function renderExternalFngCard() {
   const ext = externalAltCache;
   if (!ext) return;
   const markets = ext.fng_markets || {};
-  const s = markets[activeFngMarket] || markets.cn || markets.us || (ext.sources || []).find(item => item.name.includes("Alternative.me"));
+  const s = markets[activeFngMarket] || (activeFngMarket === "crypto" ? (ext.sources || []).find(item => item.name.includes("Alternative.me")) : null);
   const cls = (ext.sources || []).find(item => item.name.includes("财联社")) || (ext.sources || [])[1];
   if (!s || s.latest_value == null) {
-    document.getElementById("external-alt-box").textContent = "该市场情绪数据暂不可用";
+    chartRegistry["chart-fng-gauge"]?.clear();
+    document.getElementById("external-alt-box").textContent = (ext.pending ? "外部接口更新中" : "该市场暂无可用数据") + (ext.fetched_at ? " · 本次查询 " + ext.fetched_at : "");
     return;
   }
   getChart("chart-fng-gauge").setOption({
@@ -2606,7 +2628,7 @@ function renderExternalFngCard() {
   const aiHtml = ai
     ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28)">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-          <span class="tag tag-INFO" style="font-size:11px">AI 情绪归因总结</span>
+          <span class="tag tag-INFO" style="font-size:11px">情绪因子归因</span>
           <b style="color:#e2e8f0;font-size:12px">${escHtml(ai.regime_tag || "")}</b>
         </div>
         <div style="font-size:12px;line-height:1.55;color:#cbd5e1">${escHtml(ai.summary || "")}</div>
@@ -2622,7 +2644,7 @@ function renderExternalFngCard() {
   const metaLine = s.as_of ? `截至 ${s.as_of} · 近 7 日序列：[${(s.history_7d || []).join(", ")}]` : `近 7 日序列：[${(s.history_7d || []).join(", ")}] · 开源接口：alternative.me`;
   document.getElementById("external-alt-box").innerHTML = `
     <div><b>${escHtml(s.name)}</b> <span class="tag tag-INFO">${escHtml(s.status || "LIVE")}</span></div>
-    <div class="kpi-sub">${escHtml(metaLine)}</div>
+    <div class="kpi-sub">${escHtml(metaLine)}</div><div class="kpi-sub">${ext.pending ? "外部数据更新中，先展示本地快照" : (ext.fetched_at ? "查询于 " + escHtml(ext.fetched_at) : "")}</div>
     ${aiHtml}
     ${clsHtml}
   `;
@@ -2639,11 +2661,11 @@ function renderCockpitModelData(reg, diag, alerts) {
   const shTitle = document.getElementById("tape-sharpe-title");
   if (engine === "2x2" && diag.quadrant) {
     const bt = diag.quadrant.backtest;
-    if (shTitle) shTitle.textContent = "2×2 动态配置 · 超额夏普";
+    if (shTitle) shTitle.textContent = "2×2 基准配置 · 超额夏普";
     document.getElementById("kpi-sharpe").textContent = bt.strategy.excess_sharpe;
     document.getElementById("kpi-bench-sharpe").textContent = `OOS ${bt.oos_strategy.excess_sharpe} vs 基准 ${bt.oos_benchmark.excess_sharpe}`;
   } else {
-    if (shTitle) shTitle.textContent = "GMM 动态配置 · 收益风险比";
+    if (shTitle) shTitle.textContent = "GMM 基准配置 · 收益/波动";
     document.getElementById("kpi-sharpe").textContent = diag.backtest.strategy_metrics.sharpe.toFixed(3);
     document.getElementById("kpi-bench-sharpe").textContent = `OOS ${oosSh} vs 基准 ${oosBm}`;
   }
@@ -2703,20 +2725,21 @@ function renderCockpitModelData(reg, diag, alerts) {
   const btChart = getChart("chart-backtest");
   btChart.setOption({
     backgroundColor: "transparent", tooltip: { trigger: "axis" },
-    legend: { data: ["Regime 动态配置策略", "60/40 静态基准"], textStyle: { color: yLblCol, fontSize: 11.5 } },
+    legend: { data: ["Regime 动态配置策略", "60/40 基准"], textStyle: { color: yLblCol, fontSize: 11.5 } },
     grid: { left: 46, right: 18, top: 34, bottom: 26 },
     xAxis: { type: "category", data: selectedCurves.dates, axisLabel: { color: axLblCol, fontSize: 10.5 } },
     yAxis: { type: "value", axisLabel: { color: axLblCol, fontSize: 10.5 }, splitLine: { lineStyle: { color: splitLineCol } } },
     series: [
       { name: "Regime 动态配置策略", type: "line", showSymbol: false, data: selectedCurves.strategy_nav, lineStyle: { width: 2.3, color: light ? "#1e40af" : "#10b981" }, areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:light ? "rgba(30,64,175,0.14)" : "rgba(16,185,129,0.22)"},{offset:1,color:"rgba(30,64,175,0.00)" }]) } },
-      { name: "60/40 静态基准", type: "line", showSymbol: false, data: selectedCurves.benchmark_nav, lineStyle: { width: 1.5, type: "dashed", color: "#94a3b8" } }
+      { name: "60/40 基准", type: "line", showSymbol: false, data: selectedCurves.benchmark_nav, lineStyle: { width: 1.5, type: "dashed", color: "#94a3b8" } }
     ]
   }, true);
   btChart.off("click");
   btChart.on("click", p => { if (p && p.name) openTimeMachine(p.name); });
 
-  document.getElementById("cockpit-alerts-body").innerHTML = groupAlertEvents(alerts).slice(0, 15).map(g =>
-    `<tr style="cursor:pointer" title="点击还原 ${escHtml(g.end)} 历史截面" onclick="openTimeMachine('${escHtml(g.end)}')"><td style="white-space:nowrap;color:var(--accent);font-weight:600">${escHtml(g.end)}</td><td><span class="tag tag-${escHtml(g.severity)}">${escHtml(g.severity)}</span></td><td>${escHtml(g.name)}${g.span ? `<div class="kpi-sub">${escHtml(g.span)}</div>` : ""}</td></tr>`
+  cockpitEventGroups = groupAlertEvents(alerts).slice(0, 15);
+  document.getElementById("cockpit-alerts-body").innerHTML = cockpitEventGroups.map((g,idx) =>
+    `<tr style="cursor:pointer" title="查看预警与最近模型截面" onclick="openTimeMachine(cockpitEventGroups[${idx}].end, cockpitEventGroups[${idx}])"><td style="white-space:nowrap;color:var(--accent);font-weight:600">${escHtml(g.end)}</td><td><span class="tag tag-${escHtml(g.severity)}">${escHtml(g.severity)}</span></td><td>${escHtml(g.name)}${g.span ? `<div class="kpi-sub">${escHtml(g.span)}</div>` : ""}</td></tr>`
   ).join("");
 }
 
@@ -2758,7 +2781,7 @@ function groupAlertEvents(events) {
 
 async function refreshCockpitModelPanels() {
   const [reg, diag, alerts, advice] = await Promise.all([
-    fetch(modelUrl("/api/v1/regimes/current")).then(r => r.json()),
+    readPublicSnapshot(modelUrl("/api/v1/regimes/current")).then(r => r.json()),
     loadDiagnostics(),
     fetch(modelUrl("/api/v1/alerts/events?limit=500")).then(r => r.json()),
     fetch(modelUrl("/api/v1/regimes/allocation-advice")).then(r => r.json()).catch(() => null),
@@ -2779,14 +2802,20 @@ function isAppleLight() {
   return !document.body.classList.contains("apple-dark");
 }
 
-async function jumpToSandboxWithAdvice() {
-  if (!allocationAdviceCache) {
+async function jumpToSandboxWithAdvice(dynamic = false) {
+  const selected = engine;
+  if (!dynamic && allocationAdviceCache?.selected_model !== engine) {
     allocationAdviceCache = await fetch(modelUrl("/api/v1/regimes/allocation-advice")).then(r => r.json()).catch(() => null);
   }
   activateTab("regime");
   await loadRegimeStudio();
+  if (selected !== engine) return;
   const mat = allocationAdviceCache?.allocation_reference?.sandbox_weights_pct;
-  if (mat) {
+  if (dynamic) {
+    await setBtStrategy("dynamic");
+  } else if (mat && allocationAdviceCache.selected_model === engine) {
+    if (!document.getElementById("btw-0-0")) await applyBtPreset("default");
+    btStrategy = "fixed";
     for (let k = 0; k < 4; k++) {
       const row = mat[String(k)] || {};
       BT_ASSETS_LIST.forEach((a, j) => {
@@ -2797,6 +2826,8 @@ async function jumpToSandboxWithAdvice() {
     setBtPresetActive(null);
     setSandboxWeightTag(true);
     await runCustomBacktest();
+  } else {
+    document.getElementById("bt-metrics-summary").textContent = "当前模型配置不可用，请刷新首页重试。";
   }
   document.getElementById("regime-sandbox-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -2828,14 +2859,15 @@ function renderExecutiveDeck(adv) {
   const ext = mc.external_macro || {};
   const sg = syn.tactical_gmm || {};
 
-  // Sync top market tape strip (GMM & VIX)
-  const tGmm = document.getElementById("tape-gmm-label");
-  if (tGmm) {
-    tGmm.textContent = sg.label || "--";
-    tGmm.style.color = sg.color || txtMain;
-  }
-  const tGmmSub = document.getElementById("tape-gmm-conf");
-  if (tGmmSub) tGmmSub.textContent = sg.confidence_pct != null ? `置信度 ${sg.confidence_pct}%` : "--";
+  // The secondary tape always shows the other model.
+  const secondaryMacro = engine === "gmm";
+  document.getElementById("tape-secondary-title").textContent = secondaryMacro ? "2×2 宏观象限" : "GMM 跨资产画像";
+  const other = secondaryMacro ? mc : sg;
+  const otherLabel = document.getElementById("tape-gmm-label");
+  otherLabel.textContent = other.regime_label || other.label || "--";
+  otherLabel.style.color = other.color || txtMain;
+  document.getElementById("tape-gmm-conf").textContent = other.confidence_pct != null
+    ? (secondaryMacro ? "证据度 " : "置信度 ") + other.confidence_pct + "%" : "--";
   if (ext.vix != null) {
     const tv = document.getElementById("tape-vix-val");
     if (tv) tv.textContent = Number(ext.vix).toFixed(2);
@@ -2941,15 +2973,15 @@ function renderExecutiveDeck(adv) {
   const mmColor = mmProb >= 58 ? "#dc2626" : (mmProb <= 44 ? "#059669" : "#d97706");
   const sigMmEl = document.getElementById("exec-sig-mm");
   if (sigMmEl) {
-    sigMmEl.innerHTML = `<span style="color:${mmColor}">${mmProb.toFixed(1)}%</span> <span style="font-size:11px;font-weight:500;color:${txtSub}">(${mmProb >= 58 ? "偏高防御" : mmProb <= 44 ? "风险温和" : "中性"})</span>`;
+    sigMmEl.innerHTML = `<span style="color:${mmColor}">${mmProb.toFixed(1)} 分</span> <span style="font-size:11px;font-weight:500;color:${txtSub}">(${mmProb >= 58 ? "偏高防御" : mmProb <= 44 ? "风险温和" : "中性"})</span>`;
   }
   const mmWrap = document.getElementById("exec-mm-tooltip-wrap");
   if (mmWrap && syn.modality_breakdown?.length) {
-    mmWrap.title = "五类子模型 20日尾部回撤风险分：\n" + syn.modality_breakdown.map(m => `${m.id} ${m.name}: ${m.stress_prob_pct}%`).join("\n");
+    mmWrap.title = "五类子模型未来 20 个项目日回撤风险分（0–100，未经概率校准）：\n" + syn.modality_breakdown.map(m => `${m.id} ${m.name} ${m.stress_prob_pct} 分`).join("\n");
   }
   const fwdEl = document.getElementById("exec-forward-note");
   if (fwdEl) {
-    fwdEl.textContent = (syn.forward_20d_risk_note || "").replace("未来 20 交易日马尔可夫状态概率分布：", "");
+    fwdEl.textContent = (syn.forward_20d_risk_note || "").replace("未来 20 个项目日马尔可夫状态概率分布：", "");
   }
 
   // Right Pane: Institutional Asset Allocation Sheet Table (sorted descending by target_pct)
@@ -2973,31 +3005,75 @@ function renderExecutiveDeck(adv) {
             <span class="alloc-weight-num">${it.target_pct.toFixed(1)}%</span>
           </div>
         </td>
-        <td class="num"><span class="delta-txt ${dCls}">${escHtml(it.stance)} ${dSign}${it.active_delta_pct.toFixed(1)}%</span></td>
+        <td class="num"><span class="delta-txt ${dCls}">${escHtml(it.stance)} ${dSign}${it.active_delta_pct.toFixed(1)} 个百分点</span></td>
         <td class="num" style="font-weight:700;color:${hCol}">${hSign}${it.hist_regime_ann_return_pct.toFixed(2)}%</td>
       </tr>`;
     }).join("");
   }
 }
 
+let altRequest = 0;
+async function refreshAltCard() {
+  const request = ++altRequest;
+  for (const delay of [0, 1400, 3000, 4700, 4200]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    if (request !== altRequest) return;
+    try {
+      const response = await fetch("/api/v1/data/external?quick=true");
+      if (!response.ok) throw new Error("Unavailable");
+      const data = await response.json();
+      if (request !== altRequest) return;
+      externalAltCache = data;
+      renderExternalFngCard();
+      if (!data.pending) return;
+    } catch (error) {
+      if (request !== altRequest) return;
+      externalAltCache = {sources: []};
+      renderExternalFngCard();
+      return;
+    }
+  }
+  if (request === altRequest) {
+    externalAltCache.pending = false;
+    renderExternalFngCard();
+  }
+}
+
+const staleSnapshots=new Map();
+async function readPublicSnapshot(path) {
+  const key=new URL(path,location.href).pathname;
+  const box=document.getElementById("snapshot-warning");
+  const labels={"/api/v1/features/diagnostics":"模型诊断","/api/v1/regimes/current":"市场状态","/api/v1/data/overview":"数据概览","/api/v1/data/assets":"资产列表"};
+  const mark=(message)=>{
+    if(message)staleSnapshots.set(key,labels[key]+" "+message);else staleSnapshots.delete(key);
+    box.hidden=!staleSnapshots.size;
+    box.textContent=staleSnapshots.size ? "数据更新提醒 · "+Array.from(staleSnapshots.values()).join("，")+"。请稍后刷新核对。" : "";
+  };
+  try {
+    const response=await fetch(path);
+    const age=response.headers.get("X-Snapshot-Age");
+    mark(!response.ok ? "暂时不可用" : age!==null ? "上游超时，使用采集于 "+age+" 秒前的快照" : "");
+    return response;
+  } catch(error) {
+    mark("连接失败");
+    throw error;
+  }
+}
+
 async function loadCockpit() {
   loadMarketLayers();
-  // Fire external alt-data asynchronously so slow third-party APIs never block first-paint (< 300ms)
-  fetch("/api/v1/data/external").then(r => r.json()).catch(() => ({ sources: [] })).then(ext => {
-    externalAltCache = ext;
-    renderExternalFngCard();
-  });
+  refreshAltCard();
 
   const requestedEngine = engine;
   const requestStarted = performance.now();
   const [ov, reg, overviewDiag, alerts, dq, advice] = await Promise.all([
-    fetch("/api/v1/data/overview").then(r => r.json()),
-    fetch(modelUrl("/api/v1/regimes/current")).then(r => r.json()).then(data => {
+    readPublicSnapshot("/api/v1/data/overview").then(r => r.json()),
+    readPublicSnapshot(modelUrl("/api/v1/regimes/current")).then(r => r.json()).then(data => {
       document.getElementById("kpi-latency").textContent =
         "状态查询 " + (performance.now() - requestStarted).toFixed(1) + "ms";
       return data;
     }),
-    fetch(modelUrl("/api/v1/features/diagnostics?view=cockpit"))
+    readPublicSnapshot(modelUrl("/api/v1/features/diagnostics?view=cockpit"))
       .then(r => r.ok ? r.json() : loadDiagnostics()),
     fetch(modelUrl("/api/v1/alerts/events?limit=500")).then(r => r.json()),
     fetch("/api/v1/data/quality").then(r => r.json()),
@@ -3030,7 +3106,7 @@ let dataHubInited = false;
 async function initDataHub() {
   if (dataHubInited) return;
   dataHubInited = true;
-  if (!ovCache) ovCache = await fetch("/api/v1/data/overview").then(r => r.json());
+  if (!ovCache) ovCache = await readPublicSnapshot("/api/v1/data/overview").then(r => r.json());
   const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
   const sentTotal = (ovCache.news_total_scanned || 0) + (ovCache.tech_total_scanned || 0) + (ovCache.wechat_articles || 0);
   setTxt("dh-cnt-price", `39 标的 · ${(ovCache.asset_price_rows / 10000).toFixed(1)}万条`);
@@ -3055,7 +3131,7 @@ async function initDataHub() {
       label: { show: true, position: "right", color: "#cbd5e1", formatter: p => Number(p.value).toLocaleString() + " 条" }
     }]
   });
-  allAssets = await fetch("/api/v1/data/assets").then(r => r.json());
+  allAssets = await readPublicSnapshot("/api/v1/data/assets").then(r => r.json());
   const classes = ["全部", ...new Set(allAssets.map(a => a.asset_class))];
   document.getElementById("asset-class-filter").innerHTML = classes.map(c => `<option value="${c}">${c}</option>`).join("");
   renderAssetSelector();
@@ -3328,13 +3404,15 @@ async function loadCalendar() {
   const surpOnly = Boolean(document.getElementById("cal-surprise-only")?.checked);
   const qs = `limit=80&released_only=${relOnly}&surprise_only=${surpOnly}${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`;
   const d = await fetch(`/api/v1/data/calendar?${qs}`).then(r => r.json());
-  document.getElementById("cal-total").textContent = `匹配记录：${d.total.toLocaleString()} 条` + (relOnly ? "（已公布 · 截至 2026-04-24）" : "（含未公布排期）");
+  const latestMatch = d.items?.[0]?.occur_date;
+  document.getElementById("cal-total").textContent = `匹配记录 ${d.total.toLocaleString()} 条` +
+    (latestMatch ? `（${relOnly ? "有实际值" : "含无实际值的排期"} · 最近匹配 ${latestMatch}）` : "");
   const fmtNum = v => (v == null ? `<span class="kpi-sub">—</span>` : Number(v).toLocaleString("en-US", { maximumFractionDigits: 3 }));
   document.getElementById("cal-body").innerHTML = (d.items && d.items.length)
     ? d.items.map(r => {
         const sCls = (r.surprise || 0) > 0 ? "ret-pos" : ((r.surprise || 0) < 0 ? "ret-neg" : "ret-flat");
         const cLabel = COUNTRY_CODE_MAP[String(r.country_code)] || String(r.country_code || "—");
-        const factHtml = r.fact_val != null ? `<b>${fmtNum(r.fact_val)}</b>` : `<span class="kpi-sub">待公布</span>`;
+        const factHtml = r.fact_val != null ? `<b>${fmtNum(r.fact_val)}</b>` : `<span class="kpi-sub">暂无公布值</span>`;
         const surpHtml = r.surprise != null ? `${r.surprise > 0 ? "+" : ""}${Number(r.surprise).toFixed(3)}` : "—";
         return `<tr>
           <td style="white-space:nowrap;cursor:pointer;color:var(--accent);font-weight:600" title="点击还原当日历史截面" onclick="openTimeMachine('${escHtml(r.occur_date)}')">${escHtml(r.occur_date)}</td>
@@ -3512,17 +3590,49 @@ async function loadSentiment(page = 1, pageOnly = false) {
   }).join("") : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">未检索到匹配的舆情文本</td></tr>`;
 }
 
-async function loadReports() {
+let reportPage = 1, reportPages = 1, reportQuery = "", reportListRequest = 0;
+async function loadReports(target = 1) {
+  const ticket = ++reportListRequest;
   const kw = document.getElementById("rep-keyword").value.trim();
-  const d = await fetch(`/api/v1/data/reports?limit=80${kw ? "&keyword=" + encodeURIComponent(kw) : ""}`).then(r => r.json());
-  document.getElementById("rep-total").textContent = `匹配研报：${d.total} 篇`;
-  const topicCounts = {};
-  d.items.forEach(r => r.topics.forEach(t => { topicCounts[t] = (topicCounts[t] || 0) + 1; }));
+  const page = kw === reportQuery ? Math.min(reportPages, Math.max(1, target)) : 1;
+  const status = document.getElementById("rep-total");
+  const rows = document.getElementById("rep-body");
+  const controls = ["rep-first","rep-prev","rep-next","rep-last"].map(id => document.getElementById(id));
+  controls.forEach(btn => btn.disabled = true);
+  status.textContent = "正在查询研报…";
+  let d;
+  try {
+    const query = new URLSearchParams({page: String(page), page_size: "50"});
+    if (kw) query.set("keyword", kw);
+    const response = await fetch("/api/v1/data/reports?" + query);
+    if (!response.ok) throw new Error("report list unavailable");
+    d = await response.json();
+    if (!Array.isArray(d.items) || d.page !== page || !d.topic_counts) throw new Error("report list version");
+  } catch {
+    if (ticket !== reportListRequest) return;
+    rows.replaceChildren();
+    getChart("chart-rep-topics").clear();
+    status.textContent = "研报列表暂不可用，请重试。";
+    return;
+  }
+  if (ticket !== reportListRequest) return;
+  reportQuery = kw;
+  reportPage = d.page;
+  reportPages = Math.max(1,Math.ceil(d.total / d.page_size));
+  if (reportPage > reportPages) return loadReports(reportPages);
+  controls[0].disabled = controls[1].disabled = reportPage <= 1;
+  controls[2].disabled = controls[3].disabled = reportPage >= reportPages;
+  const first = (reportPage - 1) * d.page_size + 1;
+  status.textContent = d.total ?
+    "共 " + d.total.toLocaleString("zh-CN") + " 篇 · " + first + "–" + (first + d.items.length - 1) + " · 第 " + reportPage + " / " + reportPages + " 页" :
+    "未找到匹配的研报";
+  rows.closest(".table-wrap").scrollTop = 0;
+  const topicCounts = d.topic_counts;
   const tEntries = Object.entries(topicCounts).sort((a,b)=>b[1]-a[1]);
   const light = isAppleLight();
   getChart("chart-rep-topics").setOption({
-    backgroundColor: "transparent", tooltip: { trigger: "item", formatter: "{b}: {c} 篇 ({d}%)" },
-    title: { text: tEntries.length ? "研报主题分布" : "研报主题分布 (无匹配)", left: "center", top: 4, textStyle: { color: light ? "#1e293b" : "#cbd5e1", fontSize: 13, fontWeight: 600 } },
+    backgroundColor: "transparent", tooltip: { trigger: "item", formatter: "{b} · {c} 篇" },
+    title: { text: tEntries.length ? "全部匹配研报 · 主题可重叠" : "无可用主题", left: "center", top: 4, textStyle: { color: light ? "#1e293b" : "#cbd5e1", fontSize: 13, fontWeight: 600 } },
     series: [{ type: "pie", radius: ["40%", "66%"], center: ["50%", "56%"], itemStyle: { borderRadius: 5, borderColor: light ? "#ffffff" : "#0b1324", borderWidth: 2 }, label: { color: light ? "#334155" : "#cbd5e1", fontSize: 11 }, data: tEntries.map(([name, value]) => ({ name, value })) }]
   }, true);
   document.getElementById("rep-body").innerHTML = (d.items && d.items.length)
@@ -3567,8 +3677,38 @@ async function jumpToAssetByName(assetName) {
   }
 }
 
+let reportRequest = 0;
 async function readReport(id) {
-  const d = await fetch(`/api/v1/data/reports/${id}`).then(r => r.json());
+  const ticket = ++reportRequest;
+  const modal = document.getElementById("report-modal");
+  const title = document.getElementById("report-modal-title");
+  const body = document.getElementById("report-modal-body");
+  const related = document.getElementById("report-related-assets");
+  if (related) related.replaceChildren();
+  title.textContent = "正在读取研报";
+  body.textContent = "正在核对原文，请稍候…";
+  modal.classList.add("open");
+  let d;
+  try {
+    const response = await fetch(`/api/v1/data/reports/${encodeURIComponent(id)}`);
+    if (!response.ok) throw new Error("report unavailable");
+    d = await response.json();
+    if (!d || !d.report_date || !d.title) throw new Error("report unavailable");
+  } catch {
+    if (ticket !== reportRequest) return;
+    title.textContent = "未能打开研报";
+    body.textContent = "没有取得这篇研报的数据，请稍后重试或检查数据服务。";
+    return;
+  }
+  if (ticket !== reportRequest) return;
+  if (d.full_text_available === false || !d.content_markdown) {
+    title.textContent = (d.title || "研报") + " · 仅摘要";
+    body.textContent = "全文暂不可用，请核对研报镜像或原始压缩包。下方仅显示已入库的摘要。";
+    const summary = document.createElement("p");
+    summary.textContent = d.summary_preview || "无可用摘要。";
+    body.append(summary);
+    return;
+  }
   document.getElementById("report-modal-title").textContent = `${d.report_date} · ${d.institution} · ${d.title}`;
   const fullText = `${d.title || ""}\n${d.content_markdown || ""}`;
   const matched = REPORT_ASSET_HINTS.filter(h => h.kw.some(k => fullText.includes(k)));
@@ -3581,8 +3721,7 @@ async function readReport(id) {
           ).join("")
         : "");
   }
-  document.getElementById("report-modal-body").innerHTML = renderSafeMarkdown(d.content_markdown);
-  document.getElementById("report-modal").classList.add("open");
+  body.innerHTML = renderSafeMarkdown(d.content_markdown);
 }
 
 // ==================== TAB 3 LOADER ====================
@@ -3877,7 +4016,7 @@ async function runWhatIf() {
       <div class="whatif-stress-title">极端情景测算 · ${escHtml(activeBlackSwan.title)}</div>
       <div class="whatif-stress-desc">${escHtml(activeBlackSwan.desc)}</div>
       <div class="whatif-stress-metrics">
-        <span>60/40 静态基准：<b style="color:${bmPnl >= 0 ? '#059669' : '#dc2626'}">${bmPnl >= 0 ? '+' : ''}${bmPnl.toFixed(2)}%</b></span>
+        <span>60/40 基准：<b style="color:${bmPnl >= 0 ? '#059669' : '#dc2626'}">${bmPnl >= 0 ? '+' : ''}${bmPnl.toFixed(2)}%</b></span>
         <span>推演避险配置：<b style="color:${dynPnl >= 0 ? '#059669' : '#dc2626'}">${dynPnl >= 0 ? '+' : ''}${dynPnl.toFixed(2)}%</b></span>
         <span>相对基准减损/增厚：<b style="color:${diff >= 0 ? '#059669' : '#d97706'}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)}%</b></span>
       </div>
@@ -3905,29 +4044,76 @@ async function runWhatIf() {
 const BT_ASSETS_LIST = ["沪深300", "标普500", "COMEX黄金", "中债10Y", "美债10Y"];
 let btCurrentWeights = null;
 
-// The homepage reference blends both models; the sandbox presets use one model only, so say which is loaded.
+let btStrategy = "fixed";
+let btRequest = 0;
+let btTimer;
+
 function setSandboxWeightTag(fused) {
+  const dynamic = btStrategy === "dynamic";
   document.querySelectorAll(".single-model-tag").forEach(el => {
-    el.textContent = fused ? "当前状态行为首页融合权重" : `仅 ${engine === "2x2" ? "2×2" : "GMM"} 模型权重`;
+    el.textContent = dynamic ? "样本外逐日融合" : fused ? "当前状态使用首页权重 · 固定情景" : "固定四状态权重";
   });
+  document.querySelectorAll("[data-bt-strategy]").forEach(el => {
+    el.classList.toggle("is-selected", el.dataset.btStrategy === btStrategy);
+    el.setAttribute("aria-pressed", String(el.dataset.btStrategy === btStrategy));
+  });
+  document.getElementById("bt-fixed-matrix").hidden = dynamic;
+  document.querySelectorAll("#bt-preset-strip [data-bt-preset],#bt-preset-strip .preset-label").forEach(el => {
+    el.hidden = dynamic;
+  });
+  document.getElementById("bt-mode-hint").textContent = dynamic
+    ? "2022 年起每日重算双模型与五类风险分。共同报价日收盘定权，下一期生效。"
+    : "同一状态始终使用同一行权重。调整后每行自动归一化为 100%。";
+}
+
+async function setBtStrategy(strategy) {
+  btStrategy = strategy;
+  setSandboxWeightTag(false);
+  if (strategy === "dynamic") return runCustomBacktest();
+  return applyBtPreset("default");
+}
+
+async function requestBacktest(options) {
+  const serial = ++btRequest;
+  const model = engine;
+  const tc_bps = Number(document.getElementById("bt-bps-slider")?.value ?? 10);
+  const box = document.getElementById("bt-metrics-summary");
+  box.setAttribute("aria-busy", "true");
+  try {
+    const res = await fetch("/api/v1/regimes/backtest-custom", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({model, tc_bps, strategy: btStrategy, ...options})
+    });
+    const d = await res.json();
+    if (serial !== btRequest || model !== engine) return null;
+    if (!res.ok || !d.strategy_metrics) throw new Error(typeof d.detail === "string" ? d.detail : "请检查输入或模型数据");
+    return d;
+  } catch (err) {
+    if (serial === btRequest && model === engine) {
+      customBtResultCache = null;
+      box.textContent = "本次回测未生成 · " + err.message;
+      getChart("chart-custom-bt")?.clear();
+    }
+    return null;
+  } finally {
+    if (serial === btRequest) box.removeAttribute("aria-busy");
+  }
 }
 
 async function applyBtPreset(presetKey) {
+  clearTimeout(btTimer);
+  btStrategy = "fixed";
   setBtPresetActive(presetKey);
   setSandboxWeightTag(false);
-  const bps = parseFloat(document.getElementById("bt-bps-slider")?.value || "10");
-  const d = await fetch("/api/v1/regimes/backtest-custom", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: engine, tc_bps: bps, preset: presetKey === "default" ? null : presetKey }),
-  }).then(r => r.json());
+  const d = await requestBacktest({preset: presetKey === "default" ? null : presetKey});
+  if (!d) return;
   btCurrentWeights = d.applied_weights_pct;
   const tbody = document.getElementById("bt-weights-body");
   if (tbody) {
     tbody.innerHTML = d.state_labels.map((lbl, k) => {
       const row = d.applied_weights_pct[String(k)] || {};
       const inputs = BT_ASSETS_LIST.map((a, j) =>
-        `<td><input type="number" min="0" max="100" step="5" class="bt-weight-input" id="btw-${k}-${j}" value="${row[a] ?? 0}" onchange="setBtPresetActive(null);runCustomBacktest()" /></td>`
+        `<td><input type="number" min="0" max="100" step="5" class="bt-weight-input" aria-label="${escHtml(lbl)} ${escHtml(a)}" id="btw-${k}-${j}" value="${row[a] ?? 0}" onchange="setBtPresetActive(null);setSandboxWeightTag(false);runCustomBacktest()" /></td>`
       ).join("");
       return `<tr><td style="font-weight:700;color:${modelColors()[k]}">${escHtml(lbl)}</td>${inputs}</tr>`;
     }).join("");
@@ -3936,31 +4122,31 @@ async function applyBtPreset(presetKey) {
 }
 
 async function runCustomBacktest() {
-  const bps = parseFloat(document.getElementById("bt-bps-slider")?.value || "10");
+  clearTimeout(btTimer);
   const weights = {};
-  for (let k = 0; k < 4; k++) {
-    const row = {};
-    let hasInput = false;
-    BT_ASSETS_LIST.forEach((a, j) => {
-      const el = document.getElementById(`btw-${k}-${j}`);
-      if (el) {
-        row[a] = Math.max(0, parseFloat(el.value || "0"));
-        hasInput = true;
+  if (btStrategy === "fixed") {
+    for (let k = 0; k < 4; k++) {
+      const values = BT_ASSETS_LIST.map((_,j) => Number(document.getElementById(`btw-${k}-${j}`)?.value));
+      if (values.some(n=>!Number.isFinite(n) || n<0 || n>100) || !values.some(n=>n>0)) {
+        ++btRequest;
+        document.getElementById("bt-metrics-summary").textContent = "第 " + (k+1) + " 行需要至少一项正权重，各项范围为 0 至 100。";
+        getChart("chart-custom-bt")?.clear();
+        customBtResultCache = null;
+        return;
       }
-    });
-    if (hasInput) weights[String(k)] = row;
+      weights[String(k)] = Object.fromEntries(BT_ASSETS_LIST.map((a,j)=>[a, values[j]]));
+    }
   }
-  const d = await fetch("/api/v1/regimes/backtest-custom", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: engine, tc_bps: bps, weights: Object.keys(weights).length ? weights : null }),
-  }).then(r => r.json());
-  renderCustomBacktestResult(d);
+  const d = await requestBacktest(btStrategy === "dynamic" ? {} : {weights});
+  if (d) renderCustomBacktestResult(d);
 }
 
 function renderCustomBacktestResult(d) {
   if (!d || !d.strategy_metrics) return;
   customBtResultCache = d;
+  const dynamic = d.strategy === "dynamic";
+  const periodLabel = dynamic ? "样本外" : "全样本";
+  const curveName = (dynamic ? "逐日融合" : "固定情景") + " · " + d.tc_bps + " bps";
   const light = isAppleLight();
   const txtMain = light ? "#1e293b" : "#cbd5e1";
   const txtAxis = light ? "#64748b" : "#94a3b8";
@@ -3972,42 +4158,44 @@ function renderCustomBacktestResult(d) {
     box.innerHTML = `
       <div class="bt-kpi-strip">
         <div class="bt-kpi-cell">
-          <span class="bt-kpi-k">全样本收益/波动</span>
+          <span class="bt-kpi-k">${periodLabel}收益/波动</span>
           <span class="bt-kpi-v" style="color:#059669">${sm.sharpe}</span>
           <span class="bt-kpi-sub">基准 ${bm.sharpe}</span>
         </div>
         <div class="bt-kpi-cell">
-          <span class="bt-kpi-k">全样本年化收益</span>
+          <span class="bt-kpi-k">${periodLabel}年化收益</span>
           <span class="bt-kpi-v">${sm.ann_return_pct}%</span>
           <span class="bt-kpi-sub">基准 ${bm.ann_return_pct}%</span>
         </div>
         <div class="bt-kpi-cell">
-          <span class="bt-kpi-k">全样本最大回撤</span>
+          <span class="bt-kpi-k">${periodLabel}最大回撤</span>
           <span class="bt-kpi-v" style="color:#dc2626">${sm.max_drawdown_pct}%</span>
           <span class="bt-kpi-sub">基准 ${bm.max_drawdown_pct}%</span>
         </div>
         <div class="bt-kpi-cell">
-          <span class="bt-kpi-k">样本外 (22–26)</span>
-          <span class="bt-kpi-v" style="color:${light ? '#1e40af' : '#38bdf8'}">${osm.sharpe}</span>
-          <span class="bt-kpi-sub">基准 ${obm.sharpe}</span>
+          <span class="bt-kpi-k">${dynamic ? "期末净值" : "样本外收益/波动"}</span>
+          <span class="bt-kpi-v" style="color:${light ? '#1e40af' : '#38bdf8'}">${dynamic ? sm.terminal_nav.toFixed(3) : osm.sharpe}</span>
+          <span class="bt-kpi-sub">基准 ${dynamic ? bm.terminal_nav.toFixed(3) : obm.sharpe}</span>
         </div>
       </div>
-      <div class="bt-foot-note">口径：单边交易成本 ${d.tc_bps} bps · 年化双边换手 ${d.annual_turnover}×/年 · 严格以 t-1 收盘状态定 t 日仓位</div>
+      <div class="bt-foot-note">${escHtml(d.start)} 至 ${escHtml(d.end)} · 单边 ${d.tc_bps} bps · 年化单边换手 ${d.annual_turnover} 倍</div>
+      <div class="bt-foot-note">${escHtml(d.calendar_note)}。策略与基准采用相同费用。样本外自 ${escHtml(d.oos_start)} 起。</div>
+      ${dynamic ? '<div class="bt-foot-note">最新信号目标 · ' + BT_ASSETS_LIST.map(a=>escHtml(a)+' '+d.latest_target_pct[a]+'%').join('　') + '</div>' : '<div class="bt-foot-note">样本外年化 '+osm.ann_return_pct+'% · 最大回撤 '+osm.max_drawdown_pct+'%</div>'}
     `;
   }
   getChart("chart-custom-bt")?.setOption({
     backgroundColor: "transparent",
     tooltip: { trigger: "axis" },
-    legend: { data: [`自定义策略净值 (扣${d.tc_bps}bps)`, "60/40 静态基准", "策略回撤(%)"], textStyle: { color: txtMain, fontSize: 11 } },
+    legend: { data: [curveName, "60/40 基准", "策略回撤(%)"], textStyle: { color: txtMain, fontSize: 11 } },
     grid: { left: 48, right: 46, top: 34, bottom: 26 },
     xAxis: { type: "category", data: d.dates, axisLabel: { color: txtAxis, fontSize: 10.5 } },
     yAxis: [
       { type: "value", name: "净值", nameTextStyle: { color: txtAxis }, axisLabel: { color: txtAxis, fontSize: 10.5 }, splitLine: { lineStyle: { color: splitCol } } },
-      { type: "value", name: "回撤%", nameTextStyle: { color: "#dc2626" }, max: 0, min: -45, axisLabel: { color: "#dc2626", fontSize: 10 }, splitLine: { show: false } }
+      { type: "value", name: "回撤%", nameTextStyle: { color: "#dc2626" }, max: 0, axisLabel: { color: "#dc2626", fontSize: 10 }, splitLine: { show: false } }
     ],
     series: [
-      { name: `自定义策略净值 (扣${d.tc_bps}bps)`, type: "line", showSymbol: false, data: d.strategy_nav, lineStyle: { width: 2.3, color: light ? "#1e40af" : "#10b981" } },
-      { name: "60/40 静态基准", type: "line", showSymbol: false, data: d.benchmark_nav, lineStyle: { width: 1.5, type: "dashed", color: "#94a3b8" } },
+      { name: curveName, type: "line", showSymbol: false, data: d.strategy_nav, lineStyle: { width: 2.3, color: light ? "#1e40af" : "#10b981" } },
+      { name: "60/40 基准", type: "line", showSymbol: false, data: d.benchmark_nav, lineStyle: { width: 1.5, type: "dashed", color: "#94a3b8" } },
       { name: "策略回撤(%)", type: "line", yAxisIndex: 1, showSymbol: false, data: d.strategy_dd, lineStyle: { width: 1.1, color: "#dc2626" }, areaStyle: { color: "rgba(220,38,38,0.10)" } }
     ]
   }, true);
@@ -4199,7 +4387,7 @@ function renderMultimodalAblation() {
       <td><b>${escHtml(m.role)}</b></td>
       <td>${escHtml(m.specialist_model)}</td>
       <td style="max-width:340px;line-height:1.45">${escHtml(m.unique_value)}</td>
-      <td><b>${m.latest_stress_prob_pct}%</b></td>
+      <td><b>${m.latest_stress_prob_pct} 分</b></td>
     </tr>`).join("");
   }
 
@@ -4354,46 +4542,46 @@ async function loadAlertsTab() {
     fetch(modelUrl("/api/v1/alerts/rules")).then(r => r.json()),
     loadDiagnostics(),
   ]);
-  const stateChecks=diag.quadrant?.alert_validation;
+  const stateChecks = diag.quadrant?.alert_validation;
+  const recentChecks = diag.quadrant?.alert_validation_oos;
+  const pct = a => a?.triggers > 0 ? (100 * a.hits / a.triggers).toFixed(2) + "%" : "无有效触发";
   if (stateChecks) {
     const entries = engine === "2x2" ? diag.quadrant.labels : ["GMM避险"];
-    const stateColors = { "复苏": "#10b981", "过热": "#f59e0b", "滞胀": "#ef4444", "衰退": "#38bdf8", "GMM避险": "#a855f7" };
-    const first = stateChecks[entries[0]];
+    const stateColors = { "复苏": "#10b981", "过热": "#d97706", "滞胀": "#ef4444", "衰退": "#3b82f6", "GMM避险": "#a855f7" };
+    const first = recentChecks?.[entries[0]];
     const baseBadge = document.getElementById("state-alert-base-badge");
-    if (baseBadge && first) {
-      baseBadge.textContent = `全样本基准回撤率 ${(first.base_rate * 100).toFixed(2)}%`;
-    }
+    if (baseBadge) baseBadge.textContent = first
+      ? "样本外基准 " + (first.base_rate * 100).toFixed(2) + "% · 有效 " + first.eligible.toLocaleString() + " 日"
+      : "旧版模型库，请重建后查看样本外结果";
     document.getElementById("state-alert-evidence").innerHTML = entries.map(label => {
-      const a = stateChecks[label];
-      if (!a) return "";
-      const hitRate = a.triggers > 0 ? (a.hits / a.triggers * 100) : 0;
-      const covRate = a.episodes > 0 ? (a.early_warnings / a.episodes * 100) : 0;
-      const lift = Number(a.lift || 0);
-      const isStrong = lift >= 1.05;
+      const full = stateChecks[label], a = recentChecks?.[label];
+      if (!full) return "";
       const color = stateColors[label] || "#38bdf8";
-      const liftTagCls = lift >= 1.10 ? "tag-CRITICAL" : (lift >= 1.0 ? "tag-WARNING" : "tag-INFO");
-      return `
-        <div class="state-ev-card ${isStrong ? "ev-strong" : ""}">
-          <div class="state-ev-head">
-            <span class="state-ev-name"><i class="state-ev-dot" style="background:${color}"></i>${escHtml(label)}</span>
-            <span class="tag ${liftTagCls}">Lift ${lift.toFixed(3)}×</span>
-          </div>
-          <div>
-            <div class="state-ev-rate" style="color:${color}">${hitRate.toFixed(2)}%</div>
-            <div class="kpi-sub" style="margin:2px 0 0;font-size:11px">20日回撤命中率（基准 ${(a.base_rate * 100).toFixed(2)}%）</div>
-          </div>
-          <div class="state-ev-bar"><i style="width:${Math.min(100, hitRate * 2).toFixed(1)}%;background:${color}"></i></div>
-          <div class="state-ev-rows">
-            <div class="state-ev-row"><span>命中 / 触发日</span><b>${Number(a.hits).toLocaleString()} / ${Number(a.triggers).toLocaleString()} 天</b></div>
-            <div class="state-ev-row"><span>提前覆盖回撤</span><b>${a.early_warnings} / ${a.episodes} 次 (${covRate.toFixed(1)}%)</b></div>
-          </div>
+      const lift = a?.lift == null ? "—" : a.lift.toFixed(2) + " 倍";
+      const ci = a?.lift_ci;
+      const note = !a ? "样本外数据未生成" : a.signal_runs < 3 ? "连续触发集中在少数时段，证据有限"
+        : ci ? "增益分块区间 " + ci.join(" 至 ") : "可用事件较少";
+      return `<div class="state-ev-card">
+        <div class="state-ev-head"><span class="state-ev-name"><i class="state-ev-dot" style="background:${color}"></i>${escHtml(label)}</span>
+        <span class="tag tag-INFO">样本外增益 ${lift}</span></div>
+        <div class="state-ev-rate" style="color:${color}">${a ? pct(a) : "—"}</div>
+        <div class="kpi-sub">2022 年起样本外命中率</div>
+        <div class="state-ev-rows">
+          <div class="state-ev-row"><span>命中 / 触发日</span><b>${a ? a.hits + " / " + a.triggers + " 日" : "—"}</b></div>
+          <div class="state-ev-row"><span>首日命中 / 连续信号段</span><b>${a ? a.run_hits + " / " + a.signal_runs + " 段" : "—"}</b></div>
+          <div class="state-ev-row"><span>提前覆盖 5% 回撤</span><b>${a ? a.early_warnings + " / " + a.episodes + " 次" : "—"}</b></div>
+          <div class="state-ev-row"><span>全期命中率</span><b>${pct(full)} (${full.hits}/${full.triggers})</b></div>
         </div>
-      `;
+        <div class="kpi-sub" style="margin-top:8px">${escHtml(note)}</div>
+      </div>`;
     }).join("");
+    document.getElementById("state-window-note").textContent = first
+      ? "样本外可评价至 " + first.last_evaluable + "。基准为同一时段全部有效日的发生率。只计完整观察窗口，连续触发合并为一段，多个触发日的窗口可能重叠。提前覆盖单独统计过去 20 个项目日回撤首次达到 5% 前的 10 日预警。"
+      : "旧库缺少逐期验证，请更新模型数据。";
   }
   if (diag.alert_backtest) {
     document.getElementById("alert-backtest-body").innerHTML = diag.alert_backtest.filter(b=>engine==="gmm"||b.rule_code!=="R_REGIME_RISK_OFF").map(b =>
-      `<tr><td>${b.rule_name}</td><td>${b.triggers}</td><td class="ret-pos">${b.drawdown_hit_rate_pct}% · 基准 ${((b.base_rate??0)*100).toFixed(1)}% · lift ${b.lift??"—"}</td><td class="ret-neg">${b.avg_fwd_20d_dd_pct}%</td><td>${b.avg_fwd_20d_ret_pct}%</td></tr>`
+      `<tr><td>${b.rule_name}</td><td>${b.triggers}</td><td class="ret-pos">${b.drawdown_hit_rate_pct}% · 基准 ${((b.base_rate??0)*100).toFixed(1)}% · lift ${b.lift??"—"}</td><td>${pct(b.oos)}</td><td class="ret-neg">${b.avg_fwd_20d_dd_pct}%</td><td>${b.avg_fwd_20d_ret_pct}%</td></tr>`
     ).join("");
     getChart("chart-alert-hitrate").setOption({
       backgroundColor: "transparent", tooltip: { trigger: "axis" }, grid: { left: 145, right: 35, top: 12, bottom: 24 },
@@ -4435,7 +4623,7 @@ function renderAlertEventsWorkbench() {
           ? `<span class="kpi-sub">✓ 已办结</span>`
           : `<button class="btn btn-ghost" style="padding:2px 9px;font-size:11px" onclick="ackAlertGroup(${g.idx})">✓ 确认处置 (Ack)</button>`;
         return `<tr>
-          <td style="white-space:nowrap;cursor:pointer" title="点击还原 ${escHtml(g.end)} 历史截面" onclick="openTimeMachine('${escHtml(g.end)}')"><b style="color:var(--accent)">${escHtml(g.end)}</b></td>
+          <td style="white-space:nowrap;cursor:pointer" title="查看预警与最近模型截面" onclick="openTimeMachine(alertWorkbenchGroups[${g.idx}].end, alertWorkbenchGroups[${g.idx}])"><b style="color:var(--accent)">${escHtml(g.end)}</b></td>
           <td><span class="tag tag-${escHtml(g.severity)}">${escHtml(g.severity)}</span></td>
           <td><code>${escHtml(g.rule_code)}</code></td>
           <td>${escHtml(g.name)}${g.span ? `<span class="kpi-sub" style="margin-left:8px">${escHtml(g.span)}</span>` : ""}</td>
@@ -4675,12 +4863,17 @@ function renderDqAuditTable() {
           : `<span class="kpi-sub">0</span>`;
         return `<tr><td>${escHtml(i.dataset_category)}</td><td>${escHtml(i.source_file)}</td><td>${i.input_rows.toLocaleString()}</td><td>${i.accepted_rows.toLocaleString()}</td><td>${qCell}</td><td>${i.completeness_pct}%</td><td><code>${i.source_sha256.slice(0, 12)}</code></td><td>${escHtml(i.repair_suggestion.join(" "))}</td></tr>`;
       }).join("")
-    : `<tr><td colspan="8" style="text-align:center;color:var(--muted)">无匹配的审计文件记录</td></tr>`;
+    : `<tr><td colspan="8" style="text-align:center;color:var(--muted)">无匹配的审计记录</td></tr>`;
 }
 
 async function loadGovernance() {
   if (govLoaded) return;
   govLoaded = true;
+  const versionBadge = document.getElementById("release-brief");
+  fetch("/api/v1/system/release").then(r=>r.json()).then(v=>{
+    versionBadge.textContent = v.aligned ? "模型 " + v.model_version + " · 截至 " + v.as_of + " · " + v.signal_days + " 个融合信号" : "仓库与代码版本未对齐，请查看运行监控";
+    if (!v.aligned) versionBadge.style.color="#d97706";
+  }).catch(()=>{versionBadge.textContent="暂时无法核对版本，请检查网关";});
   const [lin, dq, svcs] = await Promise.all([
     fetch("/api/v1/data/lineage").then(r => r.json()),
     fetch("/api/v1/data/quality").then(r => r.json()),
@@ -4689,9 +4882,27 @@ async function loadGovernance() {
   const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
   const s = dq.summary || {};
   setTxt("gov-kpi-comp", `${s.overall_completeness_pct ?? "--"}%`);
-  setTxt("gov-kpi-acc", s.total_accepted_rows != null ? `${(s.total_accepted_rows / 10000).toFixed(2)} 万条` : "--");
-  setTxt("gov-kpi-files", `${(dq.items || []).length} 份`);
-  setTxt("gov-kpi-quar", `${s.total_quarantined_rows ?? 0} 行`);
+  setTxt("gov-kpi-acc", s.accepted_business_rows?.toLocaleString() ?? "--");
+  setTxt("gov-kpi-ref", "另计代码对照 " + (s.accepted_reference_rows ?? "--") + " 行 · 总接收 " + (s.total_accepted_rows?.toLocaleString() ?? "--"));
+  setTxt("gov-kpi-files", `${s.audit_items ?? dq.items?.length ?? "--"} 项`);
+  if (s.physical_files != null) setTxt("gov-file-note", `来自 ${s.physical_files} 份原始文件，工作表分项审计`);
+  setTxt("gov-kpi-quar", `${s.total_quarantined_rows ?? "--"} 行`);
+  const auditTime = document.getElementById("gov-timeliness");
+  const categories = s.timeliness_by_category || [];
+  const delayed = categories.filter(t => t.timeliness_status !== "ON_TIME");
+  const titles = {calendar: "宏观日历", news: "新闻舆情", derived: "衍生指标", price: "资产价格", report: "研报"};
+  auditTime.hidden = !categories.length;
+  if (categories.length) {
+    const warnings = delayed.map(t => {
+      const source = titles[t.dataset_category] || t.dataset_category;
+      if (!t.latest_date) return source + "缺少有效日期";
+      return source + (t.scheduled_through ? "实际值" : "记录") + "截至 " + t.latest_date +
+        "，比 " + t.target_cutoff_date + " 滞后 " + t.lag_days + " 天" +
+        (t.scheduled_through ? "。排期至 " + t.scheduled_through + "，未公布值不计入时效" : "");
+    });
+    auditTime.textContent = `数据时效达标 ${s.on_time_categories ?? categories.length - delayed.length}/${categories.length} 类（${s.overall_timeliness_pct}%），允许滞后 ${s.timeliness_tolerance_days ?? 5} 个自然日。` + warnings.join("。");
+    auditTime.style.color = delayed.length ? "var(--accent)" : "var(--muted)";
+  }
 
   const svcCards = svcs.services.map(sv =>
     `<div class="slider-card"><div style="font-weight:700">${escHtml(sv.name)} <span class="tag tag-${sv.status==='UP'?'SUCCESS':'INFO'}" style="float:right">${escHtml(sv.status)}</span></div><div class="kpi-sub">Port :${sv.port} · ${escHtml(sv.protocol)}</div></div>`
@@ -4760,25 +4971,54 @@ async function inspectQuarantine(sourceFile) {
 function closeTimeMachine() {
   document.getElementById("tm-drawer")?.classList.remove("open");
 }
-async function openTimeMachine(tradeDate) {
-  document.getElementById("tm-drawer")?.classList.add("open");
-  await loadTimeMachine(tradeDate || histRegimeSnapshot?.trade_date || "");
+let timeMachineSerial = 0;
+async function inspectOutcome(button) {
+  const date = document.getElementById("tm-date-input").value;
+  const note = document.getElementById("tm-outcome-note");
+  button.disabled = true;
+  try {
+    const resp = await fetch("/api/v1/regimes/outcome?trade_date=" + encodeURIComponent(date));
+    const outcome = await resp.json();
+    if (!resp.ok || outcome.trade_date !== date) throw new Error("日期不可用");
+    if (!button.isConnected || date !== document.getElementById("tm-date-input").value) return;
+    if (!outcome.complete) {
+      note.textContent = "观察窗口不足，只有 " + outcome.available_days + " / 20 个后续项目日，不可评价，未计入命中率。";
+    } else {
+      const object = outcome.gmm_risk_off ? "GMM 避险" : "2×2 " + outcome.quadrant;
+      note.textContent = object + " · 后续至 " + outcome.end_date + "，中美权益组合相对当日最低收益 " +
+        outcome.min_return_pct.toFixed(4) + "%（" + outcome.low_date + "）。" +
+        (outcome.hit ? "达到" : "未达到") + "跌幅 3% 的状态检验阈值。仅用于事后核对。";
+    }
+    button.textContent = "事后验证 · " + (outcome.complete ? (outcome.hit ? "达到阈值" : "未达到阈值") : "不可评价");
+  } catch (_) {
+    note.textContent = "暂时无法加载事后结果，请稍后重试。";
+    button.disabled = false;
+  }
 }
-async function loadTimeMachine(tradeDate) {
+
+async function openTimeMachine(tradeDate, alertGroup = null) {
+  document.getElementById("tm-drawer")?.classList.add("open");
+  await loadTimeMachine(tradeDate || histRegimeSnapshot?.trade_date || "", alertGroup);
+}
+async function loadTimeMachine(tradeDate, alertGroup = null) {
+  const serial = ++timeMachineSerial;
   const box = document.getElementById("tm-body-content");
   if (!box) return;
-  box.innerHTML = `<div class="kpi-sub">正在调取五类官方数据与双模型在 ${escHtml(tradeDate || "最新交易日")} 的历史切面...</div>`;
+  box.innerHTML = `<div class="kpi-sub">正在调取五类官方数据与双模型在 ${escHtml(tradeDate || "最新项目日")} 的历史切面...</div>`;
   try {
     const qs = tradeDate ? `?trade_date=${encodeURIComponent(tradeDate.slice(0, 10))}` : "";
-    const snap = await fetch(`/api/v1/regimes/snapshot${qs}`).then(r => r.json());
+    const response = await fetch(`/api/v1/regimes/snapshot${qs}`);
+    const snap = await response.json();
+    if (serial !== timeMachineSerial) return;
+    if (!response.ok || !snap.trade_date) throw new Error(snap.detail || "无法取得截面");
     const dateInput = document.getElementById("tm-date-input");
-    if (dateInput && snap.trade_date) dateInput.value = snap.trade_date;
+    if (dateInput && snap.trade_date) dateInput.value = snap.requested_date || snap.trade_date;
 
     const q = snap.quadrant || {};
     const g = snap.gmm || {};
     const topF = (snap.top_features || []).slice(0, 8);
     const assetsHtml = (snap.asset_moves || []).map(a => {
-      const dr = a.daily_return_pct;
+      const dr = a.trade_date === snap.trade_date ? a.daily_return_pct : null;
       const col = dr == null ? "#94a3b8" : (dr > 0 ? "#10b981" : (dr < 0 ? "#ef4444" : "#94a3b8"));
       return `<div class="slider-card" style="cursor:pointer" title="点击跳转该资产行情走势" onclick="jumpToAssetByName('${escHtml(a.asset_name)}')">
         <div style="font-size:11.5px;color:var(--muted)">${escHtml(a.asset_name)}</div>
@@ -4804,7 +5044,7 @@ async function loadTimeMachine(tradeDate) {
           const sCol = (s || 0) > 0 ? "#10b981" : ((s || 0) < 0 ? "#ef4444" : "#94a3b8");
           return `<tr><td style="white-space:nowrap">${escHtml(c.occur_date)}</td><td>${escHtml(c.indicator_name)}</td><td>${c.forecast_val ?? "--"}</td><td><b>${c.fact_val ?? "--"}</b></td><td style="color:${sCol};font-weight:700">${s != null ? (s > 0 ? "+" : "") + Number(s).toFixed(2) : "--"}</td></tr>`;
         }).join("")
-      : `<tr><td colspan="5" class="kpi-sub">该日期前后 3 天无宏观日历发布记录（日历覆盖 2012–2026）</td></tr>`;
+      : `<tr><td colspan="5" class="kpi-sub">所选日及此前 3 天无宏观日历发布记录（日历覆盖 2012–2026）</td></tr>`;
 
     const newsHtml = (snap.headlines || []).length
       ? snap.headlines.map(n => `<li style="margin-bottom:5px"><span class="tag tag-INFO" style="margin-right:5px">${escHtml(n.publish_date)}</span><b>[${escHtml(n.source || "快讯")}]</b> ${escHtml(n.title)} <span style="color:${n.sentiment_score>0?'#10b981':n.sentiment_score<0?'#ef4444':'#94a3b8'};font-weight:700">(${n.sentiment_score})</span></li>`).join("")
@@ -4815,13 +5055,24 @@ async function loadTimeMachine(tradeDate) {
           <span><b>${escHtml(r.report_date)} · ${escHtml(r.institution)}</b>：${escHtml(r.title)}</span>
           <button class="btn btn-ghost" style="padding:2px 8px;font-size:11px;flex-shrink:0" onclick="readReport(${r.id})">阅读原文</button>
         </div>`).join("")
-      : `<div class="kpi-sub">该历史区间附近暂无匹配研报</div>`;
+      : `<div class="kpi-sub">该历史窗口暂无匹配研报</div>`;
 
-    const alignHint = (snap.requested_date && snap.trade_date && snap.requested_date !== snap.trade_date)
-      ? `<div style="margin-bottom:10px;padding:6px 10px;border-radius:8px;background:rgba(56,189,248,0.10);border:1px solid var(--border);font-size:12px;color:var(--muted)">📅 所选日期 <b>${escHtml(snap.requested_date)}</b> 非交易日，已自动对齐至最近有效交易日 <b>${escHtml(snap.trade_date)}</b>。</div>`
+    const reason = {
+      after_sample: "晚于正式样本截止日",
+      before_sample: "早于正式样本起始日",
+      missing_project_date: "当日未形成模型截面"
+    }[snap.alignment] || "当日无可用模型截面";
+    const alignHint = snap.requested_date && snap.trade_date && snap.requested_date !== snap.trade_date
+      ? `<div class="bt-foot-note" role="status" style="margin-bottom:12px"><b>${escHtml(snap.requested_date)}</b> ${reason}。下方为 <b>${escHtml(snap.trade_date)}</b> 的历史结果，请勿作为所选当天的模型结论。</div>`
       : "";
+    const outcomeButton = snap.alignment === "exact"
+      ? `<div class="slider-card" style="margin-bottom:12px;border-left:3px solid var(--accent)">
+          <button class="btn btn-ghost" type="button" id="tm-outcome" style="padding:5px 10px" onclick="inspectOutcome(this)">事后验证 · 查看后 20 个项目日</button>
+          <div class="kpi-sub" id="tm-outcome-note" role="status" style="margin-top:5px">下方仅展示截至所选日的记录。事后结果独立加载，不参与当日判断。</div>
+        </div>` : "";
+    const eventHint = alertGroup ? `<div class="slider-card" style="margin-bottom:10px"><b>${escHtml(alertGroup.end)} · ${escHtml(alertGroup.name)}</b><div class="kpi-sub">${escHtml(alertGroup.severity)} · ${escHtml(alertGroup.rule_code)} · ${escHtml(alertGroup.span || "单日预警")}</div></div>` : "";
     box.innerHTML = `
-      ${alignHint}
+      ${eventHint}${alignHint}${outcomeButton}
       <div class="grid-2" style="margin-bottom:12px">
         <div class="slider-card" style="border-left:3px solid ${q.meta?.color || '#38bdf8'}">
           <div class="kpi-sub">2×2 增长 × 通胀宏观象限 (${escHtml(snap.trade_date)})</div>
@@ -4836,25 +5087,25 @@ async function loadTimeMachine(tradeDate) {
       </div>
 
       <div class="slider-card" style="margin-bottom:12px">
-        <div style="font-weight:700;font-size:13px;margin-bottom:8px">① 当日极端偏离驱动因子 Top 8（点击任意因子跳转 20 年历史序列）</div>
+        <div style="font-weight:700;font-size:13px;margin-bottom:8px">① 当日极端偏离驱动因子 Top 8（点击查看可用历史序列）</div>
         ${featBarsHtml || '<div class="kpi-sub">暂无当日特征记录</div>'}
       </div>
 
-      <div style="font-weight:700;font-size:13px;margin-bottom:6px">② 当日全球核心大类资产表现（点击卡片直达行情比价）</div>
+      <div style="font-weight:700;font-size:13px;margin-bottom:6px">② 截至当日的最近报价（无当日报价时标注实际报价日）</div>
       <div class="grid-3" style="margin-bottom:12px">${assetsHtml}</div>
 
       <div class="slider-card" style="margin-bottom:12px">
-        <div style="font-weight:700;font-size:13px;margin-bottom:6px">③ 前后 3 日重大宏观事件日历与预期差 (Surprise)</div>
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px">③ 所选日及此前 3 日的宏观事件与预期差</div>
         <div class="table-wrap" style="max-height:none"><table><thead><tr><th>日期</th><th>宏观指标</th><th>预测</th><th>实际</th><th>预期差</th></tr></thead><tbody>${calHtml}</tbody></table></div>
       </div>
 
       <div class="slider-card" style="margin-bottom:12px">
-        <div style="font-weight:700;font-size:13px;margin-bottom:6px">④ 当日高情绪冲击财经快讯 / 宏观公众号</div>
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px">④ 近 3 日财经快讯与近 26 日宏观公众号</div>
         <ul style="margin:0;padding-left:18px;font-size:12px;line-height:1.55">${newsHtml}</ul>
       </div>
 
       <div class="slider-card">
-        <div style="font-weight:700;font-size:13px;margin-bottom:4px">⑤ 同期机构深度研报 (MinIO 原文直读)</div>
+        <div style="font-weight:700;font-size:13px;margin-bottom:4px">⑤ 截至当日的近 26 日机构研报</div>
         ${repHtml}
       </div>
     `;
