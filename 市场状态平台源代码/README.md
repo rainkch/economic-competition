@@ -57,7 +57,11 @@ docker compose up -d --build --wait
 docker compose ps -a
 ```
 
-Windows 双击 [start.cmd](start.cmd) 默认按当前源码构建并检查版本。仅在确认已有镜像与代码一致时使用 `.\start.cmd --reuse`。若需要宿主机生成 .env，脚本会在首次启动且有 Python 时创建。直接 Compose 启动或无 Python 时由 init-secrets 在持久卷中生成密钥。默认访客可只读使用。admin 和 analyst 的配置不能随源码提交。
+Windows 双击 [start.cmd](start.cmd) 即可启动。脚本核对后端、前端、Flink 和 MinIO 各自的源码与本地镜像，只构建缺失、未标记或源码已变化的镜像。共用的后端只构建一次。首次更新需要联网，构建失败最多尝试 3 次。如果出现 auth.docker.io 超时，请检查 Docker Desktop 的网络或代理，恢复连接后再次双击。无需删除数据卷。
+
+双击 [rebuild.cmd](rebuild.cmd) 或运行 `start.cmd --build` 可强制执行四个镜像的构建，仍使用 Docker 层缓存。仅在确认镜像与源码一致时用 `start.cmd --reuse` 跳过源码核对。追加 `--no-browser` 可关闭自动打开浏览器和失败暂停。所有模式都要通过容器健康检查和数仓版本校验。
+
+若需要宿主机生成 .env，脚本会在首次启动且有 Python 时创建。直接 Compose 启动或无 Python 时由 init-secrets 在持久卷中生成密钥。默认访客可只读使用。admin 和 analyst 的配置不能随源码提交。
 
 正常目标为 init-data、init-secrets 均以 0 退出，14 个常驻容器健康。若失败，先运行 `docker compose logs --tail 80 init-data flink-submit web-frontend`。查看 `/api/v1/system/release` 的 `origin`、`aligned` 和 `model_version`。来源依次可能为现有卷 volume、本地快照 seed、原始导入 raw。初次复用旧卷可能需要在独立副本中重算模型并同步分析表，务必保留完整备份和充足空间。用 `docker compose stop` 暂停，避免删除数据卷。
 

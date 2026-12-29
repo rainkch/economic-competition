@@ -164,10 +164,14 @@ def refresh_models(db: Path = DB_PATH, seed: Path | None = None):
     from pipeline.multimodal_ablation import run_multimodal_ablation_pipeline
 
     with TemporaryDirectory(prefix="model-refresh-", dir=db.parent) as tmp:
+        print("[INIT] Old model version. Preparing a separate warehouse copy for the upgrade.")
         work = Path(tmp) / "staged.db"
         with closing(sqlite3.connect(_readonly(db), uri=True)) as old, closing(sqlite3.connect(work)) as new:
             old.backup(new)
+        print("[INIT] Recomputing features, regimes and backtests...")
         run_feature_and_regime_pipeline(db_path=work)
+        print("[INIT] Recomputing multimodal signals...")
         run_multimodal_ablation_pipeline(db_path=work)
+        print("[INIT] Validating and publishing model outputs...")
         publish_models(db, work)
     return True

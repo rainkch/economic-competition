@@ -1,6 +1,17 @@
 @echo off
 setlocal
 pushd "%~dp0" || exit /b 1
+set "NO_BROWSER="
+set "MODE="
+:options
+if "%~1"=="" goto prepare
+if /i "%~1"=="--no-browser" set "NO_BROWSER=1"
+if /i "%~1"=="--reuse" set "MODE=reuse"
+if /i "%~1"=="--build" set "MODE=build"
+shift
+goto options
+
+:prepare
 where docker.exe >nul 2>nul
 if errorlevel 1 set "PATH=%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin;%ProgramFiles%\Docker\Docker\resources\bin;%PATH%"
 where docker.exe >nul 2>nul
@@ -21,20 +32,29 @@ if not exist ".env" (
         python scripts\gen_env.py || goto failed
     )
 )
-if /i "%~1"=="--reuse" (
-    docker compose up -d --wait || goto failed
-) else (
-    docker compose up -d --build --wait || goto failed
-)
-docker compose exec -T api-gateway python -c "import json,urllib.request as u,sys; r=json.load(u.urlopen('http://127.0.0.1:8000/api/v1/system/release',timeout=10)); print('Warehouse',r.get('origin'),r.get('as_of'),r.get('model_version')); sys.exit(0 if r.get('aligned') else 1)" || goto failed
+docker compose config --quiet || goto failed
+if "%MODE%"=="reuse" goto launch
+set "BUILD_OPTION="
+if "%MODE%"=="build" set "BUILD_OPTION=-ForceBuild"
+powershell.exe -NoProfile -NonInteractive -File ".\scripts\ensure-images.ps1" %BUILD_OPTION% || goto failed
+
+:launch
+echo Starting services. Upgrading an older warehouse may take several minutes.
+echo To follow progress in another window, run docker compose logs -f init-data
+docker compose up -d --no-build --wait || goto diagnostics
+docker compose exec -T api-gateway python -c "import json,urllib.request as u,sys; r=json.load(u.urlopen('http://127.0.0.1:8000/api/v1/system/release',timeout=10)); print('Warehouse',r.get('origin'),r.get('as_of'),r.get('model_version'),'aligned=',r.get('aligned')); sys.exit(0 if r.get('aligned') else 1)" || goto diagnostics
 echo Dashboard ready at http://127.0.0.1:3100
 if exist ".env" echo Local login credentials are stored in .env
-if /i not "%~1"=="--no-browser" start "" "http://127.0.0.1:3100"
+if not defined NO_BROWSER start "" "http://127.0.0.1:3100"
 popd
 exit /b 0
 
+:diagnostics
+docker compose ps -a --format "table {{.Service}}\t{{.Status}}"
+docker compose logs --tail 12 init-data flink-submit web-frontend
+if "%MODE%"=="reuse" echo Run start.cmd without --reuse to check for updated images.
 :failed
-echo Startup failed. Check the message above and run docker compose logs --tail 50.
+echo Startup failed. Check the message above.
 popd
-if /i not "%~1"=="--no-browser" pause
+if not defined NO_BROWSER pause
 exit /b 1
