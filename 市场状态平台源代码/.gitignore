@@ -25,3 +25,4 @@ frontend/dist/
 # Local Docker release archives
 /offline/
 *.tar
+/data/competition-input/

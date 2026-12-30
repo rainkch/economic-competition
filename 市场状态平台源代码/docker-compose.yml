@@ -39,6 +39,8 @@ x-app: &app
   build: &backend-build
     context: .
     dockerfile: services/Dockerfile
+    args:
+      FINTECH_REGISTRY: "${FINTECH_REGISTRY:-docker.m.daocloud.io}"
     labels:
       fintech.source: "${FINTECH_HASH_BACKEND:-unverified}"
   restart: unless-stopped
@@ -75,7 +77,7 @@ services:
 
   # ==================== Infrastructure Layer ====================
   mysql:
-    image: mysql:8.0
+    image: ${FINTECH_REGISTRY:-docker.m.daocloud.io}/library/mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     restart: unless-stopped
     depends_on: *secrets
     entrypoint: ["sh", "-ec", ". /run/keys/mysql; exec docker-entrypoint.sh mysqld"]
@@ -93,7 +95,7 @@ services:
       - fintech-net
 
   clickhouse:
-    image: clickhouse/clickhouse-server:24.8-alpine
+    image: ${FINTECH_REGISTRY:-docker.m.daocloud.io}/clickhouse/clickhouse-server:24.8-alpine@sha256:b002e56ed5c16e224c312527f6fcba7e77216fec5d7a88a7828f59efc614feb5
     restart: unless-stopped
     depends_on: *secrets
     entrypoint: ["sh", "-ec", ". /run/keys/clickhouse; exec /entrypoint.sh"]
@@ -112,7 +114,7 @@ services:
       - fintech-net
 
   redis:
-    image: redis:7.4-alpine
+    image: ${FINTECH_REGISTRY:-docker.m.daocloud.io}/library/redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     restart: unless-stopped
     depends_on: *secrets
     entrypoint: ["sh", "-ec", ". /run/keys/redis; exec docker-entrypoint.sh redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
@@ -126,7 +128,7 @@ services:
       - fintech-net
 
   kafka:
-    image: apache/kafka:3.8.0
+    image: ${FINTECH_REGISTRY:-docker.m.daocloud.io}/apache/kafka:3.8.0@sha256:c89f315cff967322c5d2021434b32271393cb193aa7ec1d43e97341924e57069
     restart: unless-stopped
     environment:
       KAFKA_NODE_ID: 1
@@ -155,6 +157,8 @@ services:
     build:
       context: .
       dockerfile: infra/minio/Dockerfile
+      args:
+        FINTECH_REGISTRY: "${FINTECH_REGISTRY:-docker.m.daocloud.io}"
       labels:
         fintech.source: "${FINTECH_HASH_MINIO:-unverified}"
     ports: ["127.0.0.1:9101:9001"]
@@ -177,6 +181,8 @@ services:
     build:
       context: .
       dockerfile: flink/Dockerfile
+      args:
+        FINTECH_REGISTRY: "${FINTECH_REGISTRY:-docker.m.daocloud.io}"
       labels:
         fintech.source: "${FINTECH_HASH_FLINK:-unverified}"
     restart: unless-stopped
@@ -239,7 +245,10 @@ services:
     <<: *app
     restart: "no"
     command: ["python", "-m", "pipeline.bootstrap"]
-    environment: *env
+    environment:
+      <<: *env
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "1"
     depends_on:
       <<: *secrets
       kafka: {condition: service_healthy}
@@ -249,7 +258,7 @@ services:
       minio: {condition: service_healthy}
     volumes:
       - runtime_keys:/run/keys:ro
-      - ./data/raw:/app/data/raw:ro
+      - "${FINTECH_RAW_DIR:-./data/raw}:/app/data/raw:ro"
       - ./data/warehouse:/app/seed:ro
       - warehouse_data:/app/data/warehouse
       - report_data:/app/data/minio
@@ -323,6 +332,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        FINTECH_REGISTRY: "${FINTECH_REGISTRY:-docker.m.daocloud.io}"
       labels:
         fintech.source: "${FINTECH_HASH_WEB_FRONTEND:-unverified}"
     restart: unless-stopped

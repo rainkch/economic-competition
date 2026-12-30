@@ -46,15 +46,18 @@ if not exist ".env" (
     )
 )
 docker compose config --quiet || goto failed
-if "%MODE%"=="reuse" goto launch
+
 set "BUILD_OPTION="
+if "%MODE%"=="reuse" set "BUILD_OPTION=-Reuse"
 if "%MODE%"=="build" set "BUILD_OPTION=-ForceBuild"
-powershell.exe -NoProfile -NonInteractive -File ".\scripts\ensure-images.ps1" %BUILD_OPTION% || goto failed
+powershell.exe -NoProfile -NonInteractive -File ".\scripts\ensure-images.ps1" -StartPlatform %BUILD_OPTION% || goto failed
+goto verify
 
 :launch
 echo Starting services. Upgrading an older warehouse may take several minutes.
 echo To follow progress in another window, run docker compose logs -f init-data
 docker compose up -d --no-build %PULL_OPTION% --wait || goto diagnostics
+:verify
 docker compose exec -T api-gateway python -c "import json,urllib.request as u,sys; r=json.load(u.urlopen('http://127.0.0.1:8000/api/v1/system/release',timeout=10)); print('Warehouse',r.get('origin'),r.get('as_of'),r.get('model_version'),'aligned=',r.get('aligned')); sys.exit(0 if r.get('aligned') else 1)" || goto diagnostics
 echo Dashboard ready at http://127.0.0.1:3100
 if exist ".env" echo Local login credentials are stored in .env

@@ -1,0 +1,365 @@
+name: fintech-market-source
+
+x-secrets: &secrets
+  init-secrets:
+    condition: service_completed_successfully
+
+x-ready: &ready
+  interval: 5s
+  timeout: 5s
+  retries: 36
+
+x-env: &env
+  REGIME_MODEL: ${REGIME_MODEL:-2x2}
+  STORAGE_MODE: ${STORAGE_MODE:-docker}
+  MYSQL_HOST: mysql
+  MYSQL_PORT: 3306
+  MYSQL_DATABASE: ${MYSQL_DATABASE:-fintech_regime}
+  MYSQL_USER: ${MYSQL_USER:-fintech_user}
+  CLICKHOUSE_HOST: clickhouse
+  CLICKHOUSE_PORT: 8123
+  CLICKHOUSE_DB: ${CLICKHOUSE_DB:-fintech_ts}
+  CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  MINIO_ENDPOINT: minio:9000
+  MINIO_ROOT_USER: ${MINIO_ROOT_USER:-fintech_minio}
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  DATA_SERVICE_URL: http://data-service:8001
+  FEATURE_SERVICE_URL: http://feature-service:8002
+  ALERT_SERVICE_URL: http://alert-service:8003
+  ADMIN_DEFAULT_PASSWORD: ${ADMIN_DEFAULT_PASSWORD:-}
+  ANALYST_DEFAULT_PASSWORD: ${ANALYST_DEFAULT_PASSWORD:-}
+  JWT_SECRET: ${JWT_SECRET:-}
+  FEISHU_WEBHOOK_URL: ${FEISHU_WEBHOOK_URL:-}
+  FEISHU_WEBHOOK_SECRET: ${FEISHU_WEBHOOK_SECRET:-}
+
+x-app: &app
+  image: fintech-market-source-backend:local
+  build: &backend-build
+    context: .
+    dockerfile: services/Dockerfile
+    args:
+      FINTECH_REGISTRY: "${FINTECH_REGISTRY:-docker.m.daocloud.io}"
+    labels:
+      fintech.source: "${FINTECH_HASH_BACKEND:-unverified}"
+  restart: unless-stopped
+  entrypoint: ["sh", "-ec", ". /run/keys/app; exec \"$$@\"", "--"]
+  volumes: &app-volumes
+    - runtime_keys:/run/keys:ro
+    - warehouse_data:/app/data/warehouse
+    - report_data:/app/data/minio
+    - ./data/reference:/app/data/reference:ro
+    - ./frontend/public:/app/frontend/public:ro
+  networks:
+    - fintech-net
+
+services:
+  # ==================== Runtime Secret Bootstrap ====================
+  init-secrets:
+    image: fintech-market-source-backend:local
+    build: *backend-build
+    restart: "no"
+    command: ["python", "-m", "pipeline.runtime_keys"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+      ADMIN_DEFAULT_PASSWORD: ${ADMIN_DEFAULT_PASSWORD:-}
+      ANALYST_DEFAULT_PASSWORD: ${ANALYST_DEFAULT_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+    volumes:
+      - runtime_keys:/run/keys
+    networks:
+      - fintech-net
+
+  # ==================== Infrastructure Layer ====================
+  mysql:
+    image: ${FINTECH_REGISTRY:-docker.m.daocloud.io}/library/mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    restart: unless-stopped
+    depends_on: *secrets
+    entrypoint: ["sh", "-ec", ". /run/keys/mysql; exec docker-entrypoint.sh mysqld"]
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-fintech_regime}
+      MYSQL_USER: ${MYSQL_USER:-fintech_user}
+    volumes:
+      - runtime_keys:/run/keys:ro
+      - mysql_data:/var/lib/mysql
+      - ./infra/mysql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      <<: *ready
+      test: ["CMD-SHELL", ". /run/keys/mysql && MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" -D \"$$MYSQL_DATABASE\" -e 'SELECT 1 FROM dim_asset LIMIT 1'"]
+    networks:
+      - fintech-net
+
+  clickhouse:
+    image: ${FINTECH_REGISTRY:-docker.m.daocloud.io}/clickhouse/clickhouse-server:24.8-alpine@sha256:b002e56ed5c16e224c312527f6fcba7e77216fec5d7a88a7828f59efc614feb5
+    restart: unless-stopped
+    depends_on: *secrets
+    entrypoint: ["sh", "-ec", ". /run/keys/clickhouse; exec /entrypoint.sh"]
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-fintech_ts}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - runtime_keys:/run/keys:ro
+      - clickhouse_data:/var/lib/clickhouse
+      - ./infra/clickhouse/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      <<: *ready
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8123/ping"]
+    networks:
+      - fintech-net
+
+  redis:
+    image: ${FINTECH_REGISTRY:-docker.m.daocloud.io}/library/redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: unless-stopped
+    depends_on: *secrets
+    entrypoint: ["sh", "-ec", ". /run/keys/redis; exec docker-entrypoint.sh redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
+    volumes:
+      - runtime_keys:/run/keys:ro
+      - redis_data:/data
+    healthcheck:
+      <<: *ready
+      test: ["CMD-SHELL", ". /run/keys/redis && REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+    networks:
+      - fintech-net
+
+  kafka:
+    image: ${FINTECH_REGISTRY:-docker.m.daocloud.io}/apache/kafka:3.8.0@sha256:c89f315cff967322c5d2021434b32271393cb193aa7ec1d43e97341924e57069
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null"]
+      interval: 5s
+      timeout: 6s
+      retries: 24
+    networks:
+      - fintech-net
+
+  minio:
+    image: fintech-market-source-minio:local
+    build:
+      context: .
+      dockerfile: infra/minio/Dockerfile
+      args:
+        FINTECH_REGISTRY: "${FINTECH_REGISTRY:-docker.m.daocloud.io}"
+      labels:
+        fintech.source: "${FINTECH_HASH_MINIO:-unverified}"
+    ports: ["127.0.0.1:9101:9001"]
+    restart: unless-stopped
+    depends_on: *secrets
+    entrypoint: ["sh", "-ec", ". /run/keys/minio; exec /usr/local/bin/minio server /data --console-address :9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-fintech_minio}
+    volumes:
+      - runtime_keys:/run/keys:ro
+      - minio_data:/data
+    healthcheck:
+      <<: *ready
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/minio/health/live"]
+    networks:
+      - fintech-net
+
+  flink-jobmanager:
+    image: fintech-market-source-flink:local
+    build:
+      context: .
+      dockerfile: flink/Dockerfile
+      args:
+        FINTECH_REGISTRY: "${FINTECH_REGISTRY:-docker.m.daocloud.io}"
+      labels:
+        fintech.source: "${FINTECH_HASH_FLINK:-unverified}"
+    restart: unless-stopped
+    command: jobmanager
+    ports: ["127.0.0.1:8181:8081"]
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        state.backend.type: hashmap
+        state.checkpoint-storage: filesystem
+        state.checkpoints.dir: file:///opt/flink/checkpoints
+        state.checkpoints.num-retained: 2
+        execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
+        restart-strategy.type: fixed-delay
+        restart-strategy.fixed-delay.attempts: 5
+        restart-strategy.fixed-delay.delay: 2 s
+        execution.checkpointing.interval: 10000
+        execution.checkpointing.mode: EXACTLY_ONCE
+    volumes: [flink_checkpoints:/opt/flink/checkpoints]
+    healthcheck:
+      <<: *ready
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/overview"]
+    networks: [fintech-net]
+
+  flink-taskmanager:
+    image: fintech-market-source-flink:local
+    restart: unless-stopped
+    command: taskmanager
+    healthcheck:
+      <<: *ready
+      test: ["CMD-SHELL", "curl -fsS http://flink-jobmanager:8081/overview | grep -Eq '\"taskmanagers\":[1-9]'"]
+    depends_on:
+      flink-jobmanager: {condition: service_healthy}
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.numberOfTaskSlots: 4
+        env.java.opts.taskmanager: -XX:TieredStopAtLevel=1
+    volumes: [flink_checkpoints:/opt/flink/checkpoints]
+    networks: [fintech-net]
+
+  flink-submit:
+    image: fintech-market-source-flink:local
+    restart: unless-stopped
+    depends_on:
+      flink-jobmanager: {condition: service_healthy}
+      flink-taskmanager: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      init-data: {condition: service_completed_successfully}
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    command: ["sh", "/opt/flink/submit.sh"]
+    volumes: [flink_checkpoints:/opt/flink/checkpoints:ro]
+    healthcheck:
+      <<: *ready
+      test: ["CMD", "sh", "/opt/flink/submit.sh", "--check"]
+    networks: [fintech-net]
+
+  init-data:
+    <<: *app
+    restart: "no"
+    command: ["python", "-m", "pipeline.bootstrap"]
+    environment:
+      <<: *env
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "1"
+    depends_on:
+      <<: *secrets
+      kafka: {condition: service_healthy}
+      mysql: {condition: service_healthy}
+      clickhouse: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      minio: {condition: service_healthy}
+    volumes:
+      - runtime_keys:/run/keys:ro
+      - "${FINTECH_RAW_DIR:-./data/raw}:/app/data/raw:ro"
+      - ./data/warehouse:/app/seed:ro
+      - warehouse_data:/app/data/warehouse
+      - report_data:/app/data/minio
+      - ./data/reference:/app/data/reference:ro
+
+  # ==================== Microservices Layer ====================
+  data-service:
+    <<: *app
+    command: ["uvicorn", "services.data_service.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment: *env
+    depends_on:
+      init-data: {condition: service_completed_successfully}
+      mysql: {condition: service_healthy}
+      clickhouse: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      <<: *ready
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health', timeout=4)"]
+
+  feature-service:
+    <<: *app
+    command: ["uvicorn", "services.feature_service.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment: *env
+    depends_on:
+      init-data: {condition: service_completed_successfully}
+      data-service: {condition: service_healthy}
+    healthcheck:
+      <<: *ready
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8002/health', timeout=4)"]
+
+  alert-service:
+    <<: *app
+    command: ["uvicorn", "services.alert_service.main:app", "--host", "0.0.0.0", "--port", "8003"]
+    environment: *env
+    depends_on:
+      init-data: {condition: service_completed_successfully}
+      feature-service: {condition: service_healthy}
+    healthcheck:
+      <<: *ready
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/health', timeout=4)"]
+
+  api-gateway:
+    <<: *app
+    command: ["uvicorn", "services.api_gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["127.0.0.1:8100:8000"]
+    environment: *env
+    depends_on: &gateway-dependencies
+      flink-submit: {condition: service_healthy}
+      init-data: {condition: service_completed_successfully}
+      data-service: {condition: service_healthy}
+      feature-service: {condition: service_healthy}
+      alert-service: {condition: service_healthy}
+    healthcheck:
+      <<: *ready
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+
+  api-gateway-read:
+    <<: *app
+    command: ["uvicorn", "services.api_gateway.main:read_app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--timeout-keep-alive", "65", "--workers", "${API_READ_WORKERS:-6}"]
+    environment:
+      <<: *env
+      API_GATEWAY_READ_REPLICA: "1"
+      API_READ_WORKERS: "${API_READ_WORKERS:-6}"
+    depends_on: *gateway-dependencies
+    healthcheck:
+      <<: *ready
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+
+  web-frontend:
+    image: fintech-market-source-web-frontend:local
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        FINTECH_REGISTRY: "${FINTECH_REGISTRY:-docker.m.daocloud.io}"
+      labels:
+        fintech.source: "${FINTECH_HASH_WEB_FRONTEND:-unverified}"
+    restart: unless-stopped
+    ports: ["127.0.0.1:3100:80"]
+    volumes:
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api-gateway: {condition: service_healthy}
+      api-gateway-read: {condition: service_healthy}
+    healthcheck:
+      <<: *ready
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/v1/regimes/current"]
+    networks:
+      - fintech-net
+
+volumes:
+  runtime_keys:
+  warehouse_data:
+  report_data:
+  flink_checkpoints:
+  mysql_data:
+  clickhouse_data:
+  redis_data:
+  kafka_data:
+  minio_data:
+
+networks:
+  fintech-net:
+    driver: bridge

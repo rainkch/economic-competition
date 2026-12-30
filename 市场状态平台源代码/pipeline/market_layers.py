@@ -35,8 +35,11 @@ def observations(conn, reference):
     rows["period"] = year.astype(str) + "-" + month.astype(str).str.zfill(2)
     rows["series"] = np.where(parts.loc[rows.index, 1].eq("工业产出月率"), "ip", "cpi")
     rows["source"] = "竞赛经济日历"
-    extra = pd.read_csv(reference / "releases.csv", parse_dates=["release_date"])
-    rows = pd.concat([rows,extra],ignore_index=True).sort_values("release_date")
+    # The optional post-competition series starts in May 2026.
+    if (reference / "releases.csv").is_file():
+        extra = pd.read_csv(reference / "releases.csv", parse_dates=["release_date"])
+        rows = pd.concat([rows, extra], ignore_index=True)
+    rows = rows.sort_values("release_date")
     if rows.groupby(["series","period","release_date"]).value.nunique().gt(1).any():
         raise ValueError("同一指标、统计月和公布日有冲突值")
     return rows.drop_duplicates(["series","period"],keep="first")

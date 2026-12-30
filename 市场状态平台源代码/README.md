@@ -1,8 +1,18 @@
 # 分布式金融市场状态监控与资产配置平台
 
+## 评审首次在线启动
+
+需要能运行 Linux x86-64 容器的 Docker 引擎和 Compose V2。首次部署要下载依赖并从官方原始文件建库，请留出足够磁盘空间。使用新的独立目录解压源码。
+
+- Windows 把赛方原版 `上科大数据合集.zip` 或解压后的 `上科大数据合集` 放在 `start.cmd` 旁，双击 `start.cmd`。支持目录再嵌套一层同名文件夹。若已将数据放在 `data/raw`，优先用该目录。
+- Linux 将解压好的数据放在 `data/raw`，进项目根目录执行 `sh start.sh`。也可将赛方压缩包放在脚本旁边，需安装 unzip。自定义路径可在启动前设置环境变量 `FINTECH_RAW_DIR`，指向直接含有新闻.zip、科技.csv 和目标资产价格变量的目录。
+- 两个启动脚本默认依次尝试 DaoCloud、1ms 和 Docker Hub。脚本用实际拉取和构建结果判定是否切换。自有镜像代理可设置环境变量 `FINTECH_REGISTRY` 为仓库主机名，不带协议或末尾斜杠。项目固定校验所需镜像摘要，不改动 Docker Desktop 全局设置。
+- 已把数据放进 `data/raw` 或设置好 `FINTECH_RAW_DIR` 时，也可直接运行 `docker compose up -d --build --wait`。该命令默认使用 DaoCloud，跨源自动重试及文件自动定位由启动脚本提供。
+- 首次出现 init-data Waiting 时在同目录运行 `docker compose logs -f init-data` 查看导入和训练进度。成功后访问 http://127.0.0.1:3100/ 。已有数据卷优先，替换原始文件不会自动清空原库。若所有源均不可访问且本机没有缓存，源码无法完成首次安装。
+
 ## 提交与跨电脑运行
 
-**邮件提交源码**。在 Git 工作区用 Python 运行 `python scripts/package_submission.py D:\FintechSubmission`，目标须为尚不存在的新目录。生成的文件夹和同名 ZIP 只含程序与报告。最终邮件材料还需演示视频和按模板填写的项目申报书。不要把整个工作区、.git、比赛数据、清洗结果、数据库、虚拟环境、JAR、DEB、node_modules 或 Docker 镜像一并提交。保留 Dockerfile、requirements.txt、package.json 和锁文件，它们是构建说明。评审首次从源码运行时先放入赛题原始文件，须能访问基础镜像与依赖仓库。可选外部快照不随邮件提供，相关扩展页面可能缺少数据。
+**邮件提交源码**。在 Git 工作区用 Python 运行 `python scripts/package_submission.py D:\FintechSubmission`，目标须为尚不存在的新目录。生成的文件夹和同名 ZIP 只含程序与报告。最终邮件材料还需演示视频和按模板填写的项目申报书。不要把整个工作区、.git、比赛数据、清洗结果、数据库、虚拟环境、JAR、DEB、node_modules 或 Docker 镜像一并提交。保留 Dockerfile、requirements.txt、package.json 和锁文件，它们是构建说明。评审首次从源码运行时先放入赛题原始文件，须能访问基础镜像与依赖仓库。正式模型使用的原始美债利率文件 data/reference/rates.csv 随源码提供。可选外部快照不随邮件提供，相关扩展页面可能缺少数据。
 
 **新电脑运行**。使用 GitHub Actions 中 Windows offline runtime 成功构建的对应提交产物，解压并放入授权的 data/raw 后双击 start.cmd。GitHub 的 Code → Download ZIP 只下载源码。工作流位于仓库根目录 .github/workflows/offline.yml，需要随代码一起提交，且仓库允许 Actions 运行。产物保留 7 天，过期可手动重新运行。参考 [离线运行说明](OFFLINE.md)。
 
@@ -65,7 +75,6 @@ docker compose up -d --build --wait
 docker compose ps -a
 ```
 
-Windows 双击 [start.cmd](start.cmd) 即可启动。脚本核对后端、前端、Flink 和 MinIO 各自的源码与本地镜像，只构建缺失、未标记或源码已变化的镜像。共用的后端只构建一次。首次更新需要联网，构建失败最多尝试 3 次。如果出现 auth.docker.io 超时，请检查 Docker Desktop 的网络或代理，恢复连接后再次双击。无需删除数据卷。
 
 双击 [rebuild.cmd](rebuild.cmd) 或运行 `start.cmd --build` 可强制执行四个镜像的构建，仍使用 Docker 层缓存。仅在确认镜像与源码一致时用 `start.cmd --reuse` 跳过源码核对。追加 `--no-browser` 可关闭自动打开浏览器和失败暂停。所有模式都要通过容器健康检查和数仓版本校验。
 

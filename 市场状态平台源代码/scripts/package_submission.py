@@ -46,15 +46,20 @@ def main():
         p.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(ROOT / name,p)
     (dest/"data/reference").mkdir(parents=True)
+    # Original response bytes from FRED, used by the official period model.
+    rates = ROOT / "data/reference/rates.csv"
+    if not rates.read_bytes().decode("utf-8-sig").splitlines()[0] == "observation_date,DGS3MO":
+        raise ValueError("Expected the original raw FRED DGS3MO series")
+    shutil.copyfile(rates, dest/"data/reference/rates.csv")
     (dest/"data/reference/README.md").write_text(
-        "此处不附清洗后的行情、特征和外部市场快照。原始赛题数据放在同级 raw 目录。"
+        "rates.csv 是原始公开利率序列，来源 https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS3MO ，用于计算美国期限利差和超额夏普。下载逻辑见 pipeline/refresh_market_sources.py 的 update_sources，直接保存响应原文。此处不附清洗行情、特征表和扩展市场快照。原始赛题数据放在同级 raw 目录。"
         "可选外部数据见 pipeline/refresh_market_sources.py、pipeline/market_layers.py 和 docs/EXTERNAL_DATA_VALIDATION.md。"
         "缺少外部数据时不复现扩展行情和波动率对照。\n",encoding="utf8")
     with zipfile.ZipFile(str(dest)+".zip","x",zipfile.ZIP_DEFLATED) as z:
         for f in sorted(dest.rglob("*")):
             if f.is_file():
                 z.write(f, f.relative_to(dest.parent))
-    print("Source and reports only:",len(files)+1,"files. Add video and team form separately.")
+    print("Source and reports only:",len(files)+2,"files. Add video and team form separately.")
 
 
 if __name__ == "__main__":

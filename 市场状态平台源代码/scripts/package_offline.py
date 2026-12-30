@@ -43,7 +43,20 @@ def main():
     offline = out / "offline"
     offline.mkdir(parents=True)
     tar = offline / "images.tar"
-    docker("image", "save", "-o", str(tar), *images)
+    # Registry digests are not portable tags in a docker save/load archive.
+    manifest = (ROOT / "docker-compose.yml").read_text(encoding="utf8")
+    portable = []
+    for image in images:
+        if "@sha256:" in image:
+            repo, digest = image.split("@sha256:")
+            alias = "fintech-offline-" + repo.split("/")[-1].split(":")[0] + ":" + digest[:16]
+            docker("image", "tag", image, alias)
+            needle = next(line.strip() for line in manifest.splitlines() if line.strip().startswith("image:") and digest in line)
+            manifest = manifest.replace(needle, "image: " + alias)
+            portable.append(alias)
+        else:
+            portable.append(image)
+    docker("image", "save", "-o", str(tar), *portable)
     with tar.open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
     (offline / "images.sha256").write_text(digest+"\n", encoding="ascii")

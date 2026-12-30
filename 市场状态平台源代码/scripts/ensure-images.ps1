@@ -1,5 +1,5 @@
-# Windows PowerShell 5.1. Hash only Docker build inputs, never credentials or the warehouse.
-param([switch]$ForceBuild, [switch]$CheckOnly)
+﻿# Windows PowerShell 5.1. Hash only Docker build inputs, never credentials or the warehouse.
+param([switch]$ForceBuild, [switch]$CheckOnly, [switch]$StartPlatform, [switch]$Reuse)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 $root = (Get-Location).Path
@@ -18,6 +18,53 @@ function Get-SourceHash([string[]]$Paths) {
     $sha = [Security.Cryptography.SHA256]::Create()
     try { [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') }
     finally { $sha.Dispose() }
+}
+
+function Test-CompetitionData([string]$Folder) {
+    if (!(Test-Path -LiteralPath "$Folder/目标资产价格变量" -PathType Container)) { return $false }
+    foreach ($item in '指标集1_数据.xlsx','商品期货日成交额.xlsx','日历数据.xlsx','新闻.zip','科技.csv','公众号.xlsx','全球资金信息摘要.zip') {
+        if (!(Test-Path -LiteralPath "$Folder/$item" -PathType Leaf)) { return $false }
+    }
+    return $true
+}
+
+function Find-CompetitionData {
+    if ($env:FINTECH_RAW_DIR) {
+        if (!(Test-CompetitionData $env:FINTECH_RAW_DIR)) { throw "FINTECH_RAW_DIR 指向的数据不完整，请检查目录层级。" }
+        return $env:FINTECH_RAW_DIR
+    }
+    $archives = @()
+    foreach ($parent in '.','..','../..') {
+        foreach ($folder in "$parent/data/raw","$parent/上科大数据合集","$parent/第一届上海科技大学金融科技竞赛数据集/上科大数据合集") {
+            foreach ($candidate in $folder,"$folder/上科大数据合集") {
+                if (Test-CompetitionData $candidate) { return $candidate }
+            }
+            if (Test-Path -LiteralPath "$folder.zip" -PathType Leaf) { $archives += "$folder.zip" }
+        }
+    }
+    if ($archives.Count -and !(Test-Path -LiteralPath 'data/competition-input')) {
+        Write-Host "解压原始数据 $($archives[0])"
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = (Resolve-Path -LiteralPath $archives[0]).Path
+        $target = Join-Path $root 'data/competition-input'
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $target)
+    }
+    foreach ($dir in 'data/competition-input/上科大数据合集','data/competition-input') {
+        if (Test-CompetitionData $dir) { return $dir }
+    }
+    if (Test-Path -LiteralPath 'data/warehouse/fintech_platform.db' -PathType Leaf) { return }
+    $vol = docker compose config --format json | ConvertFrom-Json
+    $existing = docker volume ls --format '{{.Name}}'
+    if ($vol.volumes.warehouse_data.name -in $existing) { return }
+    throw "未找到完整的官方数据。请将上科大数据合集.zip 或它的解压目录放在 start.cmd 旁边，或设置 FINTECH_RAW_DIR。"
+}
+
+if ($StartPlatform) {
+    $dir = Find-CompetitionData
+    if ($dir) {
+        $env:FINTECH_RAW_DIR = (Resolve-Path -LiteralPath $dir).Path.Replace('\','/')
+        Write-Host "[data] $env:FINTECH_RAW_DIR"
+    }
 }
 
 # One representative per shared image. Compose writes the hash at build time.
@@ -42,16 +89,31 @@ foreach ($key in $inputs.Keys) {
         Write-Host "[local] $key matches current source."
     }
 }
-if (!$build.Count) { exit 0 }
-if ($CheckOnly) { Write-Host "Missing or stale images: $build"; exit 1 }
-Write-Host "Building $($build -join ', ')..."
-for ($attempt = 1; $attempt -le 3; $attempt++) {
-    docker compose build @build
-    if ($LASTEXITCODE -eq 0) { exit 0 }
-    if ($attempt -lt 3) {
-        Write-Host "Build failed (attempt $attempt/3). Retrying in 5 seconds..."
-        Start-Sleep -Seconds 5
-    }
+if ($CheckOnly) {
+    if ($build.Count) { Write-Host "Missing or stale images: $build"; exit 1 }
+    exit 0
 }
-Write-Host 'Build failed. For token or metadata timeouts check Docker Desktop network access to auth.docker.io and registry-1.docker.io.'
+if ($Reuse) { $build = @() }
+$registries = @($env:FINTECH_REGISTRY,'docker.m.daocloud.io','docker.1ms.run','docker.io') |
+    Where-Object { $_ } | Select-Object -Unique
+foreach ($registry in $registries) {
+    $env:FINTECH_REGISTRY = $registry
+    Write-Host "[registry] $registry"
+    if ($StartPlatform) {
+        docker compose pull --policy missing mysql clickhouse kafka redis
+        if ($LASTEXITCODE -ne 0) { continue }
+    }
+    if ($build.Count) {
+        Write-Host "Building $($build -join ', ')..."
+        docker compose build @build
+        if ($LASTEXITCODE -ne 0) { continue }
+    }
+    if ($StartPlatform) {
+        Write-Host '首次导入和训练可能需要十几分钟。进度查看命令为 docker compose logs -f init-data'
+        docker compose up -d --no-build --pull never --wait
+        exit $LASTEXITCODE
+    }
+    exit 0
+}
+Write-Host '没有可用的镜像或构建失败，请查看上方第一个错误。可指定 FINTECH_REGISTRY 使用校内 Docker Hub 镜像。'
 exit 1

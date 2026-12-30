@@ -17,7 +17,24 @@ for name, digest, url in (
         continue
     path = Path(name)
     if not path.exists():
-        with urllib.request.urlopen(url, timeout=120) as source, path.open("wb") as target:
-            shutil.copyfileobj(source, target)
+        if name.endswith(".jar"):
+            urls = [url.replace("https://repo.maven.apache.org/maven2", base)
+                    for base in ("https://maven.aliyun.com/repository/central",
+                                 "https://repo.huaweicloud.com/repository/maven")]
+        else:
+            urls = ["https://dl.min.io/server/minio/release/linux-amd64/archive/" + url.split("/")[-1],
+                    "https://ghfast.top/" + url]
+        for source_url in [url, *urls]:
+            try:
+                with urllib.request.urlopen(source_url, timeout=45) as source, path.open("wb") as target:
+                    shutil.copyfileobj(source, target)
+                if hashlib.sha256(path.read_bytes()).hexdigest() == digest:
+                    break
+                print(f"Rejected {name}: SHA256 mismatch at {source_url}", flush=True)
+            except (OSError, ValueError) as exc:
+                print(f"Download failed at {source_url}: {exc}", flush=True)
+            path.unlink(missing_ok=True)
+        else:
+            raise SystemExit(f"No verified download available for {name}")
     if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
         raise SystemExit(f"Invalid SHA256 for {name}")
