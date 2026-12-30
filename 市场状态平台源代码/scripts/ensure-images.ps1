@@ -1,5 +1,5 @@
 # Windows PowerShell 5.1. Hash only Docker build inputs, never credentials or the warehouse.
-param([switch]$ForceBuild)
+param([switch]$ForceBuild, [switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 $root = (Get-Location).Path
@@ -43,6 +43,7 @@ foreach ($key in $inputs.Keys) {
     }
 }
 if (!$build.Count) { exit 0 }
+if ($CheckOnly) { Write-Host "Missing or stale images: $build"; exit 1 }
 Write-Host "Building $($build -join ', ')..."
 for ($attempt = 1; $attempt -le 3; $attempt++) {
     docker compose build @build

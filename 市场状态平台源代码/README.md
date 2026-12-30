@@ -1,5 +1,13 @@
 # 分布式金融市场状态监控与资产配置平台
 
+## 提交与跨电脑运行
+
+**邮件提交源码**。在 Git 工作区用 Python 运行 `python scripts/package_submission.py D:\FintechSubmission`，目标须为尚不存在的新目录。生成的文件夹和同名 ZIP 只含程序与报告。最终邮件材料还需演示视频和按模板填写的项目申报书。不要把整个工作区、.git、比赛数据、清洗结果、数据库、虚拟环境、JAR、DEB、node_modules 或 Docker 镜像一并提交。保留 Dockerfile、requirements.txt、package.json 和锁文件，它们是构建说明。评审首次从源码运行时先放入赛题原始文件，须能访问基础镜像与依赖仓库。可选外部快照不随邮件提供，相关扩展页面可能缺少数据。
+
+**新电脑运行**。使用 GitHub Actions 中 Windows offline runtime 成功构建的对应提交产物，解压并放入授权的 data/raw 后双击 start.cmd。GitHub 的 Code → Download ZIP 只下载源码。工作流位于仓库根目录 .github/workflows/offline.yml，需要随代码一起提交，且仓库允许 Actions 运行。产物保留 7 天，过期可手动重新运行。参考 [离线运行说明](OFFLINE.md)。
+
+**仅供本人跨机使用**。在有 Docker、Python 3.11+ 和完整比赛原始数据的打包机执行 `python scripts/package_offline.py D:\FintechPrivate --include-raw --zip`，打包机会联网构建。若 Windows 本机已有经 start.cmd 构建且与当前源码一致的全部镜像，可追加 `--local`。新电脑只需要能运行 Linux 容器的 Docker Desktop。私人 ZIP 包含原始数据和依赖，不能提交或上传。本机离线包不包含已清洗数据库，首次启动要重新导入和训练。
+
 市场研究、配置试算与风险复核共用一个工作台。本版计算标识为 `2026.12-holiday-v2`。正式样本截至 2026-04-30。四项加分材料、测试证据和录屏指引均可在本地查看。
 
 | 需要做什么 | 入口 |

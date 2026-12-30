@@ -1,0 +1,33 @@
+name: Windows offline runtime
+on:
+  push:
+    paths:
+      - '市场状态平台源代码/**'
+      - '.github/workflows/offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Linux AMD64 images and export runtime without competition data
+        working-directory: 市场状态平台源代码
+        run: python3 scripts/package_offline.py "$RUNNER_TEMP/fintech-runtime"
+      - name: Check distribution
+        run: |
+          cd "$RUNNER_TEMP/fintech-runtime"
+          test ! -e .env
+          test ! -e data/raw
+          test ! -e data/warehouse
+          docker compose config --quiet
+          echo "$(cat offline/images.sha256)  offline/images.tar" | sha256sum -c -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fintech-win-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/fintech-runtime
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7

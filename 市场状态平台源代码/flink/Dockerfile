@@ -1,6 +1,6 @@
 FROM python:3.12-slim AS deps
 WORKDIR /deps
-COPY infra/fetch.py flink/*.jar* ./
+COPY infra/fetch.py flink/ ./
 RUN python fetch.py kafka.jar ecj.jar
 
 FROM flink:1.19.1-scala_2.12-java11 AS base

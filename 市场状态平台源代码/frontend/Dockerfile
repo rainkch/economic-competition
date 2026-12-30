@@ -5,7 +5,7 @@ COPY package.json package-lock.json ./
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 RUN npm ci --no-audit --no-fund --registry="$NPM_REGISTRY" --fetch-timeout=30000 --fetch-retries=5
 COPY . .
-RUN npm run build
+RUN mkdir -p public/vendor && cp node_modules/echarts/dist/echarts.min.js public/vendor/echarts.min.js && npm run build
 
 FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
