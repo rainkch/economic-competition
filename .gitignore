@@ -183,3 +183,7 @@ cython_debug/
 /最新/测试/
 /本地素材/
 **/上科大数据合集.zip
+
+.DS_Store
+/Claude outputs/
+**/docs/evidence/submission-audit.txt
