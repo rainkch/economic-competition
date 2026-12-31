@@ -34,4 +34,4 @@
 - 仓库版本不一致时先核对 `/api/v1/system/release` 与初始化日志。读取到历史回退时检查上次成功时间和上游服务。
 - 429 升高时核对压测额度、并发节奏和同一对端的其他访问。5xx 增加时先查存储、业务服务和请求超时。
 - 只看到 WebSocket 连接并不能证明收到事件。要证明推送，使用隔离环境的 [300 条匹配记录](evidence/websocket.json)。
-- [图文版](BONUS_REPORTS.pdf)第 9–10 页包含原图和讲解。页面实现见 [monitoring.html](../frontend/public/monitoring.html)。
+- [图文版](BONUS_REPORTS.pdf)第 11–12 页包含原图和讲解。页面实现见 [monitoring.html](../frontend/public/monitoring.html)。

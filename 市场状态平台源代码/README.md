@@ -1,5 +1,7 @@
 # 分布式金融市场状态监控与资产配置平台
 
+正式提交版见[评审指南](../正式提交/00_评审指南.txt)。主报告第 19 页的部署命令以本页和评审指南为准。本目录的打包工具仅用于生成中间源码包。
+
 ## 评审首次在线启动
 
 需要能运行 Linux x86-64 容器的 Docker 引擎和 Compose V2。首次部署要下载依赖并从官方原始文件建库，请留出足够磁盘空间。使用新的独立目录解压源码。
@@ -18,13 +20,13 @@
 
 **仅供本人跨机使用**。在有 Docker、Python 3.11+ 和完整比赛原始数据的打包机执行 `python scripts/package_offline.py D:\FintechPrivate --include-raw --zip`，打包机会联网构建。若 Windows 本机已有经 start.cmd 构建且与当前源码一致的全部镜像，可追加 `--local`。新电脑只需要能运行 Linux 容器的 Docker Desktop。私人 ZIP 包含原始数据和依赖，不能提交或上传。本机离线包不包含已清洗数据库，首次启动要重新导入和训练。
 
-市场研究、配置试算与风险复核共用一个工作台。本版计算标识为 `2026.12-holiday-v2`。正式样本截至 2026-04-30。四项加分材料、测试证据和录屏指引均可在本地查看。
+市场研究、配置试算与风险复核共用一个工作台。本版计算标识为 `2026.12-holiday-v2`。正式样本截至 2026-04-30。五份加分材料、测试证据和录屏指引均可在本地查看。
 
 | 需要做什么 | 入口 |
 |---|---|
 | 在这台 Windows 电脑演示 | 双击 [start-local.cmd](start-local.cmd)，进入 [本机工作台](http://127.0.0.1:8765)。保持终端开启，结束时按 Ctrl+C。 |
 | 部署 16 服务 | 准备授权数据，双击 [start.cmd](start.cmd) 或按下文运行 Compose。浏览器端口为 3100。 |
-| 阅读主报告 | [产品与技术方案 PDF](docs/PRODUCT_FULL_REPORT.pdf) · [六页摘要](docs/COMPETITION_SUBMISSION_REPORT.pdf) · [技术细节](docs/TECHNICAL_REPORT.md) |
+| 阅读主报告 | [产品与技术方案 PDF](docs/PRODUCT_FULL_REPORT.pdf) · [技术细节](docs/TECHNICAL_REPORT.md) |
 | 查看加分项 | [图文合订版](docs/BONUS_REPORTS.pdf) · [性能优化](docs/PERFORMANCE_OPTIMIZATION_REPORT.md) · [JMeter](docs/JMETER_STRESS_REPORT.md) · [ADR](docs/ADR.md) · [监控原图](docs/screenshots/monitoring.png) |
 | 准备演示视频 | [逐段操作和口播](docs/VIDEO_GUIDE.pdf) · [离线提词器](docs/VIDEO_REHEARSAL.html) · [答辩备查](docs/DEMO_SCRIPT_AND_QA.md) · 将成片拖至 [check-video.cmd](check-video.cmd) 核对 MP4 头信息 |
 | 核验证据 | [数据质量](docs/DATA_QUALITY_REPORT.md) · [模型与性能快照](docs/verification.json) · [外部数据实验](docs/EXTERNAL_DATA_VALIDATION.md) · [AI 协作记录](docs/AI_COLLABORATION_LOG.md) |

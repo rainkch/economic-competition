@@ -179,3 +179,7 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+# Local competition input and editing originals
+/最新/测试/
+/本地素材/
+**/上科大数据合集.zip

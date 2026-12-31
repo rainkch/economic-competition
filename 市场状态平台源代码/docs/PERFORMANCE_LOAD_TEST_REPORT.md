@@ -8,7 +8,7 @@
 | [JMeter 压力测试报告](JMETER_STRESS_REPORT.md) | 每组并发、吞吐、P95、P99、断言和失败明细是什么？ |
 | [架构决策记录](ADR.md) | 为什么采用分层存储、双模型、日历分离和受限缓存？ |
 | [监控图与复现](MONITORING.md) | 页面上的服务端监控和客户端压测如何区分？ |
-| [图文合订版](BONUS_REPORTS.pdf) | 四项加分材料，共 10 页。 |
+| [图文合订版](BONUS_REPORTS.pdf) | 五份加分材料，共 14 页。 |
 | [修订后复测](evidence/20261227-local) | 五轮突发、首屏、监控页面读数及功能检查，独立保留。 |
 | [早先对照](evidence/benchmark-summary.json) | 四份 JTL、20 轮同步突发、WebSocket 及浏览器记录。 |
 | [历史全栈记录](evidence/20261225/PERFORMANCE_LOAD_TEST_REPORT.md) | 12 月 25 日旧版集群的短批吞吐、容器及恢复结果。 |
